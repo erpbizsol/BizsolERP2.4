@@ -104,6 +104,10 @@
                         </select>
                     </div>
                     <div class="col-md-2 col-6">
+                        <label for="txtDriverName" class="col-form-label-sm fw-bold">Driver Name:</label>
+                        <input id="txtDriverName" class="BizSolFormControl form-control form-control-sm" type="text" maxlength="50" autocomplete="off">
+                    </div>
+                    <div class="col-md-2 col-6">
                         <label for="txtDriverNo" class="col-form-label-sm fw-bold">Driver No:</label>
                         <input id="txtDriverNo" class="BizSolFormControl form-control form-control-sm" type="text" onkeypress="return BizSolInputControl.OnKeyDownPressNumericTextBox(event,this);" maxlength="12" autocomplete="off">
                     </div>
@@ -115,6 +119,14 @@
                         <label for="txtDistance" class="col-form-label-sm fw-bold"> Distance:</label>
                         <input id="txtDistance" class="BizSolFormControl form-control form-control-sm" type="text" onkeypress="return BizSolInputControl.OnKeyDownPressNumericTextBox(event,this);" maxlength="6" autocomplete="off" value="0">
                     </div>
+                    <div class="col-md-2 col-6" id="divInvoiceNo" style="display:none">
+                        <label for="txtInvoiceNo" class="col-form-label-sm fw-bold">Invoice No.:<span class="spInvoiceMandatory text-danger" style="display:none"> *</span></label>
+                        <input id="txtInvoiceNo" class="BizSolFormControl form-control form-control-sm" type="text" onkeypress="BizSolInputControl.OnChangeOnlyAlphaNumericTextBox(this)" maxlength="30" autocomplete="off">
+                    </div>
+                    <div class="col-md-2 col-6" id="divInvoiceDate" style="display:none">
+                        <label for="txtInvoiceDate" class="col-form-label-sm fw-bold">Invoice Date:<span class="spInvoiceMandatory text-danger" style="display:none"> *</span></label>
+                        <input id="txtInvoiceDate" class="BizSolFormControl form-control form-control-sm" type="date" onkeypress="BizSolhandleEnterKey(event)" autocomplete="off">
+                    </div>
                     <div class="col-md-2 col-6">
                         <label for="txtGRNo" class="col-form-label-sm fw-bold"> GR No:</label>
                         <input id="txtGRNo" class="BizSolFormControl form-control form-control-sm" type="text" onkeypress="BizSolInputControl.OnChangeOnlyAlphaNumericTextBox(this)" maxlength="10" autocomplete="off">
@@ -122,6 +134,10 @@
                     <div class="col-md-2 col-6">
                         <label for="txtGRDate" class="col-form-label-sm fw-bold"> GR Date:</label>
                         <input id="txtGRDate" class="BizSolFormControl form-control form-control-sm" type="date" onkeypress="BizSolhandleEnterKey(event)" autocomplete="off">
+                    </div>
+                    <div class="col-md-2 col-6">
+                        <label for="txtRemarks" class="col-form-label-sm fw-bold">Remarks:</label>
+                        <input id="txtRemarks" class="BizSolFormControl form-control form-control-sm" type="text" maxlength="200" autocomplete="off">
                     </div>
                 </div>
 
@@ -212,6 +228,13 @@
                     <span><strong id="spPLT">PLT:</strong></span>&nbsp;&nbsp;
                     <span><strong id="spPC">PC :</strong></span>&nbsp;&nbsp;
                     <span><strong id="spWT"> WT :</strong></span>
+                </div>
+                <div class="col-md-4 col-12" id="divKantaActualWeight" style="display:none;">
+                    <label for="txtKantaActualWeight" class="col-form-label-sm fw-bold">Kanta/Actual Weight:</label>
+                    <div class="d-flex gap-2">
+                        <input id="txtKantaActualWeight" class="BizSolFormControl form-control form-control-sm" type="text" onkeypress="return BizSolInputControl.OnKeyDownPressFloatTextBox(event,this);" onchange="BizSolInputControl.OnChangeFloatTextBox(this,3);" maxlength="12" autocomplete="off" value="0">
+                        <button type="button" class="btn btn-primary btn-height text-nowrap" id="btnUpdateWeight" disabled onclick="PackingListFG_UpdateWeight()">Update Weight</button>
+                    </div>
                 </div>
                 <div class="col-md-12 col-6 text-end">
                     <button type="button" class="btn btn-primary btn-height" onclick="PackingListFG_Back()">Back</button>
@@ -394,6 +417,32 @@
                 </div>
                 <div class="text-end mt-2">
                     <a class="btn btn-danger btn-height" data-bs-dismiss="modal">Close</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade bs-example-modal-center" id="UpdateWeightModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Weight</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label for="txtUWActualWeight" class="col-form-label-sm fw-bold">Actual Weight:</label>
+                    <input id="txtUWActualWeight" class="form-control form-control-sm text-end" type="text" readonly="readonly" maxlength="14" autocomplete="off" value="0.000">
+                </div>
+                <div class="mb-2">
+                    <label for="txtUWKantaWeight" class="col-form-label-sm fw-bold">Kanta Weight:</label>
+                    <input id="txtUWKantaWeight" class="form-control form-control-sm text-end" type="text" onkeypress="return BizSolInputControl.OnKeyDownPressFloatTextBox(event,this);" onchange="BizSolInputControl.OnChangeFloatTextBox(this,3);" maxlength="14" autocomplete="off" value="0.000">
+                </div>
+                <div class="text-end mt-3">
+                    <a class="btn btn-success btn-height" id="btnUWOk" onclick="PackingListFG_SubmitUpdateWeight()">OK</a>
+                    &nbsp;
+                    <a class="btn btn-danger btn-height" data-bs-dismiss="modal">Cancel</a>
                 </div>
             </div>
         </div>
