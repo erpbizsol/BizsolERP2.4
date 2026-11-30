@@ -9,6 +9,9 @@ let G_ItemSizeMaster_Codes = '';
 let G_AgeingParameter = null;   // { Desp, Rows, AgeingParameters, … }
 /** Raw rows from GetReportOptionList (includes DefaultFilterValues). */
 let G_ReportOptionList = [];
+/** True when GetFixedParameter returns GodownWiseInventory = Y. */
+let G_GodownWiseInventory = false;
+let warehouseListRequestId = 0;
 
 // Stock With Chart state
 let SWC_USE_DUMMY_DATA = false; // set false to use real API
@@ -675,7 +678,7 @@ $(document).ready(function () {
     setCurrentDate();
     GetCategoryList();
     GetItemTypeList();
-    GetWarehouseList();
+    InitWarehouseFilters();
     GetReportOptionList();
     Bind_ddlItemMaster();
     $('#StockAgeingReportTableCard').hide();
@@ -810,27 +813,115 @@ function GetItemTypeList() {
     });
 }
 
-function GetWarehouseList() {
-    StockAgeingReportService.GetWarehouseList().then(function (response) {
+function rowValue(row, names) {
+    if (!row) {
+        return '';
+    }
+    for (var i = 0; i < names.length; i++) {
+        if (row[names[i]] !== undefined && row[names[i]] !== null) {
+            return row[names[i]];
+        }
+    }
+    return '';
+}
+
+function isGodownWiseInventoryEnabled(response) {
+    var rows = normalizeStockAgeingApiResponse(response);
+    if (!rows.length && response && typeof response === 'object' && !Array.isArray(response)) {
+        rows = [response];
+    }
+    return rows.some(function (row) {
+        var name = String(rowValue(row, ['PeramaterName', 'peramaterName', 'ParameterName', 'parameterName'])).trim();
+        var value = String(rowValue(row, ['PeramaterValue', 'peramaterValue', 'ParameterValue', 'parameterValue'])).trim();
+        if (name.toLowerCase() === 'godownwiseinventory') {
+            return value.toUpperCase() === 'Y';
+        }
+        var direct = String(rowValue(row, ['GodownWiseInventory', 'godownWiseInventory'])).trim();
+        return direct.toUpperCase() === 'Y';
+    });
+}
+
+function InitWarehouseFilters() {
+    StockAgeingReportService.GetFixedParameter().then(function (response) {
+        G_GodownWiseInventory = isGodownWiseInventoryEnabled(response);
+        if (G_GodownWiseInventory) {
+            $('#divWarehouseGroup').show();
+            GetWarehouseGroupsList();
+        } else {
+            $('#divWarehouseGroup').hide();
+        }
+        GetWarehouseList('');
+    }).catch(function () {
+        G_GodownWiseInventory = false;
+        $('#divWarehouseGroup').hide();
+        GetWarehouseList('');
+    });
+}
+
+function isAllWarehouseGroup(value) {
+    var name = String(value || '').trim().toUpperCase();
+    return !name || name === 'ALL' || name === '<ALL>';
+}
+
+function GetWarehouseGroupsList() {
+    StockAgeingReportService.GetWarehouseGroupsList().then(function (response) {
+        var rows = normalizeStockAgeingApiResponse(response);
+        var $ddl = $('#ddlWarehouseGroup');
+        if ($ddl.hasClass('select2-hidden-accessible')) {
+            $ddl.select2('destroy');
+        }
+        $ddl.empty().append($('<option></option>').val('<ALL>').text('<ALL>'));
+        rows.forEach(function (item) {
+            var name = String(rowValue(item, ['WarehouseGroupName', 'warehouseGroupName'])).trim();
+            if (!name || isAllWarehouseGroup(name)) {
+                return;
+            }
+            $ddl.append($('<option></option>').val(name).text(name));
+        });
+        $ddl.prop('selectedIndex', 0);
+        $ddl.select2({
+            width: '-webkit-fill-available'
+        });
+        $ddl.prop('selectedIndex', 0).trigger('change.select2');
+        $ddl.off('change.warehouseGroup').on('change.warehouseGroup', function () {
+            var groupName = isAllWarehouseGroup($(this).val()) ? '' : $(this).val();
+            GetWarehouseList(groupName);
+        });
+    }).catch(function (error) {
+        toastr.error(error.Msg || 'Error fetching warehouse group list');
+    });
+}
+
+function GetWarehouseList(warehouseGroupName) {
+    var groupName = '';
+    if (G_GodownWiseInventory && !isAllWarehouseGroup(warehouseGroupName)) {
+        groupName = String(warehouseGroupName || '').trim();
+    }
+    var requestId = ++warehouseListRequestId;
+    var $ddl = $('#ddlWarehouse');
+    StockAgeingReportService.GetWarehouseList(groupName).then(function (response) {
+        if (requestId !== warehouseListRequestId) {
+            return;
+        }
+        if ($ddl.hasClass('select2-hidden-accessible')) {
+            $ddl.select2('destroy');
+        }
+        $ddl.off('select2:select');
         if (response && response.length > 0) {
-            BindSelectList1($('#ddlWarehouse')[0], response.map((item) => ({ Code: item.Warehouse, Desp: item.Warehouse })));
-            $('#ddlWarehouse').select2({ 
+            BindSelectList1($ddl[0], response.map((item) => ({ Code: item.Warehouse, Desp: item.Warehouse })));
+            $ddl.select2({
                 width: '-webkit-fill-available',
                 multiple: true,
                 placeholder: 'Select Warehouse...'
             });
-            
-            // Set default value to "All"
-            $('#ddlWarehouse').val(['All']).trigger('change');
-            
-            // Handle "All" selection logic
-            $('#ddlWarehouse').on('select2:select', function (e) {
+
+            $ddl.val(['All']).trigger('change');
+
+            $ddl.on('select2:select', function (e) {
                 let selectedValues = $(this).val() || [];
                 if (e.params.data.id === 'All') {
-                    // If "All" is selected, clear all other selections
                     $(this).val(['All']).trigger('change');
                 } else {
-                    // If any other option is selected, remove "All"
                     if (selectedValues.includes('All')) {
                         selectedValues = selectedValues.filter(v => v !== 'All');
                         $(this).val(selectedValues).trigger('change');
@@ -838,6 +929,12 @@ function GetWarehouseList() {
                 }
             });
         } else {
+            $ddl.empty();
+            $ddl.select2({
+                width: '-webkit-fill-available',
+                multiple: true,
+                placeholder: 'Select Warehouse...'
+            });
             toastr.error('No data received or empty response');
         }
     }).catch(function (error) {

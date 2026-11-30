@@ -34,8 +34,27 @@ const StockAgeingReportService = {
             }
         );
     },
-    GetWarehouseList: function GetWarehouseList() {
+    GetWarehouseList: function GetWarehouseList(warehouseGroupName) {
         var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetWarehouseList";
+        if (warehouseGroupName) {
+            URL += "?WarehouseGroupName=" + encodeURIComponent(warehouseGroupName);
+        }
+        return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    GetWarehouseGroupsList: function GetWarehouseGroupsList() {
+        var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetWarehouseGroupsList";
+        return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    GetFixedParameter: function GetFixedParameter() {
+        var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetFixedParameter";
         return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
             function (value) {
                 return value;
