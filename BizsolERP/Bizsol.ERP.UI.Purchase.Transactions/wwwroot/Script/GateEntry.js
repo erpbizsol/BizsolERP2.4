@@ -113,6 +113,7 @@ function GateEntryGirdByDates() {
     if (FromDate == "" && Todate == "") {
         return false;
     }
+    Showloader();
     GateEntryService.GateEntryDate(FromDate, Todate, QueryCondition).then(function (response) {
        
         console.log(response);
@@ -181,6 +182,13 @@ function GateEntryGirdByDates() {
             $('#spNoOfVehicles')[0].innerHTML = '0';
         }
 
+    }).catch(function () {
+        $('#tbGateEntyView tr').empty();
+        if ($('#spNoOfVehicles').length) {
+            $('#spNoOfVehicles')[0].innerHTML = '0';
+        }
+    }).finally(function () {
+        HideLoader();
     });
     $('#DivGateEntryForm').hide();
 }
@@ -370,6 +378,7 @@ function LoadedInNew() {
         IsEntryWithoutExistingItem = false;
         WithPO();
      }
+    GateEntry_ApplyStoreMaterialPOMandatory();
 
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 
@@ -729,6 +738,7 @@ function UpdateLoadedIn_Emptyout(gateEntryData) {
         IsEntryWithoutExistingItem = false;
         jQuery('input:radio[name="rdPOAccess"]').filter('[value="withpo"]').prop('checked', true);
     }
+    GateEntry_ApplyStoreMaterialPOMandatory(false);
 
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 
@@ -1173,6 +1183,9 @@ function GetConfigGateEntry() {
         BindGateEntryTransportModeSelects();
         GateEntry_ApplyModeOfTransportVisibility();
         GateEntry_ApplyEntryWithoutExistingItemRadioVisibility();
+        if ($('#DivGateEntryForm').is(':visible')) {
+            GateEntry_ApplyStoreMaterialPOMandatory();
+        }
         return response;
     });
 }
@@ -1188,8 +1201,76 @@ function GateEntry_LoadApplicableValidationInPackingList() {
     });
 }
 
+function GateEntry_IsStoreMaterialDocument(docType) {
+    const t = String(docType != null ? docType : ($('#frmLoadedIn_ddlDocumentType').val() || '')).trim().toLowerCase().replace(/\s+/g, ' ');
+    return t === 'store material' || t === 'storematerial';
+}
+
+function GateEntry_IsPOMandatoryForStoreMaterial() {
+    return GateEntry_IsConfigY('IsPOMandatoryForStoreMaterial') && GateEntry_IsStoreMaterialDocument();
+}
+
+function GateEntry_SetPOAccessWithoutPoEnabled(enabled) {
+    $('input[name="rdPOAccess"][value="withoutpo"], input[name="rdPOAccess"][value="withoutexistingitem"]')
+        .prop('disabled', !enabled);
+}
+
+function GateEntry_EnsurePendingPOList() {
+    const bind = function (response) {
+        G_PendingPONOList = response || [];
+        if (!$('#frmLoadedIn_ddlPurchaseOrder').length) return;
+        BindSelectList($('#frmLoadedIn_ddlPurchaseOrder')[0], G_PendingPONOList.map((item) => ({ Code: item.PurchaseOrderMaster_Code, Desp: item.PONo, VendorName: item.VendorName })));
+        $('#frmLoadedIn_ddlPurchaseOrder').select2({
+            width: '-webkit-fill-available'
+        });
+    };
+    if (G_PendingPONOList && G_PendingPONOList.length > 0) {
+        if ($('#frmLoadedIn_ddlPurchaseOrder option').length <= 1) bind(G_PendingPONOList);
+        return;
+    }
+    GateEntryService.GetPendingPONO().then(bind);
+}
+
+function GateEntry_ApplyStoreMaterialPOMandatory(forceWithPo) {
+    const storePoMandatory = GateEntry_IsPOMandatoryForStoreMaterial();
+    if (storePoMandatory) {
+        $('#RowfrmLoadedInPOAccess').show();
+        GateEntry_SetPOAccessWithoutPoEnabled(false);
+        if (forceWithPo !== false) {
+            IsWithPo = true;
+            IsEntryWithoutExistingItem = false;
+            $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+            GateEntry_EnsurePendingPOList();
+            WithPO();
+            GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
+        }
+        return;
+    }
+    GateEntry_SetPOAccessWithoutPoEnabled(true);
+    if (!GateEntry_IsConfigY('POWiseEntryMendatory') && forceWithPo !== false) {
+        $('#RowfrmLoadedInPOAccess').hide();
+    }
+}
+
+function GateEntry_ValidateStoreMaterialPOMandatory() {
+    if (!GateEntry_IsPOMandatoryForStoreMaterial()) return true;
+    if (IsWithPo === true) return true;
+    toastr.error('Purchase Order is mandatory for Store Material.');
+    $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+    $('#frmLoadedIn_ddlPurchaseOrder').focus();
+    return false;
+}
+
 function GateEntry_rdPOAccess_onClick(ele) {
-   
+    if (ele.value !== 'withpo' && GateEntry_IsPOMandatoryForStoreMaterial()) {
+        toastr.error('Purchase Order is mandatory for Store Material. W/O PO is not allowed.');
+        $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+        IsWithPo = true;
+        IsEntryWithoutExistingItem = false;
+        WithPO();
+        GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
+        return;
+    }
     if (ele.value === 'withpo') {
         IsWithPo = true;
         IsEntryWithoutExistingItem = false;
@@ -1203,6 +1284,38 @@ function GateEntry_rdPOAccess_onClick(ele) {
     WithPO();
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 }
+function GateEntry_ReadPOItemRow(row) {
+    if (!row || !row.cells || row.cells.length === 0) return null;
+    const inputs = row.querySelectorAll('input');
+    if (!inputs || inputs.length < 3) return null;
+
+    let balQty = '';
+    const table = row.closest('table');
+    const headerRow = table && table.tHead && table.tHead.rows[0] ? table.tHead.rows[0] : (table ? table.rows[0] : null);
+    let balIdx = -1;
+    if (headerRow) {
+        for (let c = 0; c < headerRow.cells.length; c++) {
+            const ht = String(headerRow.cells[c].innerText || headerRow.cells[c].textContent || '').replace(/\s+/g, '').toLowerCase();
+            if (ht.indexOf('balqty') >= 0 || ht.indexOf('balanceqty') >= 0 || ht.indexOf('pendingqty') >= 0) {
+                balIdx = c;
+                break;
+            }
+        }
+    }
+    if (balIdx >= 0 && row.cells[balIdx]) {
+        balQty = String(row.cells[balIdx].innerText || row.cells[balIdx].textContent || '').trim();
+    } else if (row.cells.length > 4) {
+        balQty = String(row.cells[4].innerText || row.cells[4].textContent || '').trim();
+    }
+
+    return {
+        BalQty: balQty,
+        RecvQty: inputs[0].value,
+        purchaseOrderMaster: inputs[1].value,
+        purchaseOrderTransaction: inputs[2].value
+    };
+}
+
 function WithPO() {
     if (IsWithPo ==true) {
         $('#frmLoadedIn_txtGoodsDescription').val('');
@@ -2577,6 +2690,10 @@ function GateEntry_SaveData(Mode) {
             }
             
 
+            if (!GateEntry_ValidateStoreMaterialPOMandatory()) {
+                valid = false;
+                return;
+            }
             if (IsWithPo == true) {
 
                 PurchaseOrderMaster_Code = $('#frmLoadedIn_ddlPurchaseOrder').val();
@@ -2590,12 +2707,13 @@ function GateEntry_SaveData(Mode) {
                 var tbPOItems = document.getElementById("tbGateEntyLoadedInPoItem");
                 POItemsData = "";
                 for (var i = 1; i < tbPOItems.rows.length; i++) {
-                    var tbPOItemsUpdateRow = tbPOItems.rows[i];
-                    
-                    var BalQty = tbPOItemsUpdateRow.cells[4].innerHTML.trim();
-                    var RecvQty = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[0].value;
-                    var purchaseOrderMaster = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[1].value;
-                    var purchaseOrderTransaction = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[2].value;
+                    var poRow = GateEntry_ReadPOItemRow(tbPOItems.rows[i]);
+                    if (!poRow) continue;
+
+                    var BalQty = poRow.BalQty;
+                    var RecvQty = poRow.RecvQty;
+                    var purchaseOrderMaster = poRow.purchaseOrderMaster;
+                    var purchaseOrderTransaction = poRow.purchaseOrderTransaction;
 
                     if (parseInt(RecvQty) > -1) {
                         POItemsData += 'PurchaseOrderMaster' + '*' + purchaseOrderMaster + '*' + 'PurchaseOrderTransaction' + '*' + purchaseOrderTransaction + '*' + BalQty + '*' + RecvQty + '(';
@@ -2829,6 +2947,11 @@ function GateEntry_SaveData(Mode) {
     }
     if (Qty == "") {
         Qty = "0";
+    }
+    if (IsWithPo == true) {
+        Uom = '';
+    } else if (Uom == null || Uom === undefined || Uom === 'null') {
+        Uom = '';
     }
 
     if (valid == true) {
@@ -3300,6 +3423,7 @@ function frmLoadedIn_ddlDocumentType(callby) {
             chnage_VendorNameGetPOByVendor();
         }
     }
+    GateEntry_ApplyStoreMaterialPOMandatory();
     
 }
 
@@ -3682,6 +3806,7 @@ function EditGateEntry(gateEntryData, EntryType) {
         ClearEmptyOutOrLoadedOutFrm();
         UpdateLoadedIn_Emptyout(gateEntryData);
         EditLoaded();
+        GateEntry_ApplyStoreMaterialPOMandatory();
         
         $('#frmLoadedIn_btnSave').removeAttr('disabled');
         $('#frmLoadedIn_btnCancel').removeAttr('disabled');
@@ -4894,6 +5019,7 @@ function GateEntry_changeDocumentType_LoadedIn(refreshFetchedFields) {
         $('#frmLoadedIn_txtEWayBillNo').val('');
         $('#frmLoadedIn_txtEWayBillDate').val('');
     }
+    GateEntry_ApplyStoreMaterialPOMandatory();
     let F_GateEntryType_Desp = $('#frmLoadedIn_ddlDocumentType').val();
     let IsMultipleDocument = false;
     if (ConfigGateEntry.length > 0 && ConfigGateEntry.find(x => x.PerameterName === 'MultipleDocument').PerameterValue === 'Y') {
