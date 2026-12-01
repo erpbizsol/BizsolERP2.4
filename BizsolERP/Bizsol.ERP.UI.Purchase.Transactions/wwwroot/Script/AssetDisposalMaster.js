@@ -1,7 +1,7 @@
 import { AssetDisposalMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetDisposalMasterService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
-import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 const ADM_MODULE_NAME = 'Asset Disposal Master';
 const TITLE_BRANCH_NEW = 'Adding a new Asset Disposal is not allowed for this branch.';
@@ -181,24 +181,25 @@ function loadBranchPermissions() {
         ]).then(function (results) {
             G_AllowNew = results[0] === true;
             G_AllowEdit = results[1] === true;
-            G_AllowDelete = results[2] !== false;
+            G_AllowDelete = results[2] === true;
         }).catch(function () {
             G_AllowNew = false;
             G_AllowEdit = false;
-            G_AllowDelete = true;
+            G_AllowDelete = false;
         });
     } catch (e) {
         G_AllowNew = false;
         G_AllowEdit = false;
-        G_AllowDelete = true;
+        G_AllowDelete = false;
         return Promise.resolve();
     }
 }
 
 function applyActionRightsToUI() {
     const $btn = $('#btnNewDisposal');
-    if (!G_AllowNew) $btn.prop('disabled', true).attr('title', TITLE_BRANCH_NEW);
-    else $btn.prop('disabled', false).removeAttr('title');
+    $btn.prop('disabled', false).removeAttr('title');
+    if (G_AllowNew) $btn.show();
+    else $btn.hide();
     if ($('#admDetailPanel').is(':visible') && G_Mode !== 'view') setFormMode(G_Mode);
 }
 
@@ -309,12 +310,16 @@ function setFormMode(mode) {
 
 function actionHtml(item) {
     const code = rowCode(item);
-    const editDisabled = G_AllowEdit ? '' : ' disabled title="' + esc(TITLE_BRANCH_EDIT) + '"';
-    const delDisabled = G_AllowDelete ? ' title="Delete"' : ' disabled title="Deleting is not allowed for this branch."';
+    const editBtn = G_AllowEdit
+        ? '<button type="button" class="amm-icon-btn edit ms-1" title="Edit" onclick="EditAssetDisposal(' + code + ')"><i class="fas fa-pen"></i></button>'
+        : '';
+    const deleteBtn = G_AllowDelete
+        ? '<button type="button" class="amm-icon-btn del ms-1" title="Delete" onclick="DeleteAssetDisposal(' + code + ')"><i class="fas fa-trash"></i></button>'
+        : '';
     return '<div class="text-nowrap">' +
         '<button type="button" class="amm-icon-btn view" title="View" onclick="ViewAssetDisposal(' + code + ')"><i class="fas fa-eye"></i></button>' +
-        '<button type="button" class="amm-icon-btn edit ms-1" title="Edit" onclick="EditAssetDisposal(' + code + ')"' + editDisabled + '><i class="fas fa-pen"></i></button>' +
-        '<button type="button" class="amm-icon-btn del ms-1"' + delDisabled + ' onclick="DeleteAssetDisposal(' + code + ')"><i class="fas fa-trash"></i></button>' +
+        editBtn +
+        deleteBtn +
         '</div>';
 }
 

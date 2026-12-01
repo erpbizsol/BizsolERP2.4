@@ -1,16 +1,46 @@
 import { AssetValidationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetValidationService.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 var G_AVList = [];
 var G_AVItems = [];
 var G_AVMode = 'New';
 var G_AVConditions = [];
 var G_AVScanBusy = false;
+var G_AllowNew = false;
+var G_AllowEdit = false;
+var G_AllowDelete = false;
+
+function loadBranchPermissions() {
+    if (!BranchDetailsFunction) return Promise.resolve();
+    return Promise.all([
+        BranchDetailsFunction.AllowNew(),
+        BranchDetailsFunction.AllowEdit(),
+        BranchDetailsFunction.AllowDelete()
+    ]).then(function (results) {
+        G_AllowNew = results[0] === true;
+        G_AllowEdit = results[1] === true;
+        G_AllowDelete = results[2] === true;
+    }).catch(function () {
+        G_AllowNew = false;
+        G_AllowEdit = false;
+        G_AllowDelete = false;
+    });
+}
+
+function applyActionRightsToUI() {
+    var $btnNew = $('#btnNewAssetValidation');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
+}
 
 $(document).ready(function () {
     $('#ERPHeading').text('Asset Validation');
     _setDefaultListDates();
     _loadConditionList();
-    LoadAssetValidationList();
+    loadBranchPermissions().then(function () {
+        applyActionRightsToUI();
+        LoadAssetValidationList();
+    });
 
     $('#frmAVScanQR').on('keydown', function (e) {
         if (e.key === 'Enter') {
@@ -124,9 +154,9 @@ function _renderList(list) {
         var isClosed = item.IsClosed === 'Y';
         return Object.assign({}, item, {
             Action:
-                (isClosed ? '' : `<button class="btn btn-primary icon-height mb-1" title="Edit" onclick="OpenAssetValidationForm('Edit', ${code})"><i class="fa-solid fa-pencil"></i></button>`) +
+                (!isClosed && G_AllowEdit ? `<button class="btn btn-primary icon-height mb-1" title="Edit" onclick="OpenAssetValidationForm('Edit', ${code})"><i class="fa-solid fa-pencil"></i></button>` : '') +
                 `<button class="btn btn-info icon-height mb-1" title="View" onclick="OpenAssetValidationReport(${code})"><i class="fa-regular fa-eye"></i></button>` +
-                `<button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteAssetValidation(${code})"><i class="fa-regular fa-circle-xmark"></i></button>`
+                (G_AllowDelete ? `<button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteAssetValidation(${code})"><i class="fa-regular fa-circle-xmark"></i></button>` : '')
         });
     });
 
@@ -200,6 +230,14 @@ function _mapItem(t) {
 }
 
 function OpenAssetValidationForm(mode, code) {
+    if (mode === 'New' && !G_AllowNew) {
+        toastr.warning('Adding a new Asset Validation is not allowed for this branch.');
+        return;
+    }
+    if (mode === 'Edit' && !G_AllowEdit) {
+        toastr.warning('Editing is not allowed for this branch.');
+        return;
+    }
     _resetForm();
 
     if (mode === 'New') {
@@ -581,6 +619,10 @@ function _saveAssetValidation() {
 /* ───────────────────────── DELETE ───────────────────────── */
 
 function DeleteAssetValidation(code) {
+    if (!G_AllowDelete) {
+        toastr.warning('Deleting is not allowed for this branch.');
+        return;
+    }
     var row = G_AVList.find(function (r) { return parseInt(r.Code, 10) === code; }) || {};
     $('#hfAVDeleteCode').val(code);
     $('#delAVEntryNo').text(row['Entry No'] || '');
