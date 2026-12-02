@@ -4,7 +4,7 @@
 
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetValidation.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetValidation.js?v=av-branch-v2"></script>
 
 <style>
     .av-list-header {
@@ -339,7 +339,7 @@
                 <h5><i class="fa fa-qrcode me-2"></i>Asset Validation</h5>
                 <small>Scan asset QR codes and record physical verification</small>
             </div>
-            <a onclick="OpenAssetValidationForm('New', 0)" class="av-create-btn">
+            <a id="btnNewAssetValidation" onclick="OpenAssetValidationForm('New', 0)" class="av-create-btn">
                 <i class="fa fa-plus-circle"></i>
                 <span class="av-create-btn-label ms-1">Create New</span>
             </a>

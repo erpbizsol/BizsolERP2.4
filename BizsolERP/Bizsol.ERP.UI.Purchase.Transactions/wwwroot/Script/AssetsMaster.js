@@ -3,7 +3,7 @@ import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServ
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
 import { AttachmentControlService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_AttachmentControlService.js';
-import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v10';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 let G_CurrencyList = [];
 let G_CurrencyDecimals = 2;
@@ -17,6 +17,7 @@ let G_IsMainCompany = false;
 let G_AllowNew = true;
 let G_AllowEdit = true;
 let G_AllowDelete = true;
+let G_AllowVerify = false;
 let G_AssetVerify = 'N';
 let G_VerifyInProgress = false;
 let G_AssetSaveInProgress = false;
@@ -312,31 +313,33 @@ function loadBranchPermissions() {
         return Promise.all([
             BranchDetailsFunction.AllowNew(),
             BranchDetailsFunction.AllowEdit(),
-            BranchDetailsFunction.AllowDelete()
+            BranchDetailsFunction.AllowDelete(),
+            BranchDetailsFunction.AllowVerify()
         ]).then(function (results) {
             G_AllowNew = results[0] === true;
             G_AllowEdit = results[1] === true;
-            G_AllowDelete = results[2] !== false;
+            G_AllowDelete = results[2] === true;
+            G_AllowVerify = results[3] === true;
         }).catch(function () {
             G_AllowNew = false;
             G_AllowEdit = false;
-            G_AllowDelete = true;
+            G_AllowDelete = false;
+            G_AllowVerify = false;
         });
     } catch (e) {
         G_AllowNew = false;
         G_AllowEdit = false;
-        G_AllowDelete = true;
+        G_AllowDelete = false;
+        G_AllowVerify = false;
         return Promise.resolve();
     }
 }
 
 function applyActionRightsToUI() {
     const $btnNew = $('#btnNewAsset');
-    if (!G_AllowNew) {
-        $btnNew.prop('disabled', true).attr('title', TITLE_BRANCH_NEW);
-    } else {
-        $btnNew.prop('disabled', false).removeAttr('title');
-    }
+    $btnNew.prop('disabled', false).removeAttr('title');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
     if ($('#ammDetailPanel').is(':visible') && G_AssetDetailMode !== 'view') {
         setAssetDetailFormMode(G_AssetDetailMode);
     }
@@ -348,8 +351,8 @@ function VerifyAssetFromList(code) {
         toastr.error('Invalid record. Refresh the list and try again.');
         return;
     }
-    if (!G_IsMainCompany) {
-        toastr.warning('Verify is available only from the Main Company.');
+    if (!G_AllowVerify) {
+        toastr.warning('Verify is not allowed for this branch.');
         return;
     }
     if (G_VerifyInProgress) return;
@@ -379,6 +382,7 @@ window.VerifyAssetFromList = VerifyAssetFromList;
 
 function ShowAssetList() {
     G_AssetDetailMode = 'list';
+    clearPendingAssetAttachments();
     ammClearBranchFormState();
     $('#ammListPanel').show();
     $('#ammDetailPanel').hide();
@@ -393,7 +397,14 @@ function ShowAssetForm(isNew) {
 }
 window.ShowAssetForm = ShowAssetForm;
 
+function clearPendingAssetAttachments() {
+    if (typeof window.ClearPendingAttachments_AttachmentControl === 'function') {
+        window.ClearPendingAttachments_AttachmentControl();
+    }
+}
+
 function ResetAssetForm() {
+    clearPendingAssetAttachments();
     ammClearBranchFormState();
     $('#hdnAssetCode').val('0');
     $('#txtRefNo').val('');
@@ -543,22 +554,22 @@ function buildAssetListActionHtml(code, entryDateIso, hasAttach, item) {
         : 'linear-gradient(135deg,#0ea5e9,#0284c7)';
     const dateAttr = ammEscHtmlAttr(entryDateIso);
     let verifyBtn = '';
-    if (G_IsMainCompany && !isAmmRecordVerified(item)) {
+    if (G_AllowVerify && !isAmmRecordVerified(item)) {
         verifyBtn = `<button type="button" class="im-btn-view im-btn-verify ms-1" title="Unverified" onclick="VerifyAssetFromList(${code})"><i class="far fa-circle-check"></i></button>`;
     } else if (isAmmRecordVerified(item)) {
         verifyBtn = `<button type="button" class="im-btn-view im-btn-verified-mark ms-1" title="Verified" tabindex="-1"><i class="fas fa-circle-check"></i></button>`;
     }
-    const editDisabled = G_AllowEdit ? '' : ` disabled title="${ammEscHtmlAttr(TITLE_BRANCH_EDIT)}"`;
-    const verified = isAmmRecordVerified(item);
-    const delTitle = verified
-        ? 'Verified — delete not allowed'
-        : (!G_AllowDelete ? 'Deleting is not allowed for this branch.' : 'Delete');
-    const delDisabled = (verified || !G_AllowDelete) ? ` disabled title="${ammEscHtmlAttr(delTitle)}"` : ' title="Delete"';
+    const editBtn = G_AllowEdit
+        ? `<button type="button" class="amm-icon-btn edit ms-1" title="Edit" onclick="EditAsset(${code})"><i class="fas fa-pen"></i></button>`
+        : '';
+    const deleteBtn = G_AllowDelete
+        ? `<button type="button" class="amm-icon-btn del ms-1" title="Delete" onclick="DeleteAsset(${code})"><i class="fas fa-trash"></i></button>`
+        : '';
     return (
         '<div class="text-nowrap">' +
         `<button type="button" class="amm-icon-btn view" title="View" onclick="ViewAsset(${code})"><i class="fas fa-eye"></i></button>` +
-        `<button type="button" class="amm-icon-btn edit ms-1" title="Edit" onclick="EditAsset(${code})"${editDisabled}><i class="fas fa-pen"></i></button>` +
-        `<button type="button" class="amm-icon-btn del ms-1"${delDisabled} onclick="DeleteAsset(${code})"><i class="fas fa-trash"></i></button>` +
+        editBtn +
+        deleteBtn +
         verifyBtn +
         `<button type="button" class="amm-icon-btn preview ms-1" title="Print Preview" onclick="PrintAssetQrCode(${code},'preview')"><i class="fa fa-search-plus"></i></button>` +
         `<button type="button" class="amm-icon-btn print ms-1" title="Print QR" onclick="PrintAssetQrCode(${code},'print')"><i class="fa fa-print"></i></button>` +
@@ -1281,13 +1292,27 @@ function continueSaveAsset(code) {
         const savedCode = parseInt(newCode, 10) || payload.AssetsMaster_Code;
         const savedTag = r.AssetTagNo || r.assetTagNo || '';
         if (savedTag) $('#txtAssetTagNo').val(savedTag);
-        if (savedCode > 0) {
-            $('#hdnAssetCode').val(savedCode);
-            refreshAssetsMasterAttachmentButton(savedCode);
+        const finishSave = function () {
+            if (savedCode > 0) {
+                $('#hdnAssetCode').val(savedCode);
+                refreshAssetsMasterAttachmentButton(savedCode);
+            }
+            toastr.success(msg || 'Asset saved successfully.');
+            ShowAssetList();
+            LoadAssetList();
+        };
+        if (savedCode > 0 && typeof window.FlushPendingAttachments === 'function') {
+            return window.FlushPendingAttachments(savedCode, 'AssetsMaster', savedCode, purchaseDate || '').then(function (flush) {
+                if (flush && flush.failed > 0) {
+                    toastr.warning((flush.uploaded || 0) + ' attachment(s) uploaded, ' + flush.failed + ' failed.');
+                }
+                finishSave();
+            }).catch(function () {
+                toastr.warning('Asset saved, but pending attachments could not be uploaded.');
+                finishSave();
+            });
         }
-        toastr.success(msg || 'Asset saved successfully.');
-        ShowAssetList();
-        LoadAssetList();
+        finishSave();
     }).catch(function (err) {
         console.error('SaveAsset', err);
         toastr.error('Error while saving asset.');
@@ -1298,6 +1323,7 @@ function continueSaveAsset(code) {
 window.SaveAsset = SaveAsset;
 
 function loadAssetRecord(code, mode) {
+    clearPendingAssetAttachments();
     const detailMode = mode === 'view' ? 'view' : 'edit';
     AssetsMasterService.GetAssetsMasterByCode(code).then(function (res) {
         const data = firstPayloadRow(res);
@@ -1487,13 +1513,9 @@ function InitAttachmentControl(masterTableName, masterTableCode, detailTableName
     });
 }
 
-/** Master-level attachments (same pattern as Expense Entry footer). */
+/** Master-level attachments. Unsaved assets use the attachment control temp queue, same as Expense Entry. */
 function openAssetsMasterAttachmentControl() {
     const masterCode = parseInt($('#hdnAssetCode').val(), 10) || 0;
-    if (masterCode <= 0) {
-        toastr.warning('Please save the asset first, then add attachments.');
-        return;
-    }
     const entryNo = masterCode;
     const entryDate = assetEntryDateForAttachmentControl();
     InitAttachmentControl('AssetsMaster', masterCode, '', 0, entryNo, entryDate, getAssetsMasterAttachmentControlMode());
@@ -1732,7 +1754,6 @@ $(document).ready(function () {
     $('#AssetsMasterPage').find('input, select, textarea').attr('autocomplete', 'off');
     ensureAssetsMasterHeading();
     loadAccountFieldConfig();
-    $('#btnNewAsset').show();
     checkPrintQrRights();
     Promise.all([loadAmmMainCompanyFlag(), loadBranchPermissions()]).then(function () {
         applyActionRightsToUI();
