@@ -16,6 +16,7 @@ let G_MRNType = '';
 let G_IsViewMode = false;
 let menuValue = '';
 let G_GodownList = [];
+let G_QCDatesInitialized = false;
 
 $(document).ready(function () {
     const urlParams = BizSolHelperFunction.getUrlVars
@@ -37,7 +38,22 @@ $(document).ready(function () {
         $('#ERPHeading').text('Purchase Quality Check');
     }
     $('#locatePurchaseQualityCheck').hide();
-    GetMRNQCPropertyList();
+    ensureQCListFilters();
+    $('#ddlQCStatus').val('P');
+    $('#btnQCShow').on('click', function () {
+        const fromVal = $('#txtQCFromDate').val();
+        const toVal = $('#txtQCToDate').val();
+        if (fromVal && toVal && fromVal > toVal) {
+            toastr.warning('From Date cannot be greater than To Date.');
+            return;
+        }
+        GetMRNQCPropertyList();
+    });
+    $('#txtQCFromDate, #txtQCToDate').on('change', function () {
+        G_QCDatesInitialized = true;
+    });
+    initQCListDates();
+    $("#tbllocatePurchaseQualityCheckList").hide();
     GetQCPropertyTestTypeMaster();
     bindYearDropdown();
     GetMRNVendor();
@@ -166,7 +182,6 @@ function handleBackButton() {
         $('#dvGrid').show();
         $('#btnSaveQualityCheck').hide();
         $('#btnReset').hide();
-        GetMRNQCPropertyList();
 
         G_IsViewMode = false;
 
@@ -226,12 +241,175 @@ function CreateNew() {
         }
     });
 }
+function ensureQCListFilters() {
+    if ($('#qcListFilterStyle').length === 0) {
+        $('head').append(`
+            <style id="qcListFilterStyle">
+                .qc-list-toolbar { display:flex; flex-wrap:nowrap; align-items:flex-end; justify-content:space-between; gap:12px 16px; margin-bottom:10px; }
+                .qc-list-filters { display:flex; flex-wrap:nowrap; align-items:flex-end; gap:10px 12px; flex:1 1 auto; min-width:0; }
+                .qc-field { display:flex; flex-direction:column; justify-content:flex-end; flex:1 1 160px; min-width:140px; max-width:200px; }
+                .qc-field label { font-size:0.85rem; font-weight:600; margin-bottom:4px; line-height:1.2; }
+                .qc-field .form-control, .qc-field .btn, .qc-list-actions .btn { height:31px; margin:0; }
+                #dvGrid .qc-list-toolbar button { display:inline-flex; align-items:center; justify-content:center; text-align:center; line-height:1; padding:0 12px; height:31px; }
+                .qc-field-btn { flex:0 0 auto; min-width:88px; max-width:none; }
+                .qc-field-btn .btn { min-width:88px; }
+                .qc-list-actions { display:flex; align-items:flex-end; justify-content:flex-end; gap:8px; margin-left:auto; flex:0 0 auto; }
+                .qc-list-actions .btn { display:inline-flex; align-items:center; justify-content:center; }
+                @media (max-width: 767.98px) {
+                    .qc-list-toolbar { flex-direction:column; align-items:stretch; gap:10px; }
+                    .qc-list-filters { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:100%; }
+                    .qc-field, .qc-field-btn { min-width:0; max-width:none; width:100%; }
+                    .qc-field-btn .btn, .qc-field .form-control { width:100%; }
+                    .qc-list-actions { width:100%; margin-left:0; }
+                    .qc-list-actions .btn-success { flex:1 1 auto; }
+                }
+            </style>`);
+    }
+    if ($('#qcListFilterRow').hasClass('qc-list-toolbar')) return;
+    const filterHtml = `
+        <div class="qc-list-toolbar" id="qcListFilterRow">
+            <div class="qc-list-filters">
+                <div class="qc-field">
+                    <label for="txtQCFromDate">From Date</label>
+                    <input type="date" id="txtQCFromDate" class="form-control form-control-sm box_border" />
+                </div>
+                <div class="qc-field">
+                    <label for="txtQCToDate">To Date</label>
+                    <input type="date" id="txtQCToDate" class="form-control form-control-sm box_border" />
+                </div>
+                <div class="qc-field">
+                    <label for="ddlQCStatus">Status</label>
+                    <select id="ddlQCStatus" class="form-control form-control-sm box_border">
+                        <option value="P" selected>Pending</option>
+                        <option value="V">Verified</option>
+                        <option value="A">All</option>
+                    </select>
+                </div>
+                <div class="qc-field qc-field-btn">
+                    <label aria-hidden="true">&nbsp;</label>
+                    <button type="button" class="btn btn-primary" id="btnQCShow" title="Show">Show</button>
+                </div>
+            </div>
+            <div class="qc-list-actions">
+                <button type="button" class="btn btn-success" title="Create New" onclick="CreateNew()">Create New</button>
+                <button type="button" class="btn btn-primary" title="Download" onclick="Download()"><i class="fa fa-download"></i></button>
+            </div>
+        </div>`;
+    const $existing = $('#txtQCFromDate').closest('.row, .qc-list-toolbar');
+    const $oldButtons = $('#dvGrid .row.text-end').first();
+    if ($existing.length) {
+        $existing.replaceWith(filterHtml);
+    } else if ($oldButtons.length) {
+        $oldButtons.replaceWith(filterHtml);
+    } else {
+        $('#dvGrid > div').first().prepend(filterHtml);
+    }
+}
+function initQCListDates() {
+    const today = new Date();
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    $('#txtQCToDate').val(toQCIsoDate(todayDate));
+    $('#txtQCFromDate').val(toQCIsoDate(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1)));
+
+    PurchaseQualityCheckService.GetMRNQCPropertyList(G_MRNType).then(function (response) {
+        if (G_QCDatesInitialized) return;
+        applyDefaultQCDates(Array.isArray(response) ? response : []);
+    }).catch(function () {
+        if (!G_QCDatesInitialized) {
+            applyDefaultQCDates([]);
+        }
+    });
+}
+function toQCIsoDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+}
+function applyDefaultQCDates(list) {
+    if (G_QCDatesInitialized) return;
+    G_QCDatesInitialized = true;
+
+    const today = new Date();
+    const todayDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    $('#txtQCToDate').val(toQCIsoDate(todayDate));
+
+    const pendingDates = (Array.isArray(list) ? list : [])
+        .filter(function (item) {
+            return (item?.Verify || '').toString().toUpperCase() !== 'Y';
+        })
+        .map(function (item) {
+            return parseQCListDate(item['MRN Date'] || item.MRNDate || item.MRN_Date);
+        })
+        .filter(function (date) { return !!date; });
+
+    let fromDate;
+    if (pendingDates.length > 0) {
+        fromDate = pendingDates.reduce(function (earliest, date) {
+            return date < earliest ? date : earliest;
+        }, pendingDates[0]);
+    } else {
+        fromDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+    }
+    if (fromDate > todayDate) {
+        fromDate = todayDate;
+    }
+    $('#txtQCFromDate').val(toQCIsoDate(fromDate));
+}
+function parseQCListDate(value) {
+    if (!value) return null;
+    if (value instanceof Date && !isNaN(value.getTime())) {
+        return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    }
+    const text = String(value).trim();
+    let match = text.match(/\/Date\((-?\d+)\)\//);
+    if (match) {
+        const msDate = new Date(+match[1]);
+        if (!isNaN(msDate.getTime())) return new Date(msDate.getFullYear(), msDate.getMonth(), msDate.getDate());
+    }
+    match = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) return new Date(+match[1], +match[2] - 1, +match[3]);
+    match = text.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
+    if (match) return new Date(+match[3], +match[2] - 1, +match[1]);
+    const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    match = text.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/);
+    if (match) {
+        const month = months[match[2].slice(0, 3).toLowerCase()];
+        if (month !== undefined) return new Date(+match[3], month, +match[1]);
+    }
+    const parsed = new Date(text);
+    if (isNaN(parsed.getTime())) return null;
+    return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+function filterQCPropertyList(list) {
+    const fromVal = $('#txtQCFromDate').val();
+    const toVal = $('#txtQCToDate').val();
+    const status = ($('#ddlQCStatus').val() || 'P').toString().toUpperCase();
+    const fromDate = fromVal ? parseQCListDate(fromVal) : null;
+    const toDate = toVal ? parseQCListDate(toVal) : null;
+
+    return (list || []).filter(function (item) {
+        const verified = (item?.Verify || '').toString().toUpperCase() === 'Y';
+        if (status === 'P' && verified) return false;
+        if (status === 'V' && !verified) return false;
+        if (fromDate || toDate) {
+            const mrnDate = parseQCListDate(item['MRN Date'] || item.MRNDate || item.MRN_Date);
+            if (!mrnDate) return false;
+            if (fromDate && mrnDate < fromDate) return false;
+            if (toDate && mrnDate > toDate) return false;
+        }
+        return true;
+    });
+}
 function GetMRNQCPropertyList() {
     Showloader();
     PurchaseQualityCheckService.GetMRNQCPropertyList(G_MRNType).then(function (response) {
         HideLoader();
-        if (response.length > 0) {
-            G_PurchaseQualityCheckDataList = response;
+        const sourceRows = Array.isArray(response) ? response : [];
+        applyDefaultQCDates(sourceRows);
+        const filteredResponse = filterQCPropertyList(sourceRows);
+        if (filteredResponse.length > 0) {
+            G_PurchaseQualityCheckDataList = filteredResponse;
             const StringFilterColumn = ["Party Name","Bill No"];
             const NumericFilterColumn = [];
             const DateFilterColumn = ["MRN Date","Bill Date"];
@@ -241,7 +419,7 @@ function GetMRNQCPropertyList() {
             const hiddenColumns = ["MrnMaster_Code", "FinYear", "PartyMaster_Code", "Code","Verify"];
             const ColumnAlignment = { 'S.No.': 'center;width:10px', 'MRN Date': 'center','Bill Date':'center','MRN No':'center' };
 
-            const updatedResponse = response.map((item) => {
+            const updatedResponse = filteredResponse.map((item) => {
                 const mrnNo = (item['MRN No'] || item.MRNNo || item.MRN_NO || '').toString().replace(/'/g, "\\'");
                 const finYear = (item.FinYear || '').toString().replace(/'/g, "\\'");
                 const code = item.MrnMaster_Code || item.MrnMaster_Code || 0;
@@ -288,16 +466,20 @@ function GetMRNQCPropertyList() {
                 };
             });
             
-            BizsolCustomFilterGrid.CreateDataTable("table-header-locatePurchaseQualityCheckList", "table-body-locatePurchaseQualityCheckList", updatedResponse, Button, showButtons, StringFilterColumn, NumericFilterColumn, DateFilterColumn, StringdoubleFilterColumn, hiddenColumns, ColumnAlignment,false);
+            BizsolCustomFilterGrid.CreateDataTable("table-header-locatePurchaseQualityCheckList", "table-body-locatePurchaseQualityCheckList", updatedResponse, Button, showButtons, StringFilterColumn, NumericFilterColumn, DateFilterColumn, StringdoubleFilterColumn, hiddenColumns, ColumnAlignment, true);
             
             $("#tbllocatePurchaseQualityCheckList").show();
         }
         else {
+            G_PurchaseQualityCheckDataList = [];
             toastr.error('No Data Found');
             $("#tbllocatePurchaseQualityCheckList").hide();
+            $('#table-body-locatePurchaseQualityCheckList').empty();
+            $('#paginator-tbllocatePurchaseQualityCheckList').empty();
         }
     }).catch(function (error) {
         HideLoader();
+        applyDefaultQCDates([]);
         console.error('Error loading list:', error);
         toastr.error('Error loading list. Please try again.');
         $("#tbllocatePurchaseQualityCheckList").hide();
