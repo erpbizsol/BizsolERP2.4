@@ -1,0 +1,129 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Reports/CustomisedReports.js"></script>
+
+<style>
+#CustomisedReportsPage {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0 0 calc(var(--erp-footer-height, 28px) + 16px);
+    background: linear-gradient(145deg, #eef2ff 0%, #f5f3ff 50%, #ede9fe 100%);
+}
+#CustomisedReportsPage .cr-card {
+    background: #fff;
+    border-radius: 20px;
+    border: 1px solid rgba(226, 232, 240, .95);
+    box-shadow: 0 20px 60px rgba(99,102,241,.18), 0 4px 16px rgba(0,0,0,.08);
+    overflow: hidden;
+}
+#CustomisedReportsPage .cr-header {
+    background: linear-gradient(120deg, #312e81 0%, #4f46e5 30%, #7c3aed 65%, #9333ea 100%);
+    padding: 16px 24px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+}
+#CustomisedReportsPage .cr-hero-left { display: flex; align-items: center; gap: 16px; }
+#CustomisedReportsPage .cr-hero-icon {
+    width: 52px; height: 52px; border-radius: 16px;
+    background: rgba(255,255,255,.15); border: 2px solid rgba(255,255,255,.3);
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px;
+}
+#CustomisedReportsPage .cr-hero-title { font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0; }
+#CustomisedReportsPage .cr-hero-sub { font-size: .75rem; color: rgba(255,255,255,.72); margin-top: 4px; }
+
+#CustomisedReportsPage .cr-toolbar { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+#CustomisedReportsPage .cr-filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+#CustomisedReportsPage .cr-filter-label {
+    font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: rgba(255,255,255,.78); padding-left: 4px;
+}
+#CustomisedReportsPage .cr-select-template {
+    min-width: 280px; height: 30px;
+    border: 1.5px solid rgba(255,255,255,.35); border-radius: 50px;
+    background: rgba(255,255,255,.92); color: #4f46e5; font-weight: 700; font-size: .82rem;
+    padding: 0 14px; outline: none;
+}
+#CustomisedReportsPage .cr-btn {
+    border: 1.5px solid rgba(255,255,255,.35); cursor: pointer; height: 30px;
+    border-radius: 50px; padding: 0 18px; font-size: .82rem; font-weight: 800;
+    background: rgba(255,255,255,.92); color: #4f46e5;
+    display: inline-flex; align-items: center; gap: 6px;
+}
+#CustomisedReportsPage .cr-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+#CustomisedReportsPage .cr-body { padding: 0; }
+#CustomisedReportsPage .cr-grid-wrap { width: 100%; overflow-x: auto; }
+#CustomisedReportsPage table.cr-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+#CustomisedReportsPage table.cr-table thead th {
+    background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
+    color: #fff; font-weight: 700; padding: 11px 12px; text-align: left; white-space: nowrap;
+}
+#CustomisedReportsPage table.cr-table tbody td {
+    border-bottom: 1px solid #eef1f8; padding: 8px 12px; vertical-align: middle; color: #1e293b;
+}
+#CustomisedReportsPage table.cr-table tbody tr:nth-child(even) td { background: #f8faff; }
+#CustomisedReportsPage table.cr-table td.cr-sno { width: 52px; text-align: center; color: #64748b; font-weight: 700; }
+#CustomisedReportsPage table.cr-table td.cr-label { width: 280px; font-weight: 700; }
+#CustomisedReportsPage .cr-input {
+    width: 100%; max-width: 360px; height: 32px; box-sizing: border-box;
+    border: 1.5px solid #c7d2fe; border-radius: 8px; padding: 0 10px; font-size: .85rem; color: #1e293b;
+    background: #fff; outline: none;
+}
+#CustomisedReportsPage .cr-input:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,.18); }
+/* Multi-select (Select2) */
+#CustomisedReportsPage .cr-table .select2-container { width: 100% !important; max-width: 420px; }
+#CustomisedReportsPage .cr-table .select2-container--default .select2-selection--multiple {
+    min-height: 32px; border: 1.5px solid #c7d2fe; border-radius: 8px;
+}
+#CustomisedReportsPage .cr-table .select2-container--default.select2-container--focus .select2-selection--multiple {
+    border-color: #6366f1;
+}
+/* Desktop: medium-width filter grid (mobile stays full width) */
+@@media (min-width: 992px) {
+    #CustomisedReportsPage .cr-grid-wrap { max-width: 760px; margin: 0 auto; }
+}
+#CustomisedReportsPage .cr-date-pair { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#CustomisedReportsPage .cr-date-pair .cr-input { max-width: 170px; }
+#CustomisedReportsPage .cr-date-sep { color: #64748b; font-weight: 700; font-size: .8rem; }
+#CustomisedReportsPage .cr-req { color: #dc2626; margin-left: 2px; }
+#CustomisedReportsPage .cr-empty { text-align: center; padding: 60px 20px; color: #94a3b8; font-size: 13px; }
+#CustomisedReportsPage .cr-empty i { font-size: 2.4rem; display: block; margin-bottom: 10px; color: #c7d2fe; }
+</style>
+
+<div id="CustomisedReportsPage">
+    <div class="cr-card">
+        <div class="cr-header">
+            <div class="cr-hero-left">
+                <div class="cr-hero-icon"><i class="fas fa-file-lines"></i></div>
+                <div>
+                    <div class="cr-hero-title">Customised Reports</div>
+                    <div class="cr-hero-sub">Select a report template, set the filters and press Show</div>
+                </div>
+            </div>
+            <div class="cr-toolbar">
+                <div class="cr-filter-group">
+                    <span class="cr-filter-label"><i class="fas fa-file-lines"></i> Report Template</span>
+                    <select class="cr-select-template" id="crTemplate" title="Report Template">
+                        <option value="0">Loading…</option>
+                    </select>
+                </div>
+                <button type="button" class="cr-btn" id="crShow" disabled><i class="fas fa-eye"></i>&nbsp;Show</button>
+            </div>
+        </div>
+
+        <div class="cr-body">
+            <div class="cr-grid-wrap">
+                <table class="cr-table" id="crFilterTable">
+                    <thead>
+                        <tr><th>#</th><th>Filter</th><th>Value</th></tr>
+                    </thead>
+                    <tbody id="crFilterBody">
+                        <tr><td colspan="3" class="cr-empty"><i class="fas fa-filter"></i> Select a report template to see its filters.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
