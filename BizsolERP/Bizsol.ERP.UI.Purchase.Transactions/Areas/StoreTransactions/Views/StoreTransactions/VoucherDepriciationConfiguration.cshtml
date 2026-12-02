@@ -2,7 +2,7 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/VoucherDepriciationConfiguration.js?v=vdc-log-v3"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/VoucherDepriciationConfiguration.js?v=vdc-ledger-v5"></script>
 
 <style>
     .vdc-header {
@@ -85,6 +85,12 @@
         padding: 8px 12px; font-size: 0.8rem; font-weight: 600; margin-bottom: 12px;
     }
     .req { color: #ef4444; }
+    .vdc-account-note {
+        display: inline-flex; align-items: center; gap: 6px;
+        margin: 2px 0 10px; padding: 6px 10px; border-radius: 8px;
+        background: #eef5ff; border: 1px solid #cfe0f5;
+        color: #1a56b0; font-size: 0.75rem; font-weight: 600;
+    }
 
     #dvVDCApplyModal .modal-content { border: none; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
     #dvVDCApplyModal .modal-header { background: linear-gradient(135deg,#3b7dd8,#1a56b0); color: #fff; border: none; padding: 14px 18px; gap: 12px; }
@@ -174,6 +180,7 @@
                             <select id="ddlVDCDrSingleAccount" class="form-select form-select-sm"></select>
                         </div>
                     </div>
+                <div class="vdc-account-note"><i class="fa fa-info-circle"></i>This list displays accounts whose Account Nature is 'Depreciation'.</div>
                 <div id="divVDCDrGrid" style="display:none;">
                     <div class="row g-2 mb-2">
                         <div class="col-12 col-md-4">
@@ -203,6 +210,7 @@
                         <select id="ddlVDCCrBasis" class="form-select form-select-sm"></select>
                     </div>
                 </div>
+                <div class="vdc-account-note"><i class="fa fa-info-circle"></i>This list displays accounts whose Account Nature is 'Fixed Asset'.</div>
                 <div class="row g-2 mb-2">
                     <div class="col-12 col-md-4">
                         <input type="text" id="txtVDCCrSearch" class="form-control form-control-sm" autocomplete="off" placeholder="Search..." />

@@ -1,6 +1,7 @@
 import { AssetTypeMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetTypeMasterService.js';
 import { MaintenanceTypeMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MaintenanceTypeMasterService.js';
 import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetGroupMasterService.js';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 import { AssetSubGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetSubGroupMasterService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
@@ -29,7 +30,10 @@ var MODULE_NAME = 'Asset Type Master';
 var PAGE_ACCOUNT_BASIS = 'ASSET TYPE WISE';
 var G_ShowDebitAccount = false;
 var G_ShowCreditAccount = false;
-var G_AccountOptionsHtml = '<option value="">-- Select --</option>';
+var LEDGER_NATURE_DR = 'Depreciation';
+var LEDGER_NATURE_CR = 'Fixed Asset';
+var G_DebitAccountOptionsHtml = '<option value="">-- Select --</option>';
+var G_CreditAccountOptionsHtml = '<option value="">-- Select --</option>';
 
 function getModuleName() {
     try {
@@ -571,7 +575,7 @@ function bindAccountDropdown(selector, selectedCode) {
     var $ddl = $(selector);
     var sel = parseInt(selectedCode, 10) || 0;
     destroySelect2IfAny($ddl);
-    $ddl.html(G_AccountOptionsHtml);
+    $ddl.html(selector === '#ddlCreditAccount' ? G_CreditAccountOptionsHtml : G_DebitAccountOptionsHtml);
     initSearchableSelect($ddl, '-- Select --');
     if (sel > 0) $ddl.val(String(sel)).trigger('change.select2');
 }
@@ -579,7 +583,8 @@ function bindAccountDropdown(selector, selectedCode) {
 function loadAccountFieldConfig() {
     return Promise.all([
         AssetGroupMasterService.GetAccountMasterFieldConfig(),
-        AssetGroupMasterService.GetAccountLedgerList()
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_CR)
     ]).then(function (results) {
         var configRows = normalizeList(results[0]);
         var config = configRows.length ? configRows[0] : (results[0] || {});
@@ -587,12 +592,15 @@ function loadAccountFieldConfig() {
         var crText = config.CrAccountDepriciation != null ? config.CrAccountDepriciation : config.crAccountDepriciation;
         G_ShowDebitAccount = basisMatchesThisPage(drText);
         G_ShowCreditAccount = basisMatchesThisPage(crText);
-        var ledgers = normalizeList(results[1]);
-        G_AccountOptionsHtml = '<option value="">-- Select --</option>' + ledgers.map(function (row) {
-            var code = getRecordCode(row);
-            var name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
-            return '<option value="' + code + '">' + escapeHtml(name) + '</option>';
-        }).join('');
+        function optionsHtml(list) {
+            return '<option value="">-- Select --</option>' + normalizeList(list).map(function (row) {
+                var code = getRecordCode(row);
+                var name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
+                return '<option value="' + code + '">' + escapeHtml(name) + '</option>';
+            }).join('');
+        }
+        G_DebitAccountOptionsHtml = optionsHtml(results[1]);
+        G_CreditAccountOptionsHtml = optionsHtml(results[2]);
         applyAccountFieldVisibility();
     }).catch(function () {
         G_ShowDebitAccount = false;

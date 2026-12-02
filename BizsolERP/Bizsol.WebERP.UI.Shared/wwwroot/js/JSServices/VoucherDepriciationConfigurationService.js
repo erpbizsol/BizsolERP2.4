@@ -17,8 +17,10 @@ const VoucherDepriciationConfigurationService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
-    GetLedgerList: function GetLedgerList() {
-        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration + `/GetLedgerList`;
+    /** accountNature: 'Depreciation' for debit rows, 'Fixed Asset' for credit rows. */
+    GetLedgerList: function GetLedgerList(accountNature) {
+        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration
+            + `/GetLedgerList?AccountNature=${encodeURIComponent(accountNature || '')}`;
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 

@@ -1,4 +1,4 @@
-import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-log-v3';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 
 /* Dropdown value = F_CommonValues.SortOrder (drives the grids). The saved column stores the option text. */
 var BASIS = { SINGLE: 1, GROUP: 2, TYPE: 3, ASSET: 4, SUBGROUP: 5 };
@@ -9,7 +9,8 @@ var BASIS_COLUMNS = {
     5: ['Asset Sub Group', 'Asset Group']
 };
 
-var G_VDCLedgerOptions = '';
+var LEDGER_NATURE = { DR: 'Depreciation', CR: 'Fixed Asset' };
+var G_VDCLedgerOptions = { DR: '', CR: '' };
 var G_VDCMapCache = {};
 var G_VDCSaved = { Basis: { DR: 0, CR: 0 }, Accounts: { DR: {}, CR: {} } };
 var G_VDCRows = { DR: [], CR: [] };
@@ -149,10 +150,18 @@ function _setLocked(locked, finYear) {
     $('.btn-vdc-save').toggle(!locked);
 }
 
-function _ledgerOptions(selected) {
+function _ledgerHtml(list) {
+    return '<option value="0">-- Select Account --</option>' +
+        _toList(list).map(function (r) {
+            return '<option value="' + (parseInt(r.Code, 10) || 0) + '">' + _esc(r.Desp) + '</option>';
+        }).join('');
+}
+
+function _ledgerOptions(side, selected) {
+    var html = G_VDCLedgerOptions[side] || G_VDCLedgerOptions.DR || '';
     var sel = parseInt(selected, 10) || 0;
-    if (!sel) return G_VDCLedgerOptions;
-    return G_VDCLedgerOptions.replace('value="' + sel + '"', 'value="' + sel + '" selected');
+    if (!sel) return html;
+    return html.replace('value="' + sel + '"', 'value="' + sel + '" selected');
 }
 
 /* ───────────────────────── LOAD ───────────────────────── */
@@ -161,22 +170,21 @@ function ReloadVoucherDepriciationConfiguration() {
     _showLoader();
     G_VDCMapCache = {};
     Promise.all([
-        VoucherDepriciationConfigurationService.GetLedgerList(),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE.DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE.CR),
         VoucherDepriciationConfigurationService.GetConfiguration(),
         VoucherDepriciationConfigurationService.GetDropdownList()
     ]).then(function (results) {
         _hideLoader();
-        var ddl = results[2] || {};
+        var ddl = results[3] || {};
         _fillDropdown('#ddlVDCDrBasis', ddl.DebitBasis || []);
         _fillDropdown('#ddlVDCCrBasis', ddl.CreditBasis || []);
         _fillDropdown('#ddlVDCPeriod', ddl.Period || []);
 
-        G_VDCLedgerOptions = '<option value="0">-- Select Account --</option>' +
-            _toList(results[0]).map(function (r) {
-                return '<option value="' + (parseInt(r.Code, 10) || 0) + '">' + _esc(r.Desp) + '</option>';
-            }).join('');
+        G_VDCLedgerOptions.DR = _ledgerHtml(results[0]);
+        G_VDCLedgerOptions.CR = _ledgerHtml(results[1]);
 
-        var res = results[1] || {};
+        var res = results[2] || {};
         var master = (res.Master && res.Master[0]) || null;
         G_VDCSaved = { Basis: { DR: 0, CR: 0 }, Accounts: { DR: {}, CR: {} } };
         (res.Transactions || []).forEach(function (t) {
@@ -256,7 +264,7 @@ function _getMappingList(basis) {
 function _renderSingle(selected) {
     var $ddl = $('#ddlVDCDrSingleAccount');
     if ($ddl.hasClass('select2-hidden-accessible')) $ddl.select2('destroy');
-    $ddl.html(_ledgerOptions(selected)).prop('disabled', G_VDCLocked);
+    $ddl.html(_ledgerOptions('DR', selected)).prop('disabled', G_VDCLocked);
     if ($.fn.select2) $ddl.select2({ width: '100%' });
 }
 
@@ -293,7 +301,7 @@ function _renderGrid(side, basis) {
             '<td class="text-center">' + (i + 1) + '</td>' +
             '<td>' + _esc(r.Name) + '</td>' +
             (showParent ? '<td>' + _esc(r.ParentName) + '</td>' : '') +
-            '<td><select class="form-select form-select-sm" data-index="' + i + '"' + (G_VDCLocked ? ' disabled' : '') + '>' + _ledgerOptions(r.AccountMaster_Code) + '</select></td>' +
+            '<td><select class="form-select form-select-sm" data-index="' + i + '"' + (G_VDCLocked ? ' disabled' : '') + '>' + _ledgerOptions(side, r.AccountMaster_Code) + '</select></td>' +
             '</tr>';
     }).join(''));
 
