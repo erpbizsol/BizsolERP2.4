@@ -1,7 +1,7 @@
 import { MaintenanceTypeMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MaintenanceTypeMasterService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
-import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 var G_EditCode = 0;
 var G_List = [];
@@ -10,9 +10,12 @@ var G_IsMainCompany = false;
 var G_AllowNew = true;
 var G_AllowEdit = true;
 var G_AllowDelete = true;
+var G_AllowVerify = false;
+var G_FormMode = 'edit';
 var G_VerifyInProgress = false;
 var TITLE_BRANCH_NEW = 'Adding a new Maintenance Type is not allowed for this branch.';
 var TITLE_BRANCH_EDIT = 'Editing is not allowed for this branch.';
+var TITLE_BRANCH_DELETE = 'Deleting is not allowed for this branch.';
 var G_SaveInProgress = false;
 var MODULE_NAME = 'Maintenance Type Master';
 var PAGE_TITLE = 'Maintenance Check List Master';
@@ -78,6 +81,19 @@ function pickRecord(response) {
 function fillForm(row, editCode) {
     $('#txtMaintenanceTypeName').val(row.MaintenanceCheckListName || row.maintenanceCheckListName || row['Maintenance Type Name'] || '');
     $('#txtDesp').val(row.DESP || row.desp || '');
+}
+
+function setFormMode(mode) {
+    G_FormMode = mode || 'edit';
+    var isView = G_FormMode === 'view';
+    $('#txtMaintenanceTypeName, #txtDesp').prop('readonly', isView);
+    if (isView) {
+        $('#btnSaveMaintenanceType').hide();
+        $('#btnCancelMaintenanceType').html('<i class="fas fa-times"></i> Close');
+    } else {
+        $('#btnSaveMaintenanceType').show();
+        $('#btnCancelMaintenanceType').html('<i class="fas fa-times"></i> Cancel');
+    }
 }
 
 function checkRight(optionName, showMsg) {
@@ -147,15 +163,21 @@ function isRecordVerified(item) {
 
 function buildActionButtons(code, item) {
     var verifyBtn = '';
-    if (G_IsMainCompany && !isRecordVerified(item)) {
+    if (G_AllowVerify && !isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verify" title="Unverified" onclick="VerifyMaintenanceType(' + code + ')"><i class="far fa-circle-check"></i></button>';
     } else if (isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verified-mark" title="Verified" tabindex="-1"><i class="fas fa-circle-check"></i></button>';
     }
+    var editBtn = G_AllowEdit
+        ? '<button type="button" class="im-btn-edit" title="Edit" onclick="EditMaintenanceType(' + code + ')"><i class="fas fa-pen"></i></button>'
+        : '';
+    var deleteBtn = G_AllowDelete
+        ? '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteMaintenanceType(' + code + ')"><i class="fas fa-trash-can"></i></button>'
+        : '';
     return ''
-        + '<button type="button" class="im-btn-edit" title="Edit" onclick="EditMaintenanceType(' + code + ')"'
-        + (G_AllowEdit ? '' : ' disabled title="' + TITLE_BRANCH_EDIT + '"') + '><i class="fas fa-pen"></i></button>'
-        + '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteMaintenanceType(' + code + ')"><i class="fas fa-trash-can"></i></button>'
+        + '<button type="button" class="im-btn-view" title="View" onclick="ViewMaintenanceType(' + code + ')"><i class="fas fa-eye"></i></button>'
+        + editBtn
+        + deleteBtn
         + verifyBtn;
 }
 
@@ -176,31 +198,33 @@ function loadBranchPermissions() {
         return Promise.all([
             BranchDetailsFunction.AllowNew(),
             BranchDetailsFunction.AllowEdit(),
-            BranchDetailsFunction.AllowDelete()
+            BranchDetailsFunction.AllowDelete(),
+            BranchDetailsFunction.AllowVerify()
         ]).then(function (results) {
             G_AllowNew = results[0] === true;
             G_AllowEdit = results[1] === true;
-            G_AllowDelete = results[2] !== false;
+            G_AllowDelete = results[2] === true;
+            G_AllowVerify = results[3] === true;
         }).catch(function () {
             G_AllowNew = false;
             G_AllowEdit = false;
-            G_AllowDelete = true;
+            G_AllowDelete = false;
+            G_AllowVerify = false;
         });
     } catch (e) {
         G_AllowNew = false;
         G_AllowEdit = false;
-        G_AllowDelete = true;
+        G_AllowDelete = false;
+        G_AllowVerify = false;
         return Promise.resolve();
     }
 }
 
 function applyActionRightsToUI() {
     var $btnNew = $('#btnNewMaintenanceType');
-    if (!G_AllowNew) {
-        $btnNew.prop('disabled', true).attr('title', TITLE_BRANCH_NEW);
-    } else {
-        $btnNew.prop('disabled', false).removeAttr('title');
-    }
+    $btnNew.prop('disabled', false).removeAttr('title');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
 }
 
 function loadMaintenanceTypeList() {
@@ -235,7 +259,7 @@ function loadMaintenanceTypeList() {
             ['Code', 'Verify'],
             {
                 'S.No.': 'center;width:52px;max-width:56px;min-width:48px;white-space:nowrap;',
-                Action: 'center;width:130px;'
+                Action: 'center;width:168px;'
             },
             true, null, null, null,
             'Search by ' + FIELD_CHECKLIST_NAME + ', Description...'
@@ -259,6 +283,7 @@ function openNewMaintenanceType() {
         }
         G_EditCode = 0;
         clearFormFields();
+        setFormMode('new');
         $('#formModalTitle').text('Add New ' + FIELD_CHECKLIST_NAME);
         $('#btnSaveText').text('Save');
         $('#maintenanceTypeDialogBackdrop').addClass('show');
@@ -268,10 +293,19 @@ function openNewMaintenanceType() {
 
 function openEditMaintenanceTypeModal(row, editCode) {
     fillForm(row, editCode);
+    setFormMode('edit');
     $('#formModalTitle').text('Edit ' + FIELD_CHECKLIST_NAME);
     $('#btnSaveText').text('Update');
     $('#maintenanceTypeDialogBackdrop').addClass('show');
     setTimeout(function () { $('#txtMaintenanceTypeName').focus(); }, 140);
+}
+
+function openViewMaintenanceTypeModal(row) {
+    fillForm(row, 0);
+    setFormMode('view');
+    G_EditCode = 0;
+    $('#formModalTitle').text('View ' + FIELD_CHECKLIST_NAME);
+    $('#maintenanceTypeDialogBackdrop').addClass('show');
 }
 
 function EditMaintenanceType(code) {
@@ -287,21 +321,22 @@ function EditMaintenanceType(code) {
             return;
         }
         G_EditCode = editCode;
-        var listRow = findListRowByCode(editCode);
-        clearFormFields();
-        MaintenanceTypeMasterService.GetMaintenanceTypeMasterByCode(editCode).then(function (response) {
-            var row = pickRecord(response) || listRow;
-            if (!row) {
-                toastr.error('Failed to load maintenance checklist data.');
-                return;
-            }
+        loadMaintenanceTypeForModal(editCode, function (row) {
             openEditMaintenanceTypeModal(row, editCode);
-        }).catch(function () {
-            if (!listRow) {
-                toastr.error('Error loading maintenance checklist. Please try again.');
-                return;
-            }
-            openEditMaintenanceTypeModal(listRow, editCode);
+        });
+    });
+}
+
+function ViewMaintenanceType(code) {
+    var viewCode = parseInt(code, 10) || 0;
+    if (viewCode <= 0) {
+        toastr.error('Invalid record. Refresh the list and try again.');
+        return;
+    }
+    checkRight('View').then(function (ok) {
+        if (!ok) return;
+        loadMaintenanceTypeForModal(viewCode, function (row) {
+            openViewMaintenanceTypeModal(row);
         });
     });
 }
@@ -309,7 +344,27 @@ function EditMaintenanceType(code) {
 function closeForm() {
     $('#maintenanceTypeDialogBackdrop').removeClass('show');
     clearFormFields();
+    setFormMode('edit');
     G_EditCode = 0;
+}
+
+function loadMaintenanceTypeForModal(code, onRow) {
+    var listRow = findListRowByCode(code);
+    clearFormFields();
+    MaintenanceTypeMasterService.GetMaintenanceTypeMasterByCode(code).then(function (response) {
+        var row = pickRecord(response) || listRow;
+        if (!row) {
+            toastr.error('Failed to load maintenance checklist data.');
+            return;
+        }
+        onRow(row);
+    }).catch(function () {
+        if (!listRow) {
+            toastr.error('Error loading maintenance checklist. Please try again.');
+            return;
+        }
+        onRow(listRow);
+    });
 }
 
 function validateForm() {
@@ -332,6 +387,7 @@ function validateForm() {
 }
 
 function saveMaintenanceType() {
+    if (G_FormMode === 'view') return;
     if (!validateForm()) return;
     if (G_SaveInProgress) return;
     var isEdit = G_EditCode > 0;
@@ -379,13 +435,23 @@ function saveMaintenanceType() {
 }
 
 function ConfirmDeleteMaintenanceType(code) {
+    var deleteCode = parseInt(code, 10) || 0;
+    if (deleteCode <= 0) {
+        toastr.error('Invalid record. Refresh the list and try again.');
+        return;
+    }
+    if (!G_AllowDelete) {
+        toastr.warning(TITLE_BRANCH_DELETE);
+        return;
+    }
+    var row = findListRowByCode(deleteCode);
+    if (row && isRecordVerified(row)) {
+        toastr.warning('This Maintenance Type is verified and cannot be deleted.');
+        return;
+    }
     checkRight('Delete').then(function (ok) {
         if (!ok) return;
-        G_DeleteCode = parseInt(code, 10) || 0;
-        if (G_DeleteCode <= 0) {
-            toastr.error('Invalid record. Refresh the list and try again.');
-            return;
-        }
+        G_DeleteCode = deleteCode;
         $('#reasonForDeleteInput').val('');
         $('#deleteConfirmBackdrop').addClass('show');
         setTimeout(function () { $('#reasonForDeleteInput').focus(); }, 150);
@@ -403,8 +469,8 @@ function VerifyMaintenanceType(code) {
         toastr.error('Invalid record. Refresh the list and try again.');
         return;
     }
-    if (!G_IsMainCompany) {
-        toastr.warning('Verify is available only from the Main Company.');
+    if (!G_AllowVerify) {
+        toastr.warning('Verify is not allowed for this branch.');
         return;
     }
     if (G_VerifyInProgress) return;
@@ -432,36 +498,33 @@ function VerifyMaintenanceType(code) {
 }
 
 function DoDeleteMaintenanceType() {
-    checkRight('Delete').then(function (ok) {
-        if (!ok) return;
-        var reasonForDelete = ($('#reasonForDeleteInput').val() || '').trim();
-        if (!reasonForDelete) {
-            toastr.warning('Please Provide a Reason For Delete.');
-            $('#reasonForDeleteInput').focus();
-            return;
-        }
-        if (!G_DeleteCode || parseInt(G_DeleteCode, 10) <= 0) {
-            toastr.error('Invalid code. Please close and try delete again.');
-            return;
-        }
-        MaintenanceTypeMasterService.DeleteMaintenanceTypeMaster(G_DeleteCode, reasonForDelete).then(function (response) {
-            $('#deleteConfirmBackdrop').removeClass('show');
-            if (response && (response.Status === 'Y' || response.Status === 'SUCCESS')) {
-                G_DeleteCode = 0;
-                loadMaintenanceTypeList();
-                toastr.success(response.Msg || 'The maintenance type has been removed.');
-            } else {
-                var deleteMsg = (response && response.Msg) || 'Failed to delete Maintenance Type.';
-                deleteMsg = String(deleteMsg).trim().replace(/\.$/, '');
-                if (/for this record$/i.test(deleteMsg)) {
-                    deleteMsg = deleteMsg.replace(/\s*for this record\s*$/i, '').trim();
-                }
-                toastr.error(deleteMsg);
+    var reasonForDelete = ($('#reasonForDeleteInput').val() || '').trim();
+    if (!reasonForDelete) {
+        toastr.warning('Please Provide a Reason For Delete.');
+        $('#reasonForDeleteInput').focus();
+        return;
+    }
+    if (!G_DeleteCode || parseInt(G_DeleteCode, 10) <= 0) {
+        toastr.error('Invalid code. Please close and try delete again.');
+        return;
+    }
+    MaintenanceTypeMasterService.DeleteMaintenanceTypeMaster(G_DeleteCode, reasonForDelete).then(function (response) {
+        $('#deleteConfirmBackdrop').removeClass('show');
+        if (response && (response.Status === 'Y' || response.Status === 'SUCCESS')) {
+            G_DeleteCode = 0;
+            loadMaintenanceTypeList();
+            toastr.success(response.Msg || 'The maintenance type has been removed.');
+        } else {
+            var deleteMsg = (response && response.Msg) || 'Failed to delete Maintenance Type.';
+            deleteMsg = String(deleteMsg).trim().replace(/\.$/, '');
+            if (/for this record$/i.test(deleteMsg)) {
+                deleteMsg = deleteMsg.replace(/\s*for this record\s*$/i, '').trim();
             }
-        }).catch(function (err) {
-            toastr.error(formatAjaxError(err, 'Failed to delete Maintenance Type.'));
-            $('#deleteConfirmBackdrop').removeClass('show');
-        });
+            toastr.error(deleteMsg);
+        }
+    }).catch(function (err) {
+        toastr.error(formatAjaxError(err, 'Failed to delete Maintenance Type.'));
+        $('#deleteConfirmBackdrop').removeClass('show');
     });
 }
 
@@ -480,6 +543,7 @@ $(document).ready(function () {
 
 window.openNewMaintenanceType = openNewMaintenanceType;
 window.EditMaintenanceType = EditMaintenanceType;
+window.ViewMaintenanceType = ViewMaintenanceType;
 window.ConfirmDeleteMaintenanceType = ConfirmDeleteMaintenanceType;
 window.saveMaintenanceType = saveMaintenanceType;
 window.DoDeleteMaintenanceType = DoDeleteMaintenanceType;
