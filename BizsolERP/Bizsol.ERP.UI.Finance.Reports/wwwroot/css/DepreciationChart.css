@@ -21,6 +21,7 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     flex-direction: column;
     overflow: hidden;
     padding-bottom: 0;
+    background: #f4f7f6;
 }
 
 /* ---------- top panel (Payment Entry List style) ---------- */
@@ -28,13 +29,13 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     flex: 0 0 auto;
     border-radius: 14px;
     overflow: hidden;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 2px 12px rgba(102, 126, 234, 0.07);
+    border: 1px solid #d5e4e1;
+    box-shadow: 0 2px 12px rgba(15, 76, 92, 0.08);
     margin-bottom: 14px;
 }
 
 #depreciationChartPage .po-list-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(120deg, #0f4c5c 0%, #0f766e 62%, #14b8a6 130%);
     padding: 16px 22px 14px;
     display: flex;
     flex-direction: column;
@@ -123,9 +124,9 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 }
 
 #depreciationChartPage .po-filter-bar.dc-filter-bar {
-    background: #fff;
+    background: #fffdf8;
     border: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    border-top: 3px solid #f59e0b;
     border-radius: 0;
     padding: 14px 18px 12px;
     margin-bottom: 0;
@@ -134,7 +135,7 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 #depreciationChartPage .dc-filter-lbl {
     font-size: 0.77rem;
     font-weight: 600;
-    color: #475569;
+    color: #3f5c58;
     margin-bottom: 4px;
     display: block;
 }
@@ -151,6 +152,8 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     min-width: 0;
     max-width: 100%;
 }
+
+#depreciationChartPage .dc-field[hidden] { display: none; }
 
 #depreciationChartPage .dc-field--btn {
     flex: 0 0 auto;
@@ -171,20 +174,26 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     box-sizing: border-box;
     margin: 0;
     padding: 0 8px;
-    border: 1.5px solid #ddd6fe;
+    border: 1.5px solid #c9ddd8;
     border-radius: 8px;
     font-size: 0.8rem;
     line-height: 1.25;
-    background-color: #f5f3ff;
-    color: #1e1b4b;
+    background-color: #f4fbf9;
+    color: #134e4a;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
+#depreciationChartPage .dc-date-input:disabled {
+    background-color: #eef2f1;
+    color: #5f7a76;
+    cursor: not-allowed;
+}
+
 #depreciationChartPage .dc-date-input:focus {
-    border-color: #667eea;
+    border-color: #0f766e;
     background-color: #fff;
-    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
 }
 
 #depreciationChartPage .dc-filter-actions {
@@ -211,7 +220,7 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #64748b;
+    color: #0f766e;
     font-size: 0.85rem;
     pointer-events: none;
     z-index: 2;
@@ -224,20 +233,20 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     box-sizing: border-box;
     margin: 0;
     padding: 0 2.25rem 0 2.875rem;
-    border: 1.5px solid #ddd6fe;
+    border: 1.5px solid #c9ddd8;
     border-radius: 8px;
     font-size: 0.8rem;
     line-height: 1.25;
-    background-color: #f5f3ff;
-    color: #1e1b4b;
+    background-color: #f4fbf9;
+    color: #134e4a;
     outline: none;
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 #depreciationChartPage .dc-search-input:focus {
-    border-color: #667eea;
+    border-color: #0f766e;
     background-color: #fff;
-    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
 }
 
 #depreciationChartPage .dc-search-clear {
@@ -250,14 +259,14 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     height: 22px;
     border: 0;
     border-radius: 50%;
-    background: #e8eaf7;
-    color: #5b608a;
+    background: #d8f3ee;
+    color: #115e59;
     font-size: 0.65rem;
     cursor: pointer;
 }
 
 .dc-search-clear[hidden] { display: none; }
-.dc-search-clear:hover { background: #d4d8f0; }
+.dc-search-clear:hover { background: #b7e6dc; }
 
 .dc-btn {
     height: 34px;
@@ -274,10 +283,10 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 }
 
 .dc-btn--primary {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
     color: #fff;
     border-color: transparent;
-    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.28);
+    box-shadow: 0 2px 8px rgba(15, 118, 110, 0.28);
 }
 
 .dc-btn--primary:hover {
@@ -287,16 +296,31 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 
 .dc-btn--outline {
     background: #fff;
-    color: #667eea;
-    border: 1.5px solid #c4b5fd;
+    color: #0f766e;
+    border: 1.5px solid #99d5cb;
     font-weight: 700;
-    box-shadow: 0 1px 4px rgba(102, 126, 234, 0.08);
+    box-shadow: 0 1px 4px rgba(15, 118, 110, 0.08);
 }
 
 .dc-btn--outline:hover {
-    background: #f5f3ff;
-    border-color: #667eea;
-    color: #4f46e5;
+    background: #f0fdfa;
+    border-color: #0f766e;
+    color: #115e59;
+    transform: translateY(-1px);
+}
+
+.dc-btn--warm {
+    background: #fff;
+    color: #c2410c;
+    border: 1.5px solid #fdba74;
+    font-weight: 700;
+    box-shadow: 0 1px 4px rgba(234, 88, 12, 0.1);
+}
+
+.dc-btn--warm:hover {
+    background: #fff7ed;
+    border-color: #ea580c;
+    color: #9a3412;
     transform: translateY(-1px);
 }
 
@@ -308,8 +332,8 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     flex-direction: column;
     background: #fff;
     border-radius: 14px;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 2px 12px rgba(102, 126, 234, 0.07);
+    border: 1px solid #d5e4e1;
+    box-shadow: 0 2px 12px rgba(15, 76, 92, 0.07);
     overflow: hidden;
     margin-bottom: 8px;
 }
@@ -327,26 +351,26 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     border-collapse: separate;
     border-spacing: 0;
     font-size: 0.82rem;
-    color: #2b2f55;
+    color: #1f3a3a;
 }
 
 .dc-table thead th {
     position: sticky;
     top: 0;
-    z-index: 3;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: #fff;
+    z-index: 8;
+    background: #1e3a5f;
+    color: #f8fafc;
     font-weight: 600;
     font-size: 0.76rem;
     letter-spacing: 0.01em;
     padding: 11px 12px;
     white-space: nowrap;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    border-bottom: 3px solid #f59e0b;
 }
 
 .dc-table tbody td {
     padding: 9px 12px;
-    border-bottom: 1px solid #eef0f8;
+    border-bottom: 1px solid #e7eeec;
     vertical-align: middle;
     white-space: nowrap;
 }
@@ -354,12 +378,25 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 .dc-table tfoot td {
     position: sticky;
     bottom: 0;
-    z-index: 2;
-    background: #f1f2ff;
-    border-top: 2px solid #c9cef2;
+    z-index: 6;
+    background: #ecfdf5;
+    border-top: 2px solid #34d399;
     font-weight: 700;
-    color: #3b3f73;
+    color: #065f46;
     padding: 11px 12px;
+    white-space: nowrap;
+}
+
+#tblDepreciationChart tfoot td.dc-col-pin {
+    z-index: 12;
+    background: #ecfdf5;
+}
+
+#tblDepreciationChart tfoot .dc-foot-label {
+    text-align: left;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-size: 0.72rem;
 }
 
 .dc-foot-label { text-align: right; font-size: 0.76rem; }
@@ -368,8 +405,9 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     padding: 9px 12px;
 }
 
-.dc-row-group .dc-cell-empty { background: #eef0ff; }
-.dc-row-type .dc-cell-empty { background: #faf9ff; }
+.dc-row-group .dc-cell-empty { background: #e5f6f3; }
+.dc-row-sub .dc-cell-empty { background: #fff6ea; }
+.dc-row-type .dc-cell-empty { background: #eef3fb; }
 
 .dc-table thead th.dc-num,
 .dc-num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -377,35 +415,268 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 .dc-center { text-align: center; }
 .dc-amt { font-weight: 600; white-space: nowrap; }
 
+.dc-table td.dc-col-pin {
+    position: sticky;
+    z-index: 2;
+    background: #fff;
+}
+
+#tblDepreciationChart th.dc-col-pin,
+#tblDepreciationChart td.dc-col-pin {
+    padding-left: 8px;
+    padding-right: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* app.min.css makes "table > thead" sticky with z-index 1, which hides the frozen header cells under the frozen body cells. */
+#tblDepreciationChart > thead {
+    position: static;
+    top: auto;
+    z-index: auto;
+}
+
+/* Filter.css sets "table.bizsol-col-expand th { position: relative }"; the id wins so the header stays on top */
+#tblDepreciationChart thead th {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+}
+
+#tblDepreciationChart thead th.dc-col-pin {
+    z-index: 40;
+    background-color: #1e3a5f;
+    color: #fff;
+    font-size: 0.74rem;
+    letter-spacing: 0;
+}
+
+.dc-table th.dc-pin-last,
+.dc-table td.dc-pin-last {
+    border-right: 2px solid #0f766e;
+}
+
+.dc-row-group td.dc-col-pin { background: #e5f6f3; }
+.dc-row-group:hover td.dc-col-pin { background: #d4f0ea; }
+.dc-row-group.is-open td.dc-col-pin { background: #d7f3ed; }
+.dc-row-sub td.dc-col-pin { background: #fff6ea; }
+.dc-row-sub:hover td.dc-col-pin { background: #ffedd5; }
+.dc-row-sub.is-open td.dc-col-pin { background: #ffefd8; }
+.dc-row-type td.dc-col-pin { background: #eef3fb; }
+.dc-row-type:hover td.dc-col-pin { background: #e0e9f8; }
+.dc-row-type.is-open td.dc-col-pin { background: #dce6f6; }
+.dc-row-asset td.dc-col-pin { background: #fff; }
+.dc-row-asset:nth-child(even) td.dc-col-pin { background: #f7fbfa; }
+.dc-row-asset:hover td.dc-col-pin { background: #eef6f8; }
+
+/* Freeze button (top of grid) */
+#depreciationChartPage .dc-btn--excel {
+    background: #fff;
+    color: #166534;
+    border: 1.5px solid #86efac;
+    font-weight: 700;
+}
+#depreciationChartPage .dc-btn--excel:hover {
+    background: #f0fdf4;
+    border-color: #16a34a;
+    color: #14532d;
+    transform: translateY(-1px);
+}
+
+#depreciationChartPage .dc-btn[hidden] { display: none !important; }
+
+#depreciationChartPage .dc-btn--freeze {
+    background: #1e3a5f;
+    color: #fff;
+    border: 1px solid #1e3a5f;
+}
+#depreciationChartPage .dc-btn--unfreeze {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1.5px solid #fdba74;
+    font-weight: 700;
+}
+#depreciationChartPage .dc-btn--unfreeze:hover {
+    background: #ffedd5;
+    border-color: #ea580c;
+    color: #9a3412;
+}
+#depreciationChartPage .dc-btn--freeze:hover { background: #274b79; }
+
 /* ---------- rows ---------- */
 .dc-row-group,
+.dc-row-sub,
 .dc-row-type { cursor: pointer; user-select: none; outline: none; }
 
 .dc-row-group td {
-    background: #eef0ff;
-    border-bottom: 1px solid #d9ddf6;
+    background: #e5f6f3;
+    border-bottom: 1px solid #b7e4dc;
     font-weight: 700;
-    color: #2f3470;
+    color: #115e59;
 }
 
-.dc-row-group:hover td { background: #e2e6ff; }
-.dc-row-group.is-open td { background: #e4e8ff; }
+.dc-row-group td:first-child { box-shadow: inset 4px 0 0 #0f766e; }
+.dc-row-group:hover td { background: #d4f0ea; }
+.dc-row-group.is-open td { background: #d7f3ed; }
+
+.dc-row-sub td {
+    background: #fff6ea;
+    border-bottom: 1px solid #f3d7b0;
+    font-weight: 600;
+    color: #9a3412;
+}
+
+.dc-row-sub td:first-child { box-shadow: inset 4px 0 0 #ea580c; }
+.dc-row-sub:hover td { background: #ffedd5; }
+.dc-row-sub.is-open td { background: #ffefd8; }
 
 .dc-row-type td {
-    background: #faf9ff;
+    background: #eef3fb;
+    border-bottom: 1px solid #d5e0f2;
     font-weight: 600;
-    color: #433a7a;
+    color: #1e3a5f;
 }
 
-.dc-row-type:hover td { background: #f1eeff; }
-.dc-row-type.is-open td { background: #f3f0ff; }
+.dc-row-type td:first-child { box-shadow: inset 4px 0 0 #1e3a5f; }
+.dc-row-type:hover td { background: #e0e9f8; }
+.dc-row-type.is-open td { background: #dce6f6; }
 
 .dc-row-group:focus-visible td,
-.dc-row-type:focus-visible td { box-shadow: inset 0 0 0 2px rgba(102, 126, 234, 0.55); }
+.dc-row-sub:focus-visible td,
+.dc-row-type:focus-visible td { box-shadow: inset 0 0 0 2px rgba(15, 118, 110, 0.45); }
 
 .dc-row-asset td { background: #fff; }
-.dc-row-asset:hover td { background: #f8f9ff; }
-.dc-row-asset .dc-cell-ref { font-weight: 600; color: #4c52a3; }
+.dc-row-asset:nth-child(even) td { background: #f7fbfa; }
+.dc-row-asset:hover td { background: #eef6f8; }
+.dc-row-asset .dc-cell-ref { font-weight: 600; color: #0f4c5c; }
+
+.dc-dep-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #93c5fd;
+    border-radius: 999px;
+    padding: 1px 9px 1px 8px;
+    font-weight: 700;
+    line-height: 1.45;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(29, 78, 216, 0.08);
+}
+
+.dc-dep-link::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #2563eb;
+    flex: 0 0 auto;
+}
+
+.dc-dep-link:hover,
+.dc-dep-link:focus {
+    color: #fff;
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    outline: none;
+}
+
+.dc-dep-link:hover::before,
+.dc-dep-link:focus::before {
+    background: #fff;
+}
+
+/* ---------- details modal ---------- */
+#dcDepDetailsModal .dc-modal-dialog {
+    max-width: 560px;
+    width: calc(100% - 2rem);
+}
+
+.dc-modal {
+    border: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 22px 50px rgba(47, 52, 112, 0.32);
+}
+
+.dc-modal-header {
+    background: linear-gradient(120deg, #1e3a5f 0%, #0f4c5c 100%);
+    color: #fff;
+    border-bottom: 0;
+    align-items: center;
+    padding: 14px 16px;
+}
+
+.dc-modal-heading { min-width: 0; }
+
+.dc-modal-header .modal-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: 0.01em;
+}
+
+.dc-modal-body { padding: 0; background: #fff; }
+
+.dc-modal-table-wrap {
+    max-height: min(52vh, 360px);
+    overflow: auto;
+}
+
+#dcDepDetailsModal .dc-modal-table {
+    width: 100%;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#dcDepDetailsModal .dc-modal-table thead th {
+    padding: 10px 14px;
+    font-size: 0.74rem;
+    background: #134e4a;
+    border-bottom: 3px solid #f59e0b;
+}
+
+#dcDepDetailsModal .dc-modal-table tbody td {
+    padding: 9px 14px;
+    background: #fff;
+    border-bottom: 1px solid #e7eeec;
+}
+
+#dcDepDetailsModal .dc-modal-table tbody tr:nth-child(even) td {
+    background: #f7fbfa;
+}
+
+#dcDepDetailsModal .dc-modal-table tbody tr:hover td {
+    background: #eef6f8;
+}
+
+#dcDepDetailsModal .dc-modal-table th.dc-num,
+#dcDepDetailsModal .dc-modal-table td.dc-amt {
+    width: 34%;
+    min-width: 130px;
+    padding-right: 18px;
+}
+
+#dcDepDetailsModal .dc-modal-table tfoot td {
+    position: sticky;
+    bottom: 0;
+    background: #fff7ed;
+    border-top: 2px solid #f59e0b;
+    border-bottom: 0;
+    color: #9a3412;
+    font-weight: 800;
+    padding: 11px 14px;
+}
+
+#dcDepDetailsModal .dc-modal-total-label {
+    text-align: right;
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
 
 .dc-cell-indent {
     width: 1%;
@@ -413,11 +684,11 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     background-clip: padding-box;
 }
 
-.dc-row-type .dc-cell-indent { background: #f4f2ff; border-right: 3px solid #cfc7f5; }
-.dc-row-asset .dc-cell-indent { background: #fbfaff; }
+.dc-row-type .dc-cell-indent { background: #fff6ea; border-right: 3px solid #fdba74; }
+.dc-row-asset .dc-cell-indent { background: #f7fbfa; }
 
-.dc-row-asset td.dc-cell-indent:nth-child(1) { border-right: 3px solid #cfc7f5; }
-.dc-row-asset td.dc-cell-indent:nth-child(2) { border-right: 3px solid #e6defb; }
+.dc-row-asset td.dc-cell-indent:nth-child(1) { border-right: 3px solid #99d5cb; }
+.dc-row-asset td.dc-cell-indent:nth-child(2) { border-right: 3px solid #f3d7b0; }
 
 .dc-cell-group, .dc-cell-type { white-space: nowrap; }
 
@@ -431,10 +702,10 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     height: 18px;
     margin-right: 10px;
     vertical-align: middle;
-    border: 1.5px solid #7a82d6;
+    border: 1.5px solid #0f766e;
     border-radius: 5px;
     background: #fff;
-    box-shadow: 0 1px 2px rgba(60, 64, 140, 0.18);
+    box-shadow: 0 1px 2px rgba(15, 118, 110, 0.18);
     transition: background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -444,7 +715,7 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     position: absolute;
     top: 50%;
     left: 50%;
-    background: #5560c8;
+    background: #0f766e;
     border-radius: 1px;
     transform: translate(-50%, -50%);
     transition: transform 0.18s ease, opacity 0.18s ease;
@@ -453,13 +724,19 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 .dc-toggle::before { width: 8px; height: 2px; }
 .dc-toggle::after { width: 2px; height: 8px; }
 
-.dc-row.is-open > td > .dc-toggle { background: #5560c8; border-color: #5560c8; }
+.dc-row.is-open > td > .dc-toggle { background: #0f766e; border-color: #0f766e; }
 .dc-row.is-open > td > .dc-toggle::before { background: #fff; }
 .dc-row.is-open > td > .dc-toggle::after { transform: translate(-50%, -50%) scaleY(0); opacity: 0; }
 
-.dc-row-type .dc-toggle { width: 16px; height: 16px; border-color: #a78bd8; }
-.dc-row-type .dc-toggle::before, .dc-row-type .dc-toggle::after { background: #8a5fc4; }
-.dc-row-type.is-open > td > .dc-toggle { background: #8a5fc4; border-color: #8a5fc4; }
+.dc-row-sub .dc-toggle { width: 16px; height: 16px; border-color: #ea580c; }
+.dc-row-sub .dc-toggle::before, .dc-row-sub .dc-toggle::after { background: #ea580c; }
+.dc-row-sub.is-open > td > .dc-toggle { background: #ea580c; border-color: #ea580c; }
+.dc-row-sub.is-open > td > .dc-toggle::before { background: #fff; }
+
+.dc-row-type .dc-toggle { width: 16px; height: 16px; border-color: #1e3a5f; }
+.dc-row-type .dc-toggle::before, .dc-row-type .dc-toggle::after { background: #1e3a5f; }
+.dc-row-type.is-open > td > .dc-toggle { background: #1e3a5f; border-color: #1e3a5f; }
+.dc-row-type.is-open > td > .dc-toggle::before { background: #fff; }
 
 /* pills */
 .dc-cell-meta { white-space: nowrap; }
@@ -469,19 +746,19 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     padding: 2px 10px;
     margin-right: 6px;
     border-radius: 999px;
-    background: #667eea;
+    background: #0f766e;
     color: #fff;
     font-size: 0.68rem;
     font-weight: 600;
 }
 
-.dc-pill--soft { background: #e3e6fb; color: #4c52a3; }
+.dc-pill--soft { background: #ffedd5; color: #9a3412; }
 
 /* states */
 .dc-state-row td {
     text-align: center;
     padding: 36px 12px !important;
-    color: #6b7194;
+    color: #5f7a76;
     font-size: 0.9rem;
 }
 
@@ -522,15 +799,36 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
         min-width: 0;
         overflow: hidden;
     }
+    /* Scroll the grid inside its own box so the header row stays on top */
     .dc-table-wrap {
         display: block;
         height: auto;
-        max-height: none;
+        max-height: calc(100vh - 230px);
+        min-height: 260px;
         max-width: 100%;
         overflow-x: auto;
-        overflow-y: visible;
+        overflow-y: auto;
         -webkit-overflow-scrolling: touch;
     }
+    /* Mobile: freeze only Asset Group (column 1); Asset Type / Tag No scroll normally */
+    .dc-table td.dc-col-pin.dc-pin-2,
+    .dc-table td.dc-col-pin.dc-pin-3,
+    .dc-table td.dc-col-pin.dc-pin-4 {
+        position: static;
+        z-index: auto;
+    }
+    #tblDepreciationChart tfoot td.dc-col-pin.dc-pin-2,
+    #tblDepreciationChart tfoot td.dc-col-pin.dc-pin-3,
+    #tblDepreciationChart tfoot td.dc-col-pin.dc-pin-4 {
+        position: sticky;
+        bottom: 0;
+        left: auto;
+        z-index: 6;
+    }
+    .dc-table td.dc-col-pin.dc-pin-1 { font-size: 0.8rem; }
+    #tblDepreciationChart thead th.dc-col-pin.dc-pin-2,
+    #tblDepreciationChart thead th.dc-col-pin.dc-pin-3,
+    #tblDepreciationChart thead th.dc-col-pin.dc-pin-4 { z-index: 25; }
     #depreciationChartPage .bizsol-col-resize { display: none; }
     #depreciationChartPage .dc-table.bizsol-manual-cols,
     #depreciationChartPage .dc-table.bizsol-manual-cols th,
