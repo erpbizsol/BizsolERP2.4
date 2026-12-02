@@ -1,7 +1,7 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
-<link href="~/_content/Bizsol.WebERP.UI.Finance.Reports/css/DepreciationChart.css?v=dep-chart-v22" rel="stylesheet" />
+<link href="~/_content/Bizsol.WebERP.UI.Finance.Reports/css/DepreciationChart.css?v=dep-chart-v48" rel="stylesheet" />
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
@@ -19,13 +19,17 @@
 
         <div class="po-filter-bar dc-filter-bar">
             <div class="dc-filter-row">
-                <div class="dc-field">
+                <div class="dc-field" id="dcFieldFrom">
                     <label class="dc-filter-lbl" for="txtDcFromDate">From date</label>
-                    <input type="date" id="txtDcFromDate" class="dc-date-input" />
+                    <input type="date" id="txtDcFromDate" class="dc-date-input" disabled />
                 </div>
-                <div class="dc-field">
+                <div class="dc-field" id="dcFieldTo">
                     <label class="dc-filter-lbl" for="txtDcToDate">To date</label>
                     <input type="date" id="txtDcToDate" class="dc-date-input" />
+                </div>
+                <div class="dc-field" id="dcFieldMonth" hidden>
+                    <label class="dc-filter-lbl" for="txtDcMonth">Month</label>
+                    <input type="month" id="txtDcMonth" class="dc-date-input" />
                 </div>
                 <div class="dc-field dc-field--btn">
                     <button type="button" id="btnDcShow" class="dc-btn dc-btn--primary"><i class="fas fa-search" aria-hidden="true"></i> Show</button>
@@ -41,8 +45,11 @@
                     </div>
                 </div>
                 <div class="dc-filter-actions">
+                    <button type="button" id="btnDcExcel" class="dc-btn dc-btn--excel" title="Download Excel"><i class="fas fa-file-excel" aria-hidden="true"></i> Excel</button>
+                    <button type="button" id="btnDcFreeze" class="dc-btn dc-btn--freeze" title="Freeze"><i class="fas fa-lock" aria-hidden="true"></i> Freeze</button>
+                    <button type="button" id="btnDcUnfreeze" class="dc-btn dc-btn--unfreeze" title="Un-Freeze" hidden><i class="fas fa-lock-open" aria-hidden="true"></i> Un-Freeze</button>
                     <button type="button" id="btnDcExpandAll" class="dc-btn dc-btn--outline"><i class="fas fa-square-plus" aria-hidden="true"></i> Expand all</button>
-                    <button type="button" id="btnDcCollapseAll" class="dc-btn dc-btn--outline"><i class="fas fa-square-minus" aria-hidden="true"></i> Collapse all</button>
+                    <button type="button" id="btnDcCollapseAll" class="dc-btn dc-btn--warm"><i class="fas fa-square-minus" aria-hidden="true"></i> Collapse all</button>
                 </div>
             </div>
         </div>
@@ -55,9 +62,35 @@
                 <tbody id="tblDepreciationChartBody">
                     <tr class="dc-state-row"><td><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>
                 </tbody>
+                <tfoot id="tblDepreciationChartFoot"></tfoot>
             </table>
         </div>
     </div>
 </div>
 
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Finance.Reports/Script/DepreciationChart.js?v=dep-chart-v19"></script>
+<div class="modal fade" id="dcDepDetailsModal" tabindex="-1" aria-labelledby="dcDepDetailsTitle" aria-hidden="true">
+    <div class="modal-dialog dc-modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content dc-modal">
+            <div class="modal-header dc-modal-header">
+                <div class="dc-modal-heading">
+                    <h5 class="modal-title" id="dcDepDetailsTitle">Depreciation before current year</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body dc-modal-body">
+                <div class="dc-modal-table-wrap">
+                    <table class="dc-table dc-modal-table" id="tblDcDepDetails">
+                        <thead id="tblDcDepDetailsHead"></thead>
+                        <tbody id="tblDcDepDetailsBody">
+                            <tr class="dc-state-row"><td>Select an amount to view details.</td></tr>
+                        </tbody>
+                        <tfoot id="tblDcDepDetailsFoot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Finance.Reports/Script/DepreciationChart.js?v=dep-chart-v45"></script>

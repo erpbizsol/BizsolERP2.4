@@ -28,7 +28,12 @@ const VoucherDepriciationConfigurationService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
-    /** accountBasis: 2 = Asset Group, 3 = Asset Type, 4 = Asset */
+    GetLog: function GetLog() {
+        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration + `/GetLog`;
+        return promiseAjaxCallApi.CallAPI('GET', URL, '');
+    },
+
+    /** accountBasis: 2 = Asset Group, 3 = Asset Type, 4 = Asset, 5 = Asset Sub Group */
     GetMappingList: function GetMappingList(accountBasis) {
         var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration
             + `/GetMappingList?AccountBasis=${encodeURIComponent(accountBasis || 0)}`;

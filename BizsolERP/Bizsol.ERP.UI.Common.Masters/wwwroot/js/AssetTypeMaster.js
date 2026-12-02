@@ -1,23 +1,26 @@
 import { AssetTypeMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetTypeMasterService.js';
 import { MaintenanceTypeMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MaintenanceTypeMasterService.js';
 import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetGroupMasterService.js';
+import { AssetSubGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetSubGroupMasterService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
-import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 var G_List = [];
 var G_DeleteCode = 0;
 var G_EditCode = 0;
+var G_EntryMode = 'edit';
 var G_IsMainCompany = false;
 var G_AllowNew = true;
 var G_AllowEdit = true;
 var G_AllowDelete = true;
+var G_AllowVerify = false;
 var G_VerifyInProgress = false;
 var G_SaveInProgress = false;
 var G_MaintenanceTypes = [];
 var G_PlanningOptions = [];
 var G_DepreciationMethods = [];
-var G_AssetGroups = [];
+var G_AssetSubGroups = [];
 var G_PreservedMaxValue = 0;
 var DETAIL_ROW_ID = 0;
 var TITLE_BRANCH_NEW = 'Adding a new Asset Type is not allowed for this branch.';
@@ -104,9 +107,9 @@ function getDepreciationMethodForGrid(item) {
     return '';
 }
 
-function getAssetGroupNameForGrid(item) {
+function getAssetSubGroupNameForGrid(item) {
     if (!item) return '';
-    var keys = ['AssetGroupName', 'assetGroupName', 'Asset Group Name'];
+    var keys = ['AssetSubGroupName', 'assetSubGroupName', 'Sub Group Name'];
     for (var i = 0; i < keys.length; i++) {
         var v = item[keys[i]];
         if (v != null && String(v).trim() !== '') return String(v).trim();
@@ -163,15 +166,19 @@ function isRecordVerified(item) {
 
 function disableBrowserFieldSuggestions($fields) {
     $fields.attr('autocomplete', 'off').attr('readonly', 'readonly');
-    $fields.on('focus', function () { $(this).removeAttr('readonly'); });
+    $fields.on('focus', function () {
+        if (G_EntryMode === 'view') return;
+        $(this).removeAttr('readonly');
+    });
 }
 
 // ——— List / entry panels ———
 
 function showAssetTypeList() {
-    $('#atEntryPanel').hide();
+    $('#atEntryPanel').hide().removeClass('at-readonly');
     $('#atListPanel').show();
     G_EditCode = 0;
+    G_EntryMode = 'edit';
     if (window.history && window.history.replaceState) {
         var params = new URLSearchParams(window.location.search);
         params.delete('Code');
@@ -182,7 +189,7 @@ function showAssetTypeList() {
 
 function resetEntryPanelDom() {
     destroySelect2IfAny($('#ddlDepreciationMethod'));
-    destroySelect2IfAny($('#ddlAssetGroup'));
+    destroySelect2IfAny($('#ddlAssetSubGroup'));
     destroySelect2IfAny($('#ddlDebitAccount'));
     destroySelect2IfAny($('#ddlCreditAccount'));
     $('#assetTypeDetailBody tr').each(function () {
@@ -192,7 +199,7 @@ function resetEntryPanelDom() {
     });
     $('#assetTypeDetailBody').empty();
     $('#txtAssetTypeName, #txtDepreciationPercentage, #txtPrefix, #txtITDepriciation, #txtResidualValue').val('').removeClass('at-input-error');
-    $('#err_AssetTypeName, #err_DepPercentage, #err_DepMethod, #err_Prefix, #err_AssetGroup, #err_DebitAccount, #err_CreditAccount').hide();
+    $('#err_AssetTypeName, #err_DepPercentage, #err_DepMethod, #err_Prefix, #err_AssetSubGroup, #err_DebitAccount, #err_CreditAccount').hide();
     applyAccountFieldVisibility();
     G_PreservedMaxValue = 0;
     DETAIL_ROW_ID = 0;
@@ -201,6 +208,11 @@ function resetEntryPanelDom() {
 function applyEntrySaveRightsToUI() {
     var isEdit = G_EditCode > 0;
     var $btn = $('#btnSaveEntry');
+    if (G_EntryMode === 'view') {
+        $btn.hide();
+        return;
+    }
+    $btn.show();
     if ((isEdit && !G_AllowEdit) || (!isEdit && !G_AllowNew)) {
         $btn.prop('disabled', true).attr('title', isEdit ? TITLE_BRANCH_EDIT : TITLE_BRANCH_NEW);
     } else {
@@ -208,16 +220,43 @@ function applyEntrySaveRightsToUI() {
     }
 }
 
-function showAssetTypeEntry(code) {
+function applyEntryFormMode() {
+    var isView = G_EntryMode === 'view';
+    var $panel = $('#atEntryPanel');
+    $panel.toggleClass('at-readonly', isView);
+    $panel.find('input:not([type="hidden"]), textarea').prop('readonly', isView).prop('disabled', isView);
+    $panel.find('select').each(function () {
+        var $el = $(this);
+        $el.prop('disabled', isView);
+        if ($el.data('select2')) $el.trigger('change.select2');
+    });
+    if (isView) {
+        $('#btnSaveEntry, #btnAddDetailRow').hide();
+        $panel.find('.js-del-detail').closest('td').hide();
+        $panel.find('.at-detail-table th:last-child').hide();
+        $('#btnCancelEntry').text('Close');
+    } else {
+        $('#btnAddDetailRow').show();
+        $panel.find('.js-del-detail').closest('td').show();
+        $panel.find('.at-detail-table th:last-child').show();
+        $('#btnCancelEntry').text('Cancel');
+        applyEntrySaveRightsToUI();
+    }
+}
+
+function showAssetTypeEntry(code, mode) {
     G_EditCode = parseInt(code, 10) || 0;
-    var isEdit = G_EditCode > 0;
-    $('#entryPageTitle').text(isEdit ? 'Edit Asset Type' : 'New Asset Type');
+    G_EntryMode = mode === 'view' ? 'view' : (G_EditCode > 0 ? 'edit' : 'new');
+    var isView = G_EntryMode === 'view';
+    var isEdit = G_EditCode > 0 && !isView;
+    $('#entryPageTitle').text(isView ? 'View Asset Type' : (isEdit ? 'Edit Asset Type' : 'New Asset Type'));
     $('#btnSaveEntryText').text(isEdit ? 'Update' : 'Save');
     resetEntryPanelDom();
     $('#atListPanel').hide();
     $('#atEntryPanel').hide();
     applyEntrySaveRightsToUI();
     return loadAssetTypeEntryForm().then(function () {
+        applyEntryFormMode();
         $('#atEntryPanel').show();
     });
 }
@@ -397,6 +436,7 @@ function canAddDetailRow(showToast) {
 }
 
 function tryAddDetailRow() {
+    if (G_EntryMode === 'view') return;
     if (!canAddDetailRow(true)) return;
     addDetailRow(null);
 }
@@ -474,6 +514,7 @@ function addDetailRow(rowData) {
         markDuplicateMaintenanceTypes(true);
     });
     $row.find('.js-del-detail').on('click', function () {
+        if (G_EntryMode === 'view') return;
         destroySelect2IfAny($row.find('.js-maint-type'));
         destroySelect2IfAny($row.find('.js-maint-plan'));
         $row.remove();
@@ -487,23 +528,23 @@ function getAssetGroupName(item) {
     return (item.AssetGroupName || item.assetGroupName || item['Asset Group Name'] || '').trim();
 }
 
-function bindAssetGroupDropdown(selectedCode) {
-    var $ddl = $('#ddlAssetGroup');
+function bindAssetSubGroupDropdown(selectedCode) {
+    var $ddl = $('#ddlAssetSubGroup');
     destroySelect2IfAny($ddl);
     var sel = parseInt(selectedCode, 10) || 0;
     var html = '<option value="">-- Select --</option>';
     var found = false;
-    for (var i = 0; i < G_AssetGroups.length; i++) {
-        var g = G_AssetGroups[i];
-        var c = parseInt(g.Code, 10) || 0;
+    for (var i = 0; i < G_AssetSubGroups.length; i++) {
+        var g = G_AssetSubGroups[i];
+        var c = parseInt(g.Code != null ? g.Code : g.code, 10) || 0;
         if (c <= 0) continue;
-        var name = getAssetGroupName(g);
-        if (!name) name = 'Asset Group ' + c;
+        var name = getAssetSubGroupNameForGrid(g);
+        if (!name) continue;
         if (c === sel) found = true;
         html += '<option value="' + c + '"' + (c === sel ? ' selected' : '') + '>' + escapeHtml(name) + '</option>';
     }
     if (sel > 0 && !found) {
-        html += '<option value="' + sel + '" selected>Asset Group ' + sel + '</option>';
+        html += '<option value="' + sel + '" selected></option>';
     }
     $ddl.html(html);
     initSearchableSelect($ddl, '-- Select --');
@@ -604,17 +645,17 @@ function fillHeader(row) {
     $('#txtPrefix').val(row.Prefix || row.prefix || '');
     $('#txtITDepriciation').val(intField(row, 'ITDepriciation', 'itDepriciation'));
     $('#txtResidualValue').val(intField(row, 'ResidualValue', 'residualValue'));
-    var agCode = row.AssetGroupMaster_Code != null ? row.AssetGroupMaster_Code : row.assetGroupMaster_Code;
-    bindAssetGroupDropdown(agCode);
+    var sgCode = row.AssetSubGroupMaster_Code != null ? row.AssetSubGroupMaster_Code : row.assetSubGroupMaster_Code;
+    bindAssetSubGroupDropdown(sgCode);
     if (G_ShowDebitAccount) bindAccountDropdown('#ddlDebitAccount', intField(row, 'DebitAccountMaster_Code', 'debitAccountMaster_Code'));
     if (G_ShowCreditAccount) bindAccountDropdown('#ddlCreditAccount', intField(row, 'CreditAccountMaster_Code', 'creditAccountMaster_Code'));
 }
 
 function validateHeader() {
     var ok = true;
-    $('#err_AssetTypeName, #err_DepPercentage, #err_DepMethod, #err_Prefix, #err_AssetGroup, #err_DebitAccount, #err_CreditAccount, #err_ITDepriciation, #err_ResidualValue').hide();
-    $('#txtAssetTypeName, #txtDepreciationPercentage, #txtPrefix, #txtITDepriciation, #txtResidualValue, #ddlDepreciationMethod, #ddlAssetGroup').removeClass('at-input-error');
-    $('#ddlDepreciationMethod, #ddlAssetGroup').next('.select2-container').removeClass('at-input-error');
+    $('#err_AssetTypeName, #err_DepPercentage, #err_DepMethod, #err_Prefix, #err_AssetSubGroup, #err_DebitAccount, #err_CreditAccount, #err_ITDepriciation, #err_ResidualValue').hide();
+    $('#txtAssetTypeName, #txtDepreciationPercentage, #txtPrefix, #txtITDepriciation, #txtResidualValue, #ddlDepreciationMethod, #ddlAssetSubGroup').removeClass('at-input-error');
+    $('#ddlDepreciationMethod, #ddlAssetSubGroup').next('.select2-container').removeClass('at-input-error');
     if (!$('#txtAssetTypeName').val().trim()) {
         $('#err_AssetTypeName').show();
         $('#txtAssetTypeName').addClass('at-input-error');
@@ -636,10 +677,10 @@ function validateHeader() {
         $('#txtPrefix').addClass('at-input-error');
         ok = false;
     }
-    if ((parseInt($('#ddlAssetGroup').val(), 10) || 0) <= 0) {
-        $('#err_AssetGroup').show();
-        $('#ddlAssetGroup').addClass('at-input-error');
-        $('#ddlAssetGroup').next('.select2-container').addClass('at-input-error');
+    if ((parseInt($('#ddlAssetSubGroup').val(), 10) || 0) <= 0) {
+        $('#err_AssetSubGroup').show();
+        $('#ddlAssetSubGroup').addClass('at-input-error');
+        $('#ddlAssetSubGroup').next('.select2-container').addClass('at-input-error');
         ok = false;
     }
     if (G_ShowDebitAccount && !(parseInt($('#ddlDebitAccount').val(), 10) > 0)) {
@@ -705,12 +746,12 @@ function loadDepreciationMethods() {
     });
 }
 
-function loadAssetGroups() {
-    return AssetGroupMasterService.GetAssetGroupMasterList().then(function (response) {
-        G_AssetGroups = normalizeList(response);
+function loadAssetSubGroups() {
+    return AssetSubGroupMasterService.GetAssetSubGroupMasterList().then(function (response) {
+        G_AssetSubGroups = normalizeList(response);
     }).catch(function () {
-        G_AssetGroups = [];
-        toastr.warning('Could not load Asset Group list.');
+        G_AssetSubGroups = [];
+        toastr.warning('Could not load Asset Sub Group list.');
     });
 }
 
@@ -720,12 +761,12 @@ function loadAssetTypeEntryForm() {
         loadMaintenanceTypes(),
         loadMaintenancePlanningOptions(),
         loadDepreciationMethods(),
-        loadAssetGroups(),
+        loadAssetSubGroups(),
         loadAccountFieldConfig()
     ]).then(function () {
         if (!isEdit) {
             bindDepreciationMethodDropdown('');
-            bindAssetGroupDropdown(0);
+            bindAssetSubGroupDropdown(0);
             if (G_ShowDebitAccount) bindAccountDropdown('#ddlDebitAccount', 0);
             if (G_ShowCreditAccount) bindAccountDropdown('#ddlCreditAccount', 0);
             addDetailRow(null);
@@ -767,7 +808,7 @@ function mapListRowToHeader(row) {
     return {
         Code: code,
         AssetTypeName: getField(row, 'assetTypeName', 'AssetTypeName') || row['Asset Type Name'] || '',
-        AssetGroupMaster_Code: row.AssetGroupMaster_Code != null ? row.AssetGroupMaster_Code : row.assetGroupMaster_Code,
+        AssetSubGroupMaster_Code: row.AssetSubGroupMaster_Code != null ? row.AssetSubGroupMaster_Code : row.assetSubGroupMaster_Code,
         DepreciationPercentage: row.DepreciationPercentage != null ? row.DepreciationPercentage : row['Dep %'],
         DepreciationMethod: getDepreciationMethodForGrid(row) || row.DepreciationMethod || row.depreciationMethod,
         Prefix: getField(row, 'prefix', 'Prefix'),
@@ -780,6 +821,7 @@ function mapListRowToHeader(row) {
 }
 
 function saveAssetTypeEntry() {
+    if (G_EntryMode === 'view') return;
     if (!validateHeader()) return;
     if (!validateDetails()) return;
     if (G_SaveInProgress) return;
@@ -804,7 +846,7 @@ function saveAssetTypeEntry() {
             Master: {
                 Code: G_EditCode,
                 AssetTypeName: $('#txtAssetTypeName').val().trim(),
-                AssetGroupMaster_Code: parseInt($('#ddlAssetGroup').val(), 10) || 0,
+                AssetSubGroupMaster_Code: parseInt($('#ddlAssetSubGroup').val(), 10) || 0,
                 DepreciationPercentage: parseInt($('#txtDepreciationPercentage').val(), 10) || 0,
                 DepreciationMethod: ($('#ddlDepreciationMethod').val() || '').trim(),
                 Prefix: $('#txtPrefix').val().trim(),
@@ -836,16 +878,19 @@ function saveAssetTypeEntry() {
 
 function buildActionButtons(code, item) {
     var verifyBtn = '';
-    if (G_IsMainCompany && !isRecordVerified(item)) {
+    if (G_AllowVerify && !isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verify" title="Unverified" onclick="VerifyAssetType(' + code + ')"><i class="far fa-circle-check"></i></button>';
     } else if (isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verified-mark" title="Verified" tabindex="-1"><i class="fas fa-circle-check"></i></button>';
     }
-    return ''
-        + '<button type="button" class="im-btn-edit" title="Edit" onclick="EditAssetType(' + code + ')"'
-        + (G_AllowEdit ? '' : ' disabled title="' + TITLE_BRANCH_EDIT + '"') + '><i class="fas fa-pen"></i></button>'
-        + '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteAssetType(' + code + ')"><i class="fas fa-trash-can"></i></button>'
-        + verifyBtn;
+    var viewBtn = '<button type="button" class="im-btn-view" title="View" onclick="ViewAssetType(' + code + ')"><i class="fas fa-eye"></i></button>';
+    var editBtn = G_AllowEdit
+        ? '<button type="button" class="im-btn-edit" title="Edit" onclick="EditAssetType(' + code + ')"><i class="fas fa-pen"></i></button>'
+        : '';
+    var deleteBtn = G_AllowDelete
+        ? '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteAssetType(' + code + ')"><i class="fas fa-trash-can"></i></button>'
+        : '';
+    return '' + viewBtn + editBtn + deleteBtn + verifyBtn;
 }
 
 function loadMainCompanyFlag() {
@@ -865,31 +910,33 @@ function loadBranchPermissions() {
         return Promise.all([
             BranchDetailsFunction.AllowNew(),
             BranchDetailsFunction.AllowEdit(),
-            BranchDetailsFunction.AllowDelete()
+            BranchDetailsFunction.AllowDelete(),
+            BranchDetailsFunction.AllowVerify()
         ]).then(function (results) {
             G_AllowNew = results[0] === true;
             G_AllowEdit = results[1] === true;
-            G_AllowDelete = results[2] !== false;
+            G_AllowDelete = results[2] === true;
+            G_AllowVerify = results[3] === true;
         }).catch(function () {
             G_AllowNew = false;
             G_AllowEdit = false;
-            G_AllowDelete = true;
+            G_AllowDelete = false;
+            G_AllowVerify = false;
         });
     } catch (e) {
         G_AllowNew = false;
         G_AllowEdit = false;
-        G_AllowDelete = true;
+        G_AllowDelete = false;
+        G_AllowVerify = false;
         return Promise.resolve();
     }
 }
 
 function applyActionRightsToUI() {
     var $btnNew = $('#btnNewAssetType');
-    if (!G_AllowNew) {
-        $btnNew.prop('disabled', true).attr('title', TITLE_BRANCH_NEW);
-    } else {
-        $btnNew.prop('disabled', false).removeAttr('title');
-    }
+    $btnNew.prop('disabled', false).removeAttr('title');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
 }
 
 function formatDepreciationForGrid(item) {
@@ -915,7 +962,7 @@ function loadAssetTypeList() {
                 'S.No.': item['S.No.'],
                 Code: code,
                 'Asset Type Name': getField(item, 'assetTypeName', 'AssetTypeName') || '—',
-                'Asset Group': getAssetGroupNameForGrid(item) || '—',
+                'Asset Sub Group': getAssetSubGroupNameForGrid(item) || '—',
                 'Dep %': formatDepreciationForGrid(item),
                 'Dep Method': getDepreciationMethodForGrid(item) || '—',
                 Prefix: getField(item, 'prefix', 'Prefix') || '—',
@@ -927,16 +974,16 @@ function loadAssetTypeList() {
             'AssetTypeMaster-body',
             gridRows,
             false, [],
-            ['Asset Type Name', 'Asset Group', 'Dep Method', 'Prefix'],
+            ['Asset Type Name', 'Asset Sub Group', 'Dep Method', 'Prefix'],
             [], [], [],
-            ['Code', 'Verify', 'AssetGroupMaster_Code'],
+            ['Code', 'Verify', 'AssetSubGroupMaster_Code'],
             {
                 'S.No.': 'center;width:52px;max-width:56px;min-width:48px;white-space:nowrap;',
                 'Dep %': 'right',
-                Action: 'center;width:130px;'
+                Action: 'center;width:168px;'
             },
             true, null, null, null,
-            'Search by asset type, asset group, method, prefix...'
+            'Search by asset type, asset sub group, method, prefix...'
         );
         $('#AssetTypeMaster-header th').each(function () {
             if ($(this).find('.filter-table-heading').text().trim() === 'Dep %') {
@@ -961,6 +1008,18 @@ function openNewAssetType() {
             return;
         }
         showAssetTypeEntry(0);
+    });
+}
+
+function ViewAssetType(code) {
+    var viewCode = parseInt(code, 10) || 0;
+    if (viewCode <= 0) {
+        toastr.error('Invalid record. Refresh the list and try again.');
+        return;
+    }
+    checkRight('View').then(function (ok) {
+        if (!ok) return;
+        showAssetTypeEntry(viewCode, 'view');
     });
 }
 
@@ -1005,8 +1064,8 @@ function VerifyAssetType(code) {
         toastr.error('Invalid Asset Type code.');
         return;
     }
-    if (!G_IsMainCompany) {
-        toastr.warning('Verify is available only from the Main Company.');
+    if (!G_AllowVerify) {
+        toastr.warning('Verify is not allowed for this branch.');
         return;
     }
     if (G_VerifyInProgress) return;
@@ -1075,6 +1134,7 @@ $(document).ready(function () {
         $(this).removeClass('at-input-error');
         $(this).closest('.at-form-group').find('.at-err').hide();
     });
+    $('#ddlAssetSubGroup').on('change', function () { $('#err_AssetSubGroup').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#ddlDebitAccount').on('change', function () { $('#err_DebitAccount').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#ddlCreditAccount').on('change', function () { $('#err_CreditAccount').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#btnBackToList, #btnCancelEntry').on('click', showAssetTypeList);
@@ -1088,6 +1148,7 @@ $(document).ready(function () {
 });
 
 window.openNewAssetType = openNewAssetType;
+window.ViewAssetType = ViewAssetType;
 window.EditAssetType = EditAssetType;
 window.ConfirmDeleteAssetType = ConfirmDeleteAssetType;
 window.DoDeleteAssetType = DoDeleteAssetType;
