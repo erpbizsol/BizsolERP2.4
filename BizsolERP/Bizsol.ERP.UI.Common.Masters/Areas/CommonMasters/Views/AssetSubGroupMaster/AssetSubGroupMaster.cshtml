@@ -64,6 +64,7 @@
     .im-input.im-input-error { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.10); }
     .im-input[readonly] { background: #f3f4f6; color: #6b7280; cursor: not-allowed; }
     .im-err-text { font-size: 11px; color: #ef4444; display: none; align-items: center; gap: 4px; }
+    .im-account-note { font-size: 11px; font-weight: 600; color: #1a56b0; text-transform: none; letter-spacing: 0; }
     .im-radio-row { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; padding: 8px 0 2px; }
     .im-radio-row label.im-radio-opt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #374151; text-transform: none; letter-spacing: 0; cursor: pointer; }
     .im-radio-row input[type="radio"] { width: 16px; height: 16px; accent-color: #5b5ef4; }
@@ -184,11 +185,13 @@
                 <div class="im-form-group" id="grpDebitAccount" style="display:none; grid-column: span 2;">
                     <label for="ddlDebitAccount"><span id="lblDebitAccount">Debit Account for Depreciation</span> <span class="im-required">*</span></label>
                     <select id="ddlDebitAccount" class="im-input"><option value="">Select account</option></select>
+                    <span class="im-account-note">This list displays accounts whose Account Nature is 'Depreciation'.</span>
                     <span class="im-err-text" id="err_DebitAccount"><i class="fas fa-circle-exclamation"></i> Please select Debit Account for Depreciation.</span>
                 </div>
                 <div class="im-form-group" id="grpCreditAccount" style="display:none; grid-column: span 2;">
                     <label for="ddlCreditAccount"><span id="lblCreditAccount">Credit Account for Depreciation</span> <span class="im-required">*</span></label>
                     <select id="ddlCreditAccount" class="im-input"><option value="">Select account</option></select>
+                    <span class="im-account-note">This list displays accounts whose Account Nature is 'Fixed Asset'.</span>
                     <span class="im-err-text" id="err_CreditAccount"><i class="fas fa-circle-exclamation"></i> Please select Credit Account for Depreciation.</span>
                 </div>
             </div>
@@ -232,4 +235,4 @@
         </div>
     </div>
 </div>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetSubGroupMaster.js?v=asset-sub-group-v6"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetSubGroupMaster.js?v=asset-sub-group-v8"></script>

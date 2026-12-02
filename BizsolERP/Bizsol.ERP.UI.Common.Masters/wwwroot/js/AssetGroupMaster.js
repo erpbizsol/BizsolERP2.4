@@ -1,4 +1,5 @@
 import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetGroupMasterService.js';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
 import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
@@ -20,7 +21,10 @@ var MAX_ASSET_GROUP_NAME_LEN = 80;
 var PAGE_ACCOUNT_BASIS = 'ASSET GROUP WISE';
 var G_ShowDebitAccount = false;
 var G_ShowCreditAccount = false;
-var G_AccountOptionsHtml = '<option value="">Select account</option>';
+var LEDGER_NATURE_DR = 'Depreciation';
+var LEDGER_NATURE_CR = 'Fixed Asset';
+var G_DebitAccountOptionsHtml = '<option value="">Select account</option>';
+var G_CreditAccountOptionsHtml = '<option value="">Select account</option>';
 
 function getModuleName() {
     try {
@@ -124,7 +128,8 @@ function applyAccountFieldVisibility() {
 function loadAccountFieldConfig() {
     return Promise.all([
         AssetGroupMasterService.GetAccountMasterFieldConfig(),
-        AssetGroupMasterService.GetAccountLedgerList()
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_CR)
     ]).then(function (results) {
         var config = pickRecord(results[0]) || {};
         var drText = config.DrAccountDepriciation != null ? config.DrAccountDepriciation : config.drAccountDepriciation;
@@ -132,17 +137,20 @@ function loadAccountFieldConfig() {
         G_ShowDebitAccount = basisMatchesThisPage(drText);
         G_ShowCreditAccount = basisMatchesThisPage(crText);
 
-        var ledgers = normalizeList(results[1]);
-        G_AccountOptionsHtml = '<option value="">Select account</option>' + ledgers.map(function (row) {
-            var code = getRecordCode(row);
-            var name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
-            return '<option value="' + code + '">' + escapeHtml(name) + '</option>';
-        }).join('');
-        ['#ddlDebitAccount', '#ddlCreditAccount'].forEach(function (selector) {
-            var $el = $(selector);
+        function optionsHtml(list) {
+            return '<option value="">Select account</option>' + normalizeList(list).map(function (row) {
+                var code = getRecordCode(row);
+                var name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
+                return '<option value="' + code + '">' + escapeHtml(name) + '</option>';
+            }).join('');
+        }
+        G_DebitAccountOptionsHtml = optionsHtml(results[1]);
+        G_CreditAccountOptionsHtml = optionsHtml(results[2]);
+        [{ selector: '#ddlDebitAccount', html: G_DebitAccountOptionsHtml }, { selector: '#ddlCreditAccount', html: G_CreditAccountOptionsHtml }].forEach(function (item) {
+            var $el = $(item.selector);
             var selected = $el.val();
             if ($el.data('select2')) $el.select2('destroy');
-            $el.html(G_AccountOptionsHtml);
+            $el.html(item.html);
             if (selected) $el.val(selected);
         });
         applyAccountFieldVisibility();

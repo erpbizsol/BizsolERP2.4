@@ -146,6 +146,7 @@
     #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading-div { justify-content: flex-end; }
     #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading { text-align: right; }
     #atEntryPanel .at-err { font-size: 11px; color: #ef4444; display: none; }
+    #atEntryPanel .at-account-note { font-size: 11px; font-weight: 600; color: #1a56b0; }
     #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; max-height: 360px; width: 100%; }
     #atEntryPanel .at-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
     #atEntryPanel .at-detail-table thead th { background: #f3f4f6; font-size: 11px; font-weight: 700; padding: 6px; border-bottom: 1px solid #e5e7eb; }
@@ -233,11 +234,13 @@
                     <div class="at-form-group" id="grpDebitAccount" style="display:none;">
                         <label for="ddlDebitAccount">Debit Account for Depreciation <span class="at-required">*</span></label>
                         <select id="ddlDebitAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Depreciation'.</span>
                         <span class="at-err" id="err_DebitAccount">Debit Account is required.</span>
                     </div>
                     <div class="at-form-group" id="grpCreditAccount" style="display:none;">
                         <label for="ddlCreditAccount">Credit Account for Depreciation <span class="at-required">*</span></label>
                         <select id="ddlCreditAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Fixed Asset'.</span>
                         <span class="at-err" id="err_CreditAccount">Credit Account is required.</span>
                     </div>
                 </div>
@@ -295,4 +298,4 @@
         </div>
     </div>
 </div>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v11"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v13"></script>
