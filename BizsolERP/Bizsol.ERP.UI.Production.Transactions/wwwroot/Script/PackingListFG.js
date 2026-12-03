@@ -30,8 +30,6 @@ let G_InvDatePlaceholder = '1900-01-01';
 let G_PackingListRawRows = [];
 let G_PackingListLoadingStatus = '';
 let ShowInvNoInPackingList = "N";
-let InvoiceNoAndDateMandatoryInPacking = "N";
-
 let FinYear = '';
 let PackingListMaster_Code = 0;
 let BuyerPOMaster_Code = 0;
@@ -1578,17 +1576,6 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
             return false;
         
     }
-    if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
-        if (($('#txtInvoiceNo').val() || '').trim() === '') {
-            toastr.error('Invoice No. could not blank');
-            return false;
-        }
-        if (($('#txtInvoiceDate').val() || '').trim() === '') {
-            toastr.error('Invoice Date could not blank');
-            return false;
-        }
-    }
-
     let PackingListMaster = [{
         code: PackingListMaster_Code,
         packingListNo: 0,
@@ -2101,21 +2088,10 @@ function LoadFrm() {
     } else {
         ShowInvNoInPackingList = "N";
     }
-    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking') &&
-        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking').PeramaterValue === 'V') {
-        InvoiceNoAndDateMandatoryInPacking = "V";
-    } else {
-        InvoiceNoAndDateMandatoryInPacking = "N";
-    }
     if (ShowInvNoInPackingList === 'Y') {
         $('#divInvoiceNo, #divInvoiceDate').show();
     } else {
         $('#divInvoiceNo, #divInvoiceDate').hide();
-    }
-    if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
-        $('.spInvoiceMandatory').show();
-    } else {
-        $('.spInvoiceMandatory').hide();
     }
     if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue != '') {
         ApplicableBatchWiseStock = PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue;
