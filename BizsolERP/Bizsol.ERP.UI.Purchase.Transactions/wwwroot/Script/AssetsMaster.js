@@ -1,5 +1,6 @@
 import { AssetsMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetsMasterService.js';
 import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetGroupMasterService.js';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
 import { AttachmentControlService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_AttachmentControlService.js';
@@ -24,7 +25,10 @@ let G_AssetSaveInProgress = false;
 const PAGE_ACCOUNT_BASIS = 'ASSET WISE';
 let G_ShowDebitAccount = false;
 let G_ShowCreditAccount = false;
-let G_AccountOptionsHtml = '<option value="">-- Select --</option>';
+const LEDGER_NATURE_DR = 'Depreciation';
+const LEDGER_NATURE_CR = 'Fixed Asset';
+let G_DebitAccountOptionsHtml = '<option value="">-- Select --</option>';
+let G_CreditAccountOptionsHtml = '<option value="">-- Select --</option>';
 let G_DepSavedRows = [];
 /** Rows from dbo.UDF_GetCurentFinYear for the purchase date through today. */
 let G_DepYearRows = [];
@@ -836,17 +840,26 @@ function applyAccountFieldVisibility() {
     $('#grpCreditAccount').toggle(G_ShowCreditAccount);
 }
 
+function accountOptionsHtml(list) {
+    return '<option value="">-- Select --</option>' + firstPayloadArray(list).map(function (row) {
+        const code = row.Code || row.code || 0;
+        const name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
+        return '<option value="' + code + '">' + esc(name) + '</option>';
+    }).join('');
+}
+
 function bindAccountDropdown(selector, selectedCode) {
     const $ddl = $(selector);
     const sel = parseInt(selectedCode, 10) || 0;
-    $ddl.html(G_AccountOptionsHtml);
+    $ddl.html(selector === '#ddlCreditAccount' ? G_CreditAccountOptionsHtml : G_DebitAccountOptionsHtml);
     if (sel > 0) $ddl.val(String(sel));
 }
 
 function loadAccountFieldConfig() {
     return Promise.all([
         AssetGroupMasterService.GetAccountMasterFieldConfig(),
-        AssetGroupMasterService.GetAccountLedgerList()
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_CR)
     ]).then(function (results) {
         const configRows = firstPayloadArray(results[0]);
         const config = configRows.length ? configRows[0] : (results[0] || {});
@@ -854,12 +867,8 @@ function loadAccountFieldConfig() {
         const crText = config.CrAccountDepriciation != null ? config.CrAccountDepriciation : config.crAccountDepriciation;
         G_ShowDebitAccount = basisMatchesThisPage(drText);
         G_ShowCreditAccount = basisMatchesThisPage(crText);
-        const ledgers = firstPayloadArray(results[1]);
-        G_AccountOptionsHtml = '<option value="">-- Select --</option>' + ledgers.map(function (row) {
-            const code = row.Code || row.code || 0;
-            const name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
-            return '<option value="' + code + '">' + esc(name) + '</option>';
-        }).join('');
+        G_DebitAccountOptionsHtml = accountOptionsHtml(results[1]);
+        G_CreditAccountOptionsHtml = accountOptionsHtml(results[2]);
         const debitNow = $('#ddlDebitAccount').val();
         const creditNow = $('#ddlCreditAccount').val();
         applyAccountFieldVisibility();
@@ -942,9 +951,16 @@ function depYearState(finYear) {
     };
 }
 
+function depGridLockedBySystem() {
+    return (G_DepSavedRows || []).some(function (item) {
+        return !isManualYes(item.IsManual || item.isManual);
+    });
+}
+
 function readDepGridRows() {
     const rows = [];
     $('#tblAssetDepYearsBody .js-dep-amt').each(function () {
+        if ($(this).attr('data-current') === 'Y') return;
         if (!isManualYes($(this).attr('data-manual'))) return;
         const raw = ($(this).val() || '').toString().replace(/,/g, '').trim();
         const saved = $(this).attr('data-saved') === 'Y';
@@ -972,10 +988,13 @@ function readDepGridRows() {
 
 function applyDepYearLocks() {
     const view = G_AssetDetailMode === 'view';
+    const lockAll = depGridLockedBySystem();
     $('#tblAssetDepYearsBody .js-dep-amt').each(function () {
+        const current = $(this).attr('data-current') === 'Y';
         const manual = isManualYes($(this).attr('data-manual'));
-        $(this).prop('readonly', !manual);
-        $(this).prop('disabled', view || !manual);
+        const locked = view || lockAll || current || !manual;
+        $(this).prop('readonly', locked);
+        $(this).prop('disabled', locked);
     });
 }
 
@@ -984,6 +1003,7 @@ function captureDepYearSnapshot() {
     let gridExists = false;
     $('#tblAssetDepYearsBody .js-dep-amt').each(function () {
         gridExists = true;
+        if ($(this).attr('data-current') === 'Y') return;
         const fy = $(this).attr('data-fy') || '';
         const key = normalizeFinYearLabel(fy);
         const raw = ($(this).val() || '').toString().replace(/,/g, '').trim();
@@ -1028,13 +1048,13 @@ function paintDepYearGrid() {
     years.forEach(function (fy) {
         const cell = depYearState(fy);
         const shown = cell.amount === '' ? '' : esc(cell.amount);
-        const locked = cell.isManual !== 'Y';
-        const current = isCurrentFinYear(fy) ? 'Y' : 'N';
+        const current = isCurrentFinYear(fy);
+        const locked = current || depGridLockedBySystem() || cell.isManual !== 'Y';
         $body.append(
             '<tr>'
             + '<td>' + esc(fy) + '</td>'
             + '<td><input type="text" class="form-control js-dep-amt" inputmode="decimal" autocomplete="off"'
-            + ' data-fy="' + esc(fy) + '" data-current="' + current + '" data-manual="' + cell.isManual + '" data-saved="' + (cell.saved ? 'Y' : 'N') + '"'
+            + ' data-fy="' + esc(fy) + '" data-current="' + (current ? 'Y' : 'N') + '" data-manual="' + cell.isManual + '" data-saved="' + (cell.saved ? 'Y' : 'N') + '"'
             + (locked ? ' readonly disabled' : '')
             + ' value="' + shown + '" />'
             + '<input type="hidden" class="js-dep-manual" value="' + cell.isManual + '" /></td>'
@@ -1108,6 +1128,7 @@ function validateDepreciationYears() {
         const $input = $('#tblAssetDepYearsBody .js-dep-amt').filter(function () {
             return normalizeFinYearLabel($(this).attr('data-fy')) === normalizeFinYearLabel(fy);
         }).first();
+        if ($input.prop('disabled') || $input.prop('readonly')) return;
         const raw = ($input.val() || '').toString().replace(/,/g, '').trim();
         if (!$input.length || raw === '' || isNaN(parseFloat(raw))) {
             missing.push(fy);
@@ -1181,6 +1202,11 @@ function validateAssetForm() {
     if (!$('#txtApplicableDateOfDep').val()) {
         toastr.warning('Please enter Put To Use Date.');
         $('#txtApplicableDateOfDep').focus();
+        return false;
+    }
+    if (!$('#txtStartOfUsingDate').val()) {
+        toastr.warning('Please enter Start of Using Date.');
+        $('#txtStartOfUsingDate').focus();
         return false;
     }
     if (!validateDepreciationYears()) return false;
