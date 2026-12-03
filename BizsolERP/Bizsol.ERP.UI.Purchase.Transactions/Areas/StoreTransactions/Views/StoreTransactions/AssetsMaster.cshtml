@@ -4,7 +4,7 @@
 
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v17"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v23"></script>
 
 <style>
     #AssetsMasterPage.amm-page {
@@ -431,6 +431,13 @@
     .amm-btn-modal.secondary { background: #f1f5f9; color: #475569; }
     .amm-btn-modal.danger { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; }
 
+    #ammDepYearSection .amm-table-wrap {
+        overflow: visible;
+        max-height: none;
+        width: fit-content;
+        max-width: 100%;
+    }
+
     #ammDepYearSection .amm-dep-table {
         width: auto;
         border-collapse: collapse;
@@ -641,7 +648,7 @@
                     <input type="date" class="form-control" id="txtApplicableDateOfDep" autocomplete="off" />
                 </div>
                 <div class="col-12 col-sm-6 col-md-3 amm-fg">
-                    <label for="txtStartOfUsingDate">Start of Using Date</label>
+                    <label for="txtStartOfUsingDate">Start of Using Date <span class="text-danger">*</span></label>
                     <input type="date" class="form-control" id="txtStartOfUsingDate" autocomplete="off" />
                 </div>
             </div>
@@ -649,10 +656,12 @@
                 <div class="col-12 col-sm-6 col-md-3 amm-fg" id="grpDebitAccount" style="display:none;">
                     <label for="ddlDebitAccount">Debit Account for Depreciation <span class="text-danger">*</span></label>
                     <select class="form-select" id="ddlDebitAccount" autocomplete="off"></select>
+                    <small class="text-primary d-block mt-1" style="font-size:11px;font-weight:600;">This list displays accounts whose Account Nature is 'Depreciation'.</small>
                 </div>
                 <div class="col-12 col-sm-6 col-md-3 amm-fg" id="grpCreditAccount" style="display:none;">
                     <label for="ddlCreditAccount">Credit Account for Depreciation <span class="text-danger">*</span></label>
                     <select class="form-select" id="ddlCreditAccount" autocomplete="off"></select>
+                    <small class="text-primary d-block mt-1" style="font-size:11px;font-weight:600;">This list displays accounts whose Account Nature is 'Fixed Asset'.</small>
                 </div>
             </div>
             <div id="ammDepYearSection" style="display:none;" class="mt-3">

@@ -2,12 +2,13 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/VoucherDepriciationConfiguration.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/VoucherDepriciationConfiguration.js?v=vdc-ledger-v5"></script>
 
 <style>
     .vdc-header {
         background: linear-gradient(135deg, #3b7dd8 0%, #1a56b0 100%);
         border-radius: 14px; padding: 16px 22px 14px; margin-bottom: 14px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
     .vdc-header h5 { margin: 0; color: #fff; font-weight: 700; font-size: 1rem; }
     .vdc-header small { color: rgba(255,255,255,0.78); font-size: 0.78rem; display: block; }
@@ -63,26 +64,33 @@
     .vdc-map-table .form-select, .vdc-map-table .select2-container { width: 320px !important; }
     .vdc-map-empty { text-align: center; padding: 26px 12px; color: #94a3b8; font-size: 0.82rem; }
 
-    .vdc-float-bar {
-        position: fixed; bottom: 38px; left: 0; right: 0; margin-left: 280px;
-        z-index: 1050; display: flex;
-        background: rgba(255,255,255,0.97);
-        border-top: 3px solid #3b7dd8; border-bottom: 1px solid #dbe3ef;
-        box-shadow: 0 -3px 18px rgba(59,125,216,0.18);
-        padding: 5px 24px; align-items: center; justify-content: flex-end; gap: 10px;
+    .vdc-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .btn-vdc-log {
+        display: inline-flex; align-items: center; text-decoration: none;
+        background: #fff; border: none; color: #1a56b0;
+        border-radius: 10px; padding: 8px 18px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+        line-height: 1.4;
     }
+    .btn-vdc-log:hover { color: #1a56b0; background: #f0f4ff; }
     .btn-vdc-save {
+        display: inline-flex; align-items: center; flex-shrink: 0; text-decoration: none;
         background: linear-gradient(135deg,#10b981,#059669); border: none; color: #fff;
-        border-radius: 10px; padding: 6px 24px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+        border-radius: 10px; padding: 8px 22px; font-size: 0.88rem; font-weight: 700; cursor: pointer;
         box-shadow: 0 4px 14px rgba(16,185,129,0.4); transition: all 0.2s; line-height: 1.4;
     }
     .btn-vdc-save:hover { transform: translateY(-1px); color: #fff; box-shadow: 0 6px 18px rgba(16,185,129,0.5); }
-    .vdc-form-wrap { padding-bottom: 100px; }
+    .vdc-form-wrap { padding-bottom: 8px; }
     .vdc-locked-msg {
         background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; border-radius: 8px;
         padding: 8px 12px; font-size: 0.8rem; font-weight: 600; margin-bottom: 12px;
     }
     .req { color: #ef4444; }
+    .vdc-account-note {
+        display: inline-flex; align-items: center; gap: 6px;
+        margin: 2px 0 10px; padding: 6px 10px; border-radius: 8px;
+        background: #eef5ff; border: 1px solid #cfe0f5;
+        color: #1a56b0; font-size: 0.75rem; font-weight: 600;
+    }
 
     #dvVDCApplyModal .modal-content { border: none; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
     #dvVDCApplyModal .modal-header { background: linear-gradient(135deg,#3b7dd8,#1a56b0); color: #fff; border: none; padding: 14px 18px; gap: 12px; }
@@ -100,17 +108,38 @@
     .vdc-apply-btn i { width: 18px; text-align: center; color: #3b7dd8; }
     .vdc-apply-btn .cnt { margin-left: auto; background: rgba(59,125,216,.1); color: #1a56b0; border-radius: 20px; padding: 1px 10px; font-size: 12px; }
 
-    @@media (max-width: 768px) {
-        .vdc-float-bar { bottom: 95px; margin-left: 0; padding: 5px 14px; }
+    #dvVDCLogModal .modal-content { border: none; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+    #dvVDCLogModal .modal-header { background: linear-gradient(135deg,#3b7dd8,#1a56b0); color: #fff; border: none; padding: 14px 18px; gap: 12px; }
+    #dvVDCLogModal .modal-title { font-size: 16px; font-weight: 700; margin: 0; flex: 1; color: #fff; }
+    #dvVDCLogModal .modal-body { background: #fff; padding: 14px 16px 16px; }
+    .vdc-log-wrap { overflow: auto; max-height: min(460px, calc(100vh - 220px)); border: 1px solid #dbe3ef; border-radius: 8px; }
+    .vdc-log-table { width: 100%; border-collapse: collapse; }
+    .vdc-log-table thead th {
+        background: linear-gradient(135deg, #4f46e5, #667eea); color: #fff;
+        font-size: 0.73rem; font-weight: 600; text-align: left; padding: 8px 10px;
+        position: sticky; top: 0; z-index: 2; white-space: nowrap;
     }
+    .vdc-log-table tbody td { padding: 7px 10px; border-bottom: 1px solid #eef2ff; font-size: 0.8rem; color: #1e293b; vertical-align: top; }
+    .vdc-log-table tbody tr:hover { background: #f5f9ff; }
+    .vdc-log-empty { text-align: center; padding: 28px 12px; color: #94a3b8; font-size: 0.84rem; }
 </style>
 
 <div id="divVDCForm">
     <div class="vdc-form-wrap">
 
         <div class="vdc-header">
-            <h5><i class="fa fa-calculator me-2"></i>Voucher / Depreciation Configuration</h5>
-            <small>Select how depreciation accounts are picked and the depreciation calculation period</small>
+            <div>
+                <h5><i class="fa fa-calculator me-2"></i>Voucher / Depreciation Configuration</h5>
+                <small>Select how depreciation accounts are picked and the depreciation calculation period</small>
+            </div>
+            <div class="vdc-header-actions">
+                <a class="btn-vdc-log" href="javascript:void(0)" onclick="ShowVoucherDepriciationConfigurationLog()">
+                    <i class="fa fa-history me-2"></i>Log
+                </a>
+                <a class="btn-vdc-save" href="javascript:void(0)" onclick="SaveVoucherDepriciationConfiguration()">
+                    <i class="fa fa-save me-2"></i>Save
+                </a>
+            </div>
         </div>
 
         <div class="vdc-step-card">
@@ -151,6 +180,7 @@
                             <select id="ddlVDCDrSingleAccount" class="form-select form-select-sm"></select>
                         </div>
                     </div>
+                <div class="vdc-account-note"><i class="fa fa-info-circle"></i>This list displays accounts whose Account Nature is 'Depreciation'.</div>
                 <div id="divVDCDrGrid" style="display:none;">
                     <div class="row g-2 mb-2">
                         <div class="col-12 col-md-4">
@@ -180,6 +210,7 @@
                         <select id="ddlVDCCrBasis" class="form-select form-select-sm"></select>
                     </div>
                 </div>
+                <div class="vdc-account-note"><i class="fa fa-info-circle"></i>This list displays accounts whose Account Nature is 'Fixed Asset'.</div>
                 <div class="row g-2 mb-2">
                     <div class="col-12 col-md-4">
                         <input type="text" id="txtVDCCrSearch" class="form-control form-control-sm" autocomplete="off" placeholder="Search..." />
@@ -228,8 +259,33 @@
     </div>
 </div>
 
-<div class="vdc-float-bar">
-    <a class="btn-vdc-save" href="javascript:void(0)" onclick="SaveVoucherDepriciationConfiguration()">
-        <i class="fa fa-save me-2"></i>Save
-    </a>
+<div class="modal fade" id="dvVDCLogModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-history me-2"></i>Configuration Log</h5>
+                <button type="button" class="vdc-apply-close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="vdc-log-wrap">
+                    <table class="vdc-log-table">
+                        <thead>
+                            <tr>
+                                <th style="width:46px;">S.No</th>
+                                <th style="width:150px;">Date</th>
+                                <th style="width:120px;">User</th>
+                                <th>Old Value</th>
+                                <th>New Value</th>
+                                <th style="width:140px;">Old Depreciation Period</th>
+                                <th style="width:140px;">New Depreciation Period</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblVDCLogBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>

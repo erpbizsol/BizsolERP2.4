@@ -17,8 +17,10 @@ const VoucherDepriciationConfigurationService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
-    GetLedgerList: function GetLedgerList() {
-        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration + `/GetLedgerList`;
+    /** accountNature: 'Depreciation' for debit rows, 'Fixed Asset' for credit rows. */
+    GetLedgerList: function GetLedgerList(accountNature) {
+        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration
+            + `/GetLedgerList?AccountNature=${encodeURIComponent(accountNature || '')}`;
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
@@ -28,7 +30,12 @@ const VoucherDepriciationConfigurationService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
-    /** accountBasis: 2 = Asset Group, 3 = Asset Type, 4 = Asset */
+    GetLog: function GetLog() {
+        var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration + `/GetLog`;
+        return promiseAjaxCallApi.CallAPI('GET', URL, '');
+    },
+
+    /** accountBasis: 2 = Asset Group, 3 = Asset Type, 4 = Asset, 5 = Asset Sub Group */
     GetMappingList: function GetMappingList(accountBasis) {
         var URL = UrlService.API_ENDPOINT_VoucherDepriciationConfiguration
             + `/GetMappingList?AccountBasis=${encodeURIComponent(accountBasis || 0)}`;

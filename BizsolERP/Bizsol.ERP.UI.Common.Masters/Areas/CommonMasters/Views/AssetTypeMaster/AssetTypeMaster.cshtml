@@ -29,7 +29,11 @@
     tbody tr:nth-child(even) { background: #f8f9ff; }
     tbody tr:hover { background: linear-gradient(90deg, #eef0ff, #f3f4ff) !important; }
     .im-btn-view, .im-btn-edit, .im-btn-delete { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; border: none; cursor: pointer; font-size: 11px; margin-right: 2px; }
+    .im-btn-view:not(.im-btn-verify):not(.im-btn-verified-mark) { background: #ecfeff; color: #0891b2; }
     .im-btn-edit { background: #eef2ff; color: #5b5ef4; }
+    #atEntryPanel.at-readonly .select2-container { pointer-events: none; }
+    #atEntryPanel.at-readonly .at-input,
+    #atEntryPanel.at-readonly .select2-selection { background: #f3f4f6 !important; color: #6b7280 !important; cursor: not-allowed; }
     .im-btn-delete { background: #fef2f2; color: #ef4444; }
     .im-btn-new:disabled,
     .im-btn-view:disabled, .im-btn-edit:disabled, .im-btn-delete:disabled {
@@ -142,6 +146,7 @@
     #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading-div { justify-content: flex-end; }
     #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading { text-align: right; }
     #atEntryPanel .at-err { font-size: 11px; color: #ef4444; display: none; }
+    #atEntryPanel .at-account-note { font-size: 11px; font-weight: 600; color: #1a56b0; }
     #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; max-height: 360px; width: 100%; }
     #atEntryPanel .at-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
     #atEntryPanel .at-detail-table thead th { background: #f3f4f6; font-size: 11px; font-weight: 700; padding: 6px; border-bottom: 1px solid #e5e7eb; }
@@ -212,9 +217,9 @@
                         <span class="at-err" id="err_Prefix">Prefix is required.</span>
                     </div>
                     <div class="at-form-group">
-                        <label for="ddlAssetGroup">Asset Group <span class="at-required">*</span></label>
-                        <select id="ddlAssetGroup" class="at-input js-search-select"><option value="">-- Select --</option></select>
-                        <span class="at-err" id="err_AssetGroup">Asset Group is required.</span>
+                        <label for="ddlAssetSubGroup">Asset Sub Group <span class="at-required">*</span></label>
+                        <select id="ddlAssetSubGroup" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-err" id="err_AssetSubGroup">Asset Sub Group is required.</span>
                     </div>
                     <div class="at-form-group">
                         <label for="txtITDepriciation">IT Depreciation % <span class="at-required">*</span></label>
@@ -229,11 +234,13 @@
                     <div class="at-form-group" id="grpDebitAccount" style="display:none;">
                         <label for="ddlDebitAccount">Debit Account for Depreciation <span class="at-required">*</span></label>
                         <select id="ddlDebitAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Depreciation'.</span>
                         <span class="at-err" id="err_DebitAccount">Debit Account is required.</span>
                     </div>
                     <div class="at-form-group" id="grpCreditAccount" style="display:none;">
                         <label for="ddlCreditAccount">Credit Account for Depreciation <span class="at-required">*</span></label>
                         <select id="ddlCreditAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Fixed Asset'.</span>
                         <span class="at-err" id="err_CreditAccount">Credit Account is required.</span>
                     </div>
                 </div>
@@ -291,4 +298,4 @@
         </div>
     </div>
 </div>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v7"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v13"></script>
