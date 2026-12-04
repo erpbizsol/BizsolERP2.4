@@ -365,23 +365,38 @@ function escapeAttr(s) {
 }
 
 function clearDetailDuplicateMarks() {
-    $('#assetTypeDetailBody .js-maint-type').each(function () {
+    $('#assetTypeDetailBody .js-maint-type, #assetTypeDetailBody .js-maint-plan').each(function () {
         var $sel = $(this);
         $sel.removeClass('at-input-error');
         $sel.next('.select2-container').removeClass('at-input-error');
     });
 }
 
+function detailRowDuplicateKey($tr) {
+    var code = parseInt($tr.find('.js-maint-type').val(), 10) || 0;
+    if (code <= 0) return '';
+    var plan = ($tr.find('.js-maint-plan').val() || '').trim().toLowerCase();
+    return code + '|' + plan;
+}
+
 function findDuplicateMaintenanceTypeCodes() {
     var seen = {};
     var dupes = {};
     $('#assetTypeDetailBody tr').each(function () {
-        var code = parseInt($(this).find('.js-maint-type').val(), 10) || 0;
-        if (code <= 0) return;
-        if (seen[code]) dupes[code] = true;
-        else seen[code] = true;
+        var key = detailRowDuplicateKey($(this));
+        if (!key) return;
+        if (seen[key]) dupes[key] = true;
+        else seen[key] = true;
     });
     return dupes;
+}
+
+function markDuplicateRow($tr) {
+    $tr.find('.js-maint-type, .js-maint-plan').each(function () {
+        var $sel = $(this);
+        $sel.addClass('at-input-error');
+        $sel.next('.select2-container').addClass('at-input-error');
+    });
 }
 
 function markDuplicateMaintenanceTypes(showToast) {
@@ -389,20 +404,22 @@ function markDuplicateMaintenanceTypes(showToast) {
     var dupes = findDuplicateMaintenanceTypeCodes();
     var keys = Object.keys(dupes);
     if (!keys.length) return false;
-    var firstName = '';
+    var firstLabel = '';
     $('#assetTypeDetailBody tr').each(function () {
-        var code = parseInt($(this).find('.js-maint-type').val(), 10) || 0;
-        if (code > 0 && dupes[code]) {
-            var $sel = $(this).find('.js-maint-type');
-            $sel.addClass('at-input-error');
-            $sel.next('.select2-container').addClass('at-input-error');
-            if (!firstName) firstName = getMaintenanceTypeName(code) || ('Code ' + code);
+        var key = detailRowDuplicateKey($(this));
+        if (!key || !dupes[key]) return;
+        markDuplicateRow($(this));
+        if (!firstLabel) {
+            var code = parseInt($(this).find('.js-maint-type').val(), 10) || 0;
+            var name = getMaintenanceTypeName(code) || ('Code ' + code);
+            var plan = ($(this).find('.js-maint-plan').val() || '').trim();
+            firstLabel = name + (plan ? ' / ' + plan : '');
         }
     });
     if (showToast) {
-        toastr.warning(firstName
-            ? ('Duplicate Maintenance Type Name is not allowed: "' + firstName + '".')
-            : 'Duplicate Maintenance Type Name is not allowed.');
+        toastr.warning(firstLabel
+            ? ('Duplicate Maintenance CheckList Name and Maintenance Planning is not allowed: "' + firstLabel + '".')
+            : 'Duplicate Maintenance CheckList Name and Maintenance Planning is not allowed.');
     }
     return true;
 }
@@ -510,11 +527,14 @@ function addDetailRow(rowData) {
     initSearchableSelect($planSel, '-- Select --');
     if (maintCode > 0) $maintSel.val(String(maintCode)).trigger('change.select2');
     if (plan) $planSel.val(plan).trigger('change.select2');
-    $row.find('.js-maint-type').on('change select2:select', function () {
+    $row.find('.js-maint-type').on('change', function () {
         markDetailRowMaintenanceError($row, false);
         var opt = $(this).find('option:selected');
         var autoDesp = opt.data('desp') || opt.attr('data-desp') || '';
         if (autoDesp) $row.find('.js-desp').val(autoDesp);
+        markDuplicateMaintenanceTypes(true);
+    });
+    $row.find('.js-maint-plan').on('change', function () {
         markDuplicateMaintenanceTypes(true);
     });
     $row.find('.js-del-detail').on('click', function () {

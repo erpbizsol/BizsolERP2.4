@@ -287,9 +287,20 @@ function OpenAssetValidationForm(mode, code) {
 
 var G_AVReport = [];
 
+function _physicalStatusLabel(value) {
+    var status = String(value || '').trim().toUpperCase();
+    if (status === 'Y' || status === 'YES' || status === 'YES (SCANNED)') return 'Yes (Scanned)';
+    if (status === 'N' || status === 'NO' || status === 'NO (NOT SCANNED)' || status === '') return 'No (Not Scanned)';
+    return String(value).trim();
+}
+
+function _foundAtLabel(value) {
+    var found = String(value || '').trim();
+    return found || 'Not Found';
+}
+
 function _reportDisplayRows(list) {
     return list.map(function (r) {
-        var status = String(r.PhysicalStatus || '').toUpperCase();
         return {
             'Entry No': r.EntryNo,
             'Entry Date': r.EntryDate || '',
@@ -298,9 +309,11 @@ function _reportDisplayRows(list) {
             'Asset Tag No': r.AssetTagNo || '',
             'Asset Name': r.AssetName || '',
             'Asset Type': r.AssetType || '',
+            'Group Name': r.GroupName || r.groupName || '',
+            'Sub Group Name': r.SubGroupName || r.subGroupName || '',
             'Location': r.AssetLocation || '',
-            'Physical Status': status === 'Y' ? 'Yes' : (status === 'N' ? 'No' : (r.PhysicalStatus || '')),
-            'Found At': r.FoundAt || '',
+            'Physical Status': _physicalStatusLabel(r.PhysicalStatus),
+            'Found At': _foundAtLabel(r.FoundAt),
             'Condition': r.Condition || ''
         };
     });
@@ -321,7 +334,7 @@ function OpenAssetValidationReport(code) {
             BizsolCustomFilterGrid.CreateDataTable(
                 'tblAVReportHeader', 'tblAVReportBody', G_AVReport,
                 false, [],
-                ['Asset Tag No', 'Asset Name', 'Asset Type', 'Location', 'Physical Status', 'Condition', 'Found At'],
+                ['Asset Tag No', 'Asset Name', 'Asset Type', 'Group Name', 'Sub Group Name', 'Location', 'Physical Status', 'Condition', 'Found At'],
                 ['Entry No'],
                 ['Entry Date', 'Start Date', 'End Date'],
                 [], [], {});
