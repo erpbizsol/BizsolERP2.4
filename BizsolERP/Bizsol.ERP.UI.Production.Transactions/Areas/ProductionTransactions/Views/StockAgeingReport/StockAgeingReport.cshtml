@@ -227,11 +227,11 @@
                 <label for="ddlReportOption" class="form-label filter-label">Report Option <span class="text-danger">*</span></label>
                 <select id="ddlReportOption" name="ddlReportOption" class="form-control form-control-sm box_border" placeholder="Select.." autocomplete="off" required></select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3" id="divCategory">
                 <label for="ddlCategory" class="form-label filter-label">Category <span class="text-danger">*</span></label>
                 <select id="ddlCategory" name="ddlCategory" class="form-control form-control-sm box_border" placeholder="Select.." multiple style="width: 300px;" autocomplete="off" required onchange="Bind_ddlItemMaster();"></select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3" id="divItemType">
                 <label for="ddlItemName" class="form-label filter-label">Item Type <span class="text-danger">*</span></label>
                 <select id="ddlItemName" name="ddlSize" class="form-control form-control-sm box_border" multiple style="width: 300px;" placeholder="Select.." autocomplete="off" required onchange="Bind_ddlItemMaster();"></select>
             </div>
@@ -239,32 +239,33 @@
                 <label for="ddlWarehouseGroup" class="form-label filter-label">Warehouse Group</label>
                 <select id="ddlWarehouseGroup" name="ddlWarehouseGroup" class="form-control form-control-sm box_border" style="width: 300px;" placeholder="Select.." autocomplete="off"></select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3" id="divWarehouse">
                 <label for="ddlWarehouse" class="form-label filter-label">Warehouse <span class="text-danger">*</span></label>
                 <select id="ddlWarehouse" name="ddlWarehouse" class="form-control form-control-sm box_border" multiple style="width: 300px;" placeholder="Select.." autocomplete="off" required></select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3" id="divAsOnDate">
                 <label for="txtAsOnDate" class="form-label">As On Date <span class="text-danger">*</span></label>
                 <input id="txtAsOnDate" name="txtAsOnDate" type="date"class="form-control form-control-sm box_border" placeholder="As On Date" autocomplete="off" required />
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3" id="divItemName">
                 <label for="ddlItemNameFilter" class="form-label filter-label">Item Name <span class="text-danger">*</span></label>
                 <select id="ddlItemNameFilter" name="ddlItemNameFilter" class="form-control form-control-sm box_border" placeholder="Select.." autocomplete="off" required></select>
             </div>
             
-            <div class="col-md-3">
+            <div class="col-md-3" id="divSizeParameter">
                 <label for="ddlSizeParameter" class="form-label filter-label">Size Parameter <span class="text-danger">*</span></label>
                 <select id="ddlSizeParameter" name="ddlSizeParameter" class="form-control form-control-sm box_border" multiple style="width: 300px;" placeholder="Select.." autocomplete="off" required></select>
             </div>
-            <div class="col-md-3" style="margin-top: 27px;">
+            <div class="col-md-3" id="divShowReport" style="margin-top: 27px;">
                 <button type="button" id="btnStockAgeingReportShow" class="btn btn-primary btn-height">Show</button>
             </div>
-            <div class="col-md-12" style="text-align:right">
+            <div class="col-md-12" id="divReportActions" style="text-align:right">
                 @* <button id="btnAgeingParameter" class="btn btn-height" onclick="ShowAgeingParameterModal();">
                     Ageing Parameter
                     <span id="spanAgeingParamLabel" style="display:none;"></span>
                 </button> *@
                 <button id="btnSizeControl" class="btn btn-height" onclick="ShowSizeControlModal();">Size Parameter Filter</button>
+                <button type="button" id="btnPrintPlantWise" class="btn btn-primary btn-height" style="display:none;" onclick="PrintStockReportPlantWiseCategoryWise();">Print</button>
                 <button type="button" id="btn" class="btn btn-primary btn-height" onclick="ExportExcel();">Download</button>
             </div>
         </div>
