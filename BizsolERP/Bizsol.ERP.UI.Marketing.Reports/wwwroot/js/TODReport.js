@@ -1,4 +1,4 @@
-import { TODReportService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/TODReportService.js?v=tod-summary-v1';
+import { TODReportService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/TODReportService.js?v=tod-period-v1';
 import { TODConfigurationMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/TODConfigurationMasterService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { ExportToExcelControl } from '../../Bizsol.WebERP.UI.Shared/js/ExportToExcel.js';
@@ -212,7 +212,7 @@ function BindTODReport() {
 
     const totalWanted = G_ReportMode === 'Summary'
         ? ['qtymt', 'totalbillamount', 'paymentmade', 'eligiblevalue', 'discount', 'todamount']
-        : ['eligiblevalue', 'todamount'];
+        : ['qtymt', 'eligiblevalue', 'todamount'];
     const totalColumns = cols.visible.filter(function (key) {
         return totalWanted.indexOf(String(key).replace(/\s+/g, '').toLowerCase()) !== -1;
     });
@@ -291,6 +291,22 @@ function setShowLoading(isLoading, mode) {
     $('#btnSummaryText').text(isLoading && mode === 'Summary' ? 'Loading...' : 'TOD Summary');
 }
 
+function financialYearDates() {
+    const today = new Date();
+    const startYear = today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+    const pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return {
+        from: startYear + '-04-01',
+        to: (startYear + 1) + '-03-31'
+    };
+}
+
+function setDefaultPeriod() {
+    const period = financialYearDates();
+    $('#txtFromDate').val(period.from);
+    $('#txtToDate').val(period.to);
+}
+
 function currentFilter(reportType) {
     return {
         AccountMaster_Codes: selectedCodes('#ddlParty'),
@@ -299,6 +315,8 @@ function currentFilter(reportType) {
         // ItemMaster_Codes: selectedCodes('#ddlItem'),
         // ItemSizeParameter_Codes: selectedCodes('#ddlSizeParameter'),
         AccountType: ($('#ddlAccountType').val() || '').trim(),
+        FromDate: ($('#txtFromDate').val() || '').trim(),
+        ToDate: ($('#txtToDate').val() || '').trim(),
         ReportType: reportType === 'Summary' ? 'Summary' : 'Detail'
     };
 }
@@ -343,10 +361,19 @@ function ShowSummary() {
 
 function loadReport(reportType) {
     const mode = reportType === 'Summary' ? 'Summary' : 'Detail';
+    const filter = currentFilter(mode);
+    if (!filter.FromDate || !filter.ToDate) {
+        toastr.error('Please select From Date and To Date.');
+        return;
+    }
+    if (filter.FromDate > filter.ToDate) {
+        toastr.error('From Date cannot be after To Date.');
+        return;
+    }
     setShowLoading(true, mode);
     if (typeof window.Showloader === 'function') window.Showloader();
 
-    TODReportService.GetTODReport(currentFilter(mode)).then(function (response) {
+    TODReportService.GetTODReport(filter).then(function (response) {
         const status = response && (response.Status || response.status);
         const msg = response && (response.Msg || response.msg || response.message);
         const rows = firstPayloadArray(response);
@@ -394,6 +421,7 @@ function ResetReport() {
     $('#ddlAccountType').val('');
     $('#ddlCreditLimitAsPer').val('');
     $('#ddlScheme, #ddlParty, #ddlItem, #ddlSizeParameter').val(null).trigger('change');
+    setDefaultPeriod();
     ShowEmptyState();
 }
 
@@ -404,6 +432,7 @@ $(document).ready(function () {
     $('#ERPHeading').text($('#ERPHeading').text() || 'TOD Report');
 
     hookTodTotalFormat();
+    setDefaultPeriod();
     LoadFilters();
     ShowEmptyState();
 
