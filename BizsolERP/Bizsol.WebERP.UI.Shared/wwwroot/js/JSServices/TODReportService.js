@@ -17,6 +17,8 @@ const TODReportService = {
             // ItemMaster_Codes: filter && filter.ItemMaster_Codes ? filter.ItemMaster_Codes : '',
             // ItemSizeParameter_Codes: filter && filter.ItemSizeParameter_Codes ? filter.ItemSizeParameter_Codes : '',
             AccountType: filter && filter.AccountType ? filter.AccountType : '',
+            FromDate: filter && filter.FromDate ? filter.FromDate : '',
+            ToDate: filter && filter.ToDate ? filter.ToDate : '',
             ReportType: filter && String(filter.ReportType || '').toLowerCase() === 'summary' ? 'Summary' : 'Detail'
         };
         const URL = UrlService.API_ENDPOINT_TOD_REPORT + '/GetTODReport';
