@@ -225,6 +225,12 @@ function setAssetDetailFormMode(mode) {
     $('#ammDetailPanel').toggleClass('amm-readonly', ro);
     $('#ammDetailPanel').find('input:not([type="hidden"]), select, textarea').prop('disabled', ro);
     $('#txtAssetTagNo').prop('readonly', true);
+    const assetCode = parseInt($('#hdnAssetCode').val(), 10) || 0;
+    const lockAssetType = ro || assetCode > 0;
+    const $assetType = $('#ddlAssetType');
+    $assetType.prop('disabled', lockAssetType);
+    if (lockAssetType) $assetType.attr('disabled', 'disabled');
+    else $assetType.removeAttr('disabled');
     $('#amm-ci-po-back-btn, .amm-ci-po-back-btn').prop('disabled', false);
     const $save = $('#btnSaveAsset');
     if (ro) {

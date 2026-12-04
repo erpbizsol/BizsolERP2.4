@@ -112,10 +112,15 @@
     }
     .im-btn-confirm-delete:hover { box-shadow: 0 7px 22px rgba(239,68,68,0.48); transform: translateY(-1px); }
 
+    #atEntryPanel {
+        height: calc(100vh - 88px);
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
     #atEntryPanel .at-entry-wrap {
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         padding: 0 18px 30px; background: #f1f3fb; min-height: 100%;
-        box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;
+        box-sizing: border-box; width: 100%; max-width: 100%;
     }
     #atEntryPanel .at-entry-wrap *, #atEntryPanel .at-entry-wrap *::before, #atEntryPanel .at-entry-wrap *::after { box-sizing: border-box; }
     #atEntryPanel .at-card { background: #fff; border-radius: 16px; border: 1px solid #e5e7f0; box-shadow: 0 4px 24px rgba(99,102,241,0.09); overflow: hidden; margin-bottom: 18px; max-width: 100%; }
@@ -147,7 +152,7 @@
     #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading { text-align: right; }
     #atEntryPanel .at-err { font-size: 11px; color: #ef4444; display: none; }
     #atEntryPanel .at-account-note { font-size: 11px; font-weight: 600; color: #1a56b0; }
-    #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; max-height: 360px; width: 100%; }
+    #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; width: 100%; }
     #atEntryPanel .at-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
     #atEntryPanel .at-detail-table thead th { background: #f3f4f6; font-size: 11px; font-weight: 700; padding: 6px; border-bottom: 1px solid #e5e7eb; }
     #atEntryPanel .at-detail-table td { padding: 4px 6px; border-bottom: 1px solid #f0f2f9; vertical-align: middle; }
@@ -213,7 +218,7 @@
                     </div>
                     <div class="at-form-group">
                         <label for="txtPrefix">Prefix <span class="at-required">*</span></label>
-                        <input type="text" id="txtPrefix" class="at-input" maxlength="3" autocomplete="off" />
+                        <input type="text" id="txtPrefix" class="at-input" maxlength="7" autocomplete="off" />
                         <span class="at-err" id="err_Prefix">Prefix is required.</span>
                     </div>
                     <div class="at-form-group">
@@ -246,7 +251,7 @@
                 </div>
             </div>
         </div>
-        <div class="at-card">
+        <div class="at-card at-detail-card">
             <div class="at-card-body">
                 <div class="at-detail-table-wrap">
                     <table class="at-detail-table">
@@ -298,4 +303,4 @@
         </div>
     </div>
 </div>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v13"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v14"></script>
