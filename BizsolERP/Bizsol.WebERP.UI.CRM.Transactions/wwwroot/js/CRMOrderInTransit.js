@@ -678,6 +678,7 @@ async function SubmitSelectedRows(mode) {
         return;
     }
 
+    // Temporary: stock vs QTY MT check commented out so transfer can proceed when current stock is below QTY MT.
     if (mode === SAVE_MODE_TRANSFER) {
         const invalidRows = [];
         for (let i = 0; i < selectedIndexes.length; i++) {
