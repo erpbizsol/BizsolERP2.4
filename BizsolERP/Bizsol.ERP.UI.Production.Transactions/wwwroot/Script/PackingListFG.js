@@ -25,11 +25,11 @@ let ShowDeliveryCodeInPackingList = "N";
 let ApplicableValidationInPackingList = "N";
 let EnableScrapStockTransfer = "N";
 let ShowActualWeightInPackingList = "Y";
+let G_InvNoPlaceholder = '-';
+let G_InvDatePlaceholder = '1900-01-01';
 let G_PackingListRawRows = [];
 let G_PackingListLoadingStatus = '';
 let ShowInvNoInPackingList = "N";
-let InvoiceNoAndDateMandatoryInPacking = "N";
-
 let FinYear = '';
 let PackingListMaster_Code = 0;
 let BuyerPOMaster_Code = 0;
@@ -657,9 +657,9 @@ function EditMode(isView) {
                     if (!invRow) {
                         return;
                     }
-                    $('#txtInvoiceNo').val(invRow.InvNo || '');
+                    $('#txtInvoiceNo').val(invRow.InvNo === G_InvNoPlaceholder ? '' : (invRow.InvNo || ''));
                     $('#txtKantaActualWeight').val(invRow.KantaActualWeight != null && invRow.KantaActualWeight !== '' ? invRow.KantaActualWeight : 0);
-                    if (invRow.InvDate) {
+                    if (invRow.InvDate && String(invRow.InvDate).slice(0, 10) !== G_InvDatePlaceholder) {
                         $('#txtInvoiceDate').val(String(invRow.InvDate).slice(0, 10));
                     } else {
                         $('#txtInvoiceDate').val('');
@@ -1576,17 +1576,6 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
             return false;
         
     }
-    if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
-        if (($('#txtInvoiceNo').val() || '').trim() === '') {
-            toastr.error('Invoice No. could not blank');
-            return false;
-        }
-        if (($('#txtInvoiceDate').val() || '').trim() === '') {
-            toastr.error('Invoice Date could not blank');
-            return false;
-        }
-    }
-
     let PackingListMaster = [{
         code: PackingListMaster_Code,
         packingListNo: 0,
@@ -1668,7 +1657,7 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
         PackingListFGService.ValidatePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad)).then(function (response) {
             if (response.Status === 'Y') {
                 // toastr.success(`Entry save success`);
-                PackingListFGService.SavePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad), $('#txtInvoiceNo').val(), $('#txtInvoiceDate').val()).then(function (response) {
+                PackingListFGService.SavePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad), PackingListFG_GetInvNoForSave(), PackingListFG_GetInvDateForSave()).then(function (response) {
                     if (response.Status === 'Y') {
 
                         if (PackingListMaster_Code == 0) {
@@ -2099,21 +2088,10 @@ function LoadFrm() {
     } else {
         ShowInvNoInPackingList = "N";
     }
-    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking') &&
-        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking').PeramaterValue === 'V') {
-        InvoiceNoAndDateMandatoryInPacking = "V";
-    } else {
-        InvoiceNoAndDateMandatoryInPacking = "N";
-    }
     if (ShowInvNoInPackingList === 'Y') {
         $('#divInvoiceNo, #divInvoiceDate').show();
     } else {
         $('#divInvoiceNo, #divInvoiceDate').hide();
-    }
-    if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
-        $('.spInvoiceMandatory').show();
-    } else {
-        $('.spInvoiceMandatory').hide();
     }
     if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue != '') {
         ApplicableBatchWiseStock = PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue;
@@ -2245,6 +2223,14 @@ function InitScanQRCodeByCameraControl(outputQRTextElementID, callBackFunctionNa
 
     $('#DivScanQRCodeByCameraControlModal').load(url, { OutputQRTextElementID: outputQRTextElementID, CallBackFunctionName: callBackFunctionName });
 
+}
+function PackingListFG_GetInvNoForSave() {
+    const value = ShowInvNoInPackingList === 'Y' ? ($('#txtInvoiceNo').val() || '').trim() : '';
+    return value === '' ? G_InvNoPlaceholder : value;
+}
+function PackingListFG_GetInvDateForSave() {
+    const value = ShowInvNoInPackingList === 'Y' ? ($('#txtInvoiceDate').val() || '').trim() : '';
+    return value === '' ? G_InvDatePlaceholder : value;
 }
 function PackingListFG_CanUpdateWeight(isView, masterRow) {
     const saved = G_PackingListViewData[PackingListMaster_Code] || G_PackingListViewData[String(PackingListMaster_Code)];
