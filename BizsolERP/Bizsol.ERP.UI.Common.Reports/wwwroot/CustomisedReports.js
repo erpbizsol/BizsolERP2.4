@@ -65,10 +65,14 @@ function todayIso() {
     return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
 
-/** yyyy-mm-dd (input[type=date]) -> dd/mm/yyyy (legacy procedures use CONVERT(..., 103)). */
+var MONTH_ABBR = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** yyyy-mm-dd (input[type=date]) -> d-mon-yyyy, e.g. 1-nov-2026. */
 function isoToDdMmYyyy(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
-    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : '';
+    if (!m) return '';
+    var month = MONTH_ABBR[parseInt(m[2], 10) - 1];
+    return month ? (parseInt(m[3], 10) + '-' + month + '-' + m[1]) : '';
 }
 
 /** dd/mm/yyyy or yyyy-mm-dd(Thh:mm) -> yyyy-mm-dd for input[type=date]. */

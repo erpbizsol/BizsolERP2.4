@@ -6768,11 +6768,57 @@ function ListValidation(inputElement, datalistElement) {
     
 }
 
-function ValidateOverdueAmount() {
+// Returns the list of rows (orange / no-stock rows) that will NOT be transferred immediately
+// (only applicable when EnablePartialTransferOrderInERP = 'Y')
+function GetNoStockOrangeRows() {
+    var _cfg = null;
+    try { _cfg = JSON.parse(sessionStorage.getItem('CRMOrderEntryConfig')); } catch (e) { }
+    if (!_cfg || (_cfg.EnablePartialTransferOrderInERP || 'N') !== 'Y') return [];
+
+    var rows = [];
+    $('#tblorderbooking tbody tr.row-not-transferred').each(function () {
+        var $tr = $(this);
+        var itemName = $tr.find('td:eq(' + Indx_TblOrder.ItemName + ') select option:selected').text();
+        if (!itemName || itemName === '') return;
+        var size = $tr.find('td:eq(' + Indx_TblOrder.Size + ') select option:selected').text();
+        var thk = $tr.find('td:eq(' + Indx_TblOrder.Thickness + ') select option:selected').text();
+        var qtyMT = parseFloat($tr.find('input[name="txtOrderQtyMT"]').val()) || 0;
+        var qtyPC = parseFloat($tr.find('input[name="txtOrderQtyPC"]').val()) || 0;
+        var qtyMTR = parseFloat($tr.find('input[name="txtOrderQtyMTR"]').val()) || 0;
+        var stock = parseFloat($tr.find('input[name="txtStock"]').val()) || 0;
+        var qty = qtyMT > 0 ? qtyMT : (qtyPC > 0 ? qtyPC : qtyMTR);
+        rows.push({ itemName: itemName, size: size, thickness: thk, stock: stock, qty: qty });
+    });
+    return rows;
+}
+
+function ValidateOverdueAmount(skipNoStockConfirm) {
 
     if (ValidateData() == false) {
         return false;
     }
+
+    // Confirm with user when any row has no stock (orange) and Partial Transfer is enabled
+    if (skipNoStockConfirm !== true) {
+        var _noStockRows = GetNoStockOrangeRows();
+        if (_noStockRows.length > 0) {
+            var _html = '<div class="mb-2">The following item(s) have <b>no stock</b> and will be saved as <b>not transferred</b> (partial transfer):</div>'
+                + '<div class="table-responsive"><table class="table table-sm table-bordered mb-2">'
+                + '<thead><tr><th>Item</th><th>Size</th><th>Thk</th><th class="text-end">Stock</th><th class="text-end">Order Qty</th></tr></thead><tbody>';
+            _noStockRows.forEach(function (r) {
+                _html += '<tr><td>' + $('<div>').text(r.itemName).html() + '</td><td>' + $('<div>').text(r.size).html()
+                    + '</td><td>' + $('<div>').text(r.thickness).html() + '</td><td class="text-end">' + r.stock.toFixed(3)
+                    + '</td><td class="text-end">' + r.qty.toFixed(3) + '</td></tr>';
+            });
+            _html += '</tbody></table></div><div><b>Do you want to continue and save?</b></div>';
+            $('#noStockSaveMsg').html(_html);
+            $('#noStockSaveModal').modal('show');
+            $(".modal-backdrop").last().css("z-index", "1040");
+            $('#noStockSaveModal').css("z-index", "1050");
+            return false;
+        }
+    }
+
     var FixedParameterCreditLimit_Config = JSON.parse(sessionStorage.getItem('FixedParameterCreditLimit'));
     var TotalOrderAmount =parseFloat($('#txtAmountTotal')[0].innerText);
     var AccountMaster_Code = $('#ddlCustomerName option:selected').val();
@@ -7112,6 +7158,14 @@ window.ApplyVerifiedEditMode = ApplyVerifiedEditMode;
 window.ApplyVerifiedEditModeForRow = ApplyVerifiedEditModeForRow;
 window.CheckStockAndMarkTransfer = CheckStockAndMarkTransfer;
 window.ConfirmMarkToTransfer = ConfirmMarkToTransfer;
+window.GetNoStockOrangeRows = GetNoStockOrangeRows;
+window.ConfirmSaveNoStockRows = ConfirmSaveNoStockRows;
+
+// Called when user clicks "Yes, Save" in the no-stock confirm modal
+function ConfirmSaveNoStockRows() {
+    $('#noStockSaveModal').modal('hide');
+    ValidateOverdueAmount(true);
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: build the content for the ToBeTransferred cell
