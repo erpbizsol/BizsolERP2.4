@@ -1,14 +1,16 @@
-import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 
 /* Dropdown value = F_CommonValues.SortOrder (drives the grids). The saved column stores the option text. */
-var BASIS = { SINGLE: 1, GROUP: 2, TYPE: 3, ASSET: 4 };
+var BASIS = { SINGLE: 1, GROUP: 2, TYPE: 3, ASSET: 4, SUBGROUP: 5 };
 var BASIS_COLUMNS = {
     2: ['Asset Group', ''],
     3: ['Asset Type', 'Asset Group'],
-    4: ['Asset', 'Asset Type']
+    4: ['Asset', 'Asset Type'],
+    5: ['Asset Sub Group', 'Asset Group']
 };
 
-var G_VDCLedgerOptions = '';
+var LEDGER_NATURE = { DR: 'Depreciation', CR: 'Fixed Asset' };
+var G_VDCLedgerOptions = { DR: '', CR: '' };
 var G_VDCMapCache = {};
 var G_VDCSaved = { Basis: { DR: 0, CR: 0 }, Accounts: { DR: {}, CR: {} } };
 var G_VDCRows = { DR: [], CR: [] };
@@ -97,8 +99,19 @@ function _esc(v) {
 function _showLoader() { if (typeof Showloader === 'function') Showloader(); }
 function _hideLoader() { if (typeof HideLoader === 'function') HideLoader(); }
 
+function _basisFromText(text, fallback) {
+    var key = String(text || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (key === 'single') return BASIS.SINGLE;
+    if (key === 'asset group wise') return BASIS.GROUP;
+    if (key === 'asset type wise') return BASIS.TYPE;
+    if (key === 'asset wise') return BASIS.ASSET;
+    if (key === 'asset sub group wise') return BASIS.SUBGROUP;
+    return parseInt(fallback, 10) || 0;
+}
+
 function _basis(side) {
-    return parseInt($(side === 'DR' ? '#ddlVDCDrBasis' : '#ddlVDCCrBasis').val(), 10) || 0;
+    var selector = side === 'DR' ? '#ddlVDCDrBasis' : '#ddlVDCCrBasis';
+    return _basisFromText($(selector).find('option:selected').text(), $(selector).val());
 }
 
 function _basisText(side) {
@@ -137,10 +150,18 @@ function _setLocked(locked, finYear) {
     $('.btn-vdc-save').toggle(!locked);
 }
 
-function _ledgerOptions(selected) {
+function _ledgerHtml(list) {
+    return '<option value="0">-- Select Account --</option>' +
+        _toList(list).map(function (r) {
+            return '<option value="' + (parseInt(r.Code, 10) || 0) + '">' + _esc(r.Desp) + '</option>';
+        }).join('');
+}
+
+function _ledgerOptions(side, selected) {
+    var html = G_VDCLedgerOptions[side] || G_VDCLedgerOptions.DR || '';
     var sel = parseInt(selected, 10) || 0;
-    if (!sel) return G_VDCLedgerOptions;
-    return G_VDCLedgerOptions.replace('value="' + sel + '"', 'value="' + sel + '" selected');
+    if (!sel) return html;
+    return html.replace('value="' + sel + '"', 'value="' + sel + '" selected');
 }
 
 /* ───────────────────────── LOAD ───────────────────────── */
@@ -149,22 +170,21 @@ function ReloadVoucherDepriciationConfiguration() {
     _showLoader();
     G_VDCMapCache = {};
     Promise.all([
-        VoucherDepriciationConfigurationService.GetLedgerList(),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE.DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE.CR),
         VoucherDepriciationConfigurationService.GetConfiguration(),
         VoucherDepriciationConfigurationService.GetDropdownList()
     ]).then(function (results) {
         _hideLoader();
-        var ddl = results[2] || {};
+        var ddl = results[3] || {};
         _fillDropdown('#ddlVDCDrBasis', ddl.DebitBasis || []);
         _fillDropdown('#ddlVDCCrBasis', ddl.CreditBasis || []);
         _fillDropdown('#ddlVDCPeriod', ddl.Period || []);
 
-        G_VDCLedgerOptions = '<option value="0">-- Select Account --</option>' +
-            _toList(results[0]).map(function (r) {
-                return '<option value="' + (parseInt(r.Code, 10) || 0) + '">' + _esc(r.Desp) + '</option>';
-            }).join('');
+        G_VDCLedgerOptions.DR = _ledgerHtml(results[0]);
+        G_VDCLedgerOptions.CR = _ledgerHtml(results[1]);
 
-        var res = results[1] || {};
+        var res = results[2] || {};
         var master = (res.Master && res.Master[0]) || null;
         G_VDCSaved = { Basis: { DR: 0, CR: 0 }, Accounts: { DR: {}, CR: {} } };
         (res.Transactions || []).forEach(function (t) {
@@ -173,8 +193,10 @@ function ReloadVoucherDepriciationConfiguration() {
         });
 
         $('#hfVDCCode').val(master ? master.Code : 0);
-        G_VDCSaved.Basis.DR = _selectSavedBasis('#ddlVDCDrBasis', master && master.DrAccountDepriciation, BASIS.SINGLE);
-        G_VDCSaved.Basis.CR = _selectSavedBasis('#ddlVDCCrBasis', master && master.CrAccountDepriciation, BASIS.TYPE);
+        _selectSavedBasis('#ddlVDCDrBasis', master && master.DrAccountDepriciation, BASIS.SINGLE);
+        _selectSavedBasis('#ddlVDCCrBasis', master && master.CrAccountDepriciation, BASIS.TYPE);
+        G_VDCSaved.Basis.DR = _basis('DR');
+        G_VDCSaved.Basis.CR = _basis('CR');
         _pickValue('#ddlVDCPeriod', master && master.DepreciationPeriod, 'Year');
         _setLocked(!!master && master.IsVoucherCreated === 'Y', master ? master.FinYear : '');
 
@@ -242,12 +264,20 @@ function _getMappingList(basis) {
 function _renderSingle(selected) {
     var $ddl = $('#ddlVDCDrSingleAccount');
     if ($ddl.hasClass('select2-hidden-accessible')) $ddl.select2('destroy');
-    $ddl.html(_ledgerOptions(selected)).prop('disabled', G_VDCLocked);
+    $ddl.html(_ledgerOptions('DR', selected)).prop('disabled', G_VDCLocked);
     if ($.fn.select2) $ddl.select2({ width: '100%' });
 }
 
+function _gridColumns(side, basis) {
+    if (BASIS_COLUMNS[basis]) return BASIS_COLUMNS[basis];
+    var text = String(_basisText(side) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (text === 'asset group wise') return BASIS_COLUMNS[BASIS.GROUP];
+    if (text === 'asset sub group wise') return BASIS_COLUMNS[BASIS.SUBGROUP];
+    return ['', ''];
+}
+
 function _renderGrid(side, basis) {
-    var cols = BASIS_COLUMNS[basis] || ['', ''];
+    var cols = _gridColumns(side, basis);
     var showParent = cols[1] !== '';
     var $head = $(side === 'DR' ? '#tblVDCDrHead' : '#tblVDCCrHead');
     var $body = $(side === 'DR' ? '#tblVDCDrBody' : '#tblVDCCrBody');
@@ -271,7 +301,7 @@ function _renderGrid(side, basis) {
             '<td class="text-center">' + (i + 1) + '</td>' +
             '<td>' + _esc(r.Name) + '</td>' +
             (showParent ? '<td>' + _esc(r.ParentName) + '</td>' : '') +
-            '<td><select class="form-select form-select-sm" data-index="' + i + '"' + (G_VDCLocked ? ' disabled' : '') + '>' + _ledgerOptions(r.AccountMaster_Code) + '</select></td>' +
+            '<td><select class="form-select form-select-sm" data-index="' + i + '"' + (G_VDCLocked ? ' disabled' : '') + '>' + _ledgerOptions(side, r.AccountMaster_Code) + '</select></td>' +
             '</tr>';
     }).join(''));
 
@@ -361,6 +391,50 @@ function SaveVoucherDepriciationConfiguration() {
         .catch(function () { _hideLoader(); });
 }
 
+function _logText(row, names) {
+    for (var i = 0; i < names.length; i++) {
+        if (row[names[i]] != null && String(row[names[i]]).trim() !== '') return String(row[names[i]]);
+    }
+    return '';
+}
+
+function _formatLogOn(value) {
+    if (!value) return '';
+    var d = new Date(value);
+    if (isNaN(d.getTime())) return String(value);
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+
+function ShowVoucherDepriciationConfigurationLog() {
+    _showLoader();
+    VoucherDepriciationConfigurationService.GetLog().then(function (res) {
+        _hideLoader();
+        var rows = _toList(res && res.Data ? res.Data : res);
+        var $body = $('#tblVDCLogBody');
+        if (!rows.length) {
+            $body.html('<tr><td colspan="7" class="vdc-log-empty"><i class="fa fa-inbox fa-2x d-block mb-2"></i>No log found.</td></tr>');
+        } else {
+            $body.html(rows.map(function (r, i) {
+                return '<tr>' +
+                    '<td class="text-center">' + (i + 1) + '</td>' +
+                    '<td>' + _esc(_formatLogOn(_logText(r, ['LogOn', 'logOn']))) + '</td>' +
+                    '<td>' + _esc(_logText(r, ['UserName', 'userName'])) + '</td>' +
+                    '<td>' + _esc(_logText(r, ['OldValue', 'oldValue'])) + '</td>' +
+                    '<td>' + _esc(_logText(r, ['NewValue', 'newValue'])) + '</td>' +
+                    '<td>' + _esc(_logText(r, ['OldDepreciationPeriod', 'oldDepreciationPeriod'])) + '</td>' +
+                    '<td>' + _esc(_logText(r, ['NewDepreciationPeriod', 'newDepreciationPeriod'])) + '</td>' +
+                    '</tr>';
+            }).join(''));
+        }
+        $('#dvVDCLogModal').modal('show');
+    }).catch(function () {
+        _hideLoader();
+        toastr.error('Error loading log.');
+    });
+}
+
 window.ReloadVoucherDepriciationConfiguration = ReloadVoucherDepriciationConfiguration;
 window.SaveVoucherDepriciationConfiguration = SaveVoucherDepriciationConfiguration;
 window.ApplyVoucherDepriciationAccount = ApplyVoucherDepriciationAccount;
+window.ShowVoucherDepriciationConfigurationLog = ShowVoucherDepriciationConfigurationLog;

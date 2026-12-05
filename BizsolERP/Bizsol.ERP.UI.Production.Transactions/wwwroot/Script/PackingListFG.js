@@ -6,6 +6,7 @@ $('#txtFromDate').val(new Date().toISOString().slice(0, 10));
 $('#txtToDate').val(new Date().toISOString().slice(0, 10));
 $('#txtPackingListDate').val(new Date().toISOString().slice(0, 10));
 $('#txtGRDate').val(new Date().toISOString().slice(0, 10));
+$('#txtInvoiceDate').val(new Date().toISOString().slice(0, 10));
 
 let baseUrl = sessionStorage.getItem('AppBaseURL');
 let PackingListFGFixedParaMeters = [];
@@ -22,7 +23,15 @@ let ShowPalletTypeAndNoInPackingList = "N";
 let FGNameForBatchNo = "";
 let ShowDeliveryCodeInPackingList = "N";
 let ApplicableValidationInPackingList = "N";
-
+let EnableScrapStockTransfer = "N";
+let ShowActualWeightInPackingList = "Y";
+let G_InvNoPlaceholder = '-';
+let G_InvDatePlaceholder = '1900-01-01';
+let G_PackingListRawRows = [];
+let G_PackingListLoadingStatus = '';
+let ShowInvNoInPackingList = "N";
+let InvoiceNoAndDateMandatoryInPacking = "N";
+let G_InvModalPackingListMaster_Code = 0;
 let FinYear = '';
 let PackingListMaster_Code = 0;
 let BuyerPOMaster_Code = 0;
@@ -101,7 +110,8 @@ function PackingListFG_ShowViewGrid() {
                 warehouse: item.GodownName || '',
                 packingType: item.PackingType || '',
                 partyName: item.ClienName || '',
-                validate: item.Validate || 'N'
+                validate: item.Validate || 'N',
+                verify: item.Verify || 'N'
             };
             return {
                 "PackingList No": item.PackingListNo, Date: item.PackingListDate, Warehouse: item.GodownName, "Packing Type": item.PackingType, "Requisition No / Order No": item["Requisition No"], "Party Name": item.ClienName,
@@ -113,6 +123,14 @@ function PackingListFG_ShowViewGrid() {
                     QtyMT: item.QtyMT, QtyPC: item.QtyPC, QtyMTRS: item.QtyMTRS, Code: item.Code, Validate: item.Validate || 'N'
             }
         })
+        if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
+            response.forEach(row => {
+                const saved = G_PackingListViewData[row.Code];
+                if (saved && saved.verify !== 'Y') {
+                    row.Action += '&nbsp;&nbsp;<a class="btn btn-warning icon-height" title="Update Invoice No / Date" onclick="PackingListFG_OpenInvNoDateModal(\'' + row.Code + '\')"><i class="fa fa-file-text"></i></a>';
+                }
+            });
+        }
         //console.log(response);
         const StringFilterColumn = ["Warehouse", "Packing Type", "Party Name","Status"];
         const NumericFilterColumn = ["PackingList No"];
@@ -239,6 +257,8 @@ function PackingListTransactionSum(response) {
     let NoPalletDispatchTotal = 0;
     let styleTdPalletTotal = "text-align: right;";
     let styleTdMTRS = "text-align: right;";
+    let styleTdActualWeight = "text-align: right;";
+    let DispatchTotalActualWeight = 0;
 
     if (G_QtyMTR.toUpperCase() == "NA") {
         styleTdMTRS = "display: none;"
@@ -250,6 +270,7 @@ function PackingListTransactionSum(response) {
         DispatchTotalPC = DispatchRows.reduce((partialSum, item) => partialSum + item.QtyPC, 0)
         DispatchTotalMTRS = DispatchRows.reduce((partialSum, item) => partialSum + item.QtyMTRS, 0)
         DispatchTotalRMTR = DispatchRows.reduce((partialSum, item) => partialSum + item.QtyRMTR, 0)
+        DispatchTotalActualWeight = DispatchRows.reduce((partialSum, item) => partialSum + (parseFloat(item["Actual Weight"]) || 0), 0)
         let DispatchRowsGroupedbyPalletNo = DispatchRows.reduce((acc, item) => {
             // Use the category as the key
             const key = item["Pallet No"];
@@ -273,6 +294,9 @@ function PackingListTransactionSum(response) {
     if (ShowPalletTypeAndNoInPackingList === 'N') {
         styleTdPalletTotal ="display: none;"
     }
+    if (ShowActualWeightInPackingList === 'N') {
+        styleTdActualWeight = "display: none;";
+    }
    // <td colspan="${ColSpan}"></td>
     let tfootContent = `
         <tr id="trTotalPackingListTransaction">
@@ -283,6 +307,7 @@ function PackingListTransactionSum(response) {
         <td style="text-align: right;">${(DispatchTotalPC)}</td>
         <td style="${styleTdMTRS}">${parseFloat((DispatchTotalMTRS)).toFixed(2)}</td>
         ${tdQtyRMTR}
+        <td style="${styleTdActualWeight}">${parseFloat(DispatchTotalActualWeight).toFixed(3)}</td>
         
         </tr>
         `;
@@ -519,6 +544,7 @@ function Bind_PackingListTransactionGrid(isView) {
 
         if (typeof ArryPackingListTransaction[0].PalletNo !== "undefined") {
 
+            G_PackingListRawRows = ArryPackingListTransaction.map(item => ({ Code: item.Code, ActualWeight: parseFloat(item.ActualWeight) || 0 }));
             ArryPackingListTransaction = ArryPackingListTransaction.map(item => {
                 
                 return {
@@ -530,6 +556,7 @@ function Bind_PackingListTransactionGrid(isView) {
                     ["Qty " + G_QtyPC]: item.QtyPc,
                     ["Qty " + G_QtyMTR]: item.QtyMTRS,
                     "Qty RMTR": parseFloat(item.QtyRMTR).toFixed(3),
+                    "Actual Weight": item.ActualWeight != null && item.ActualWeight !== '' ? parseFloat(item.ActualWeight).toFixed(3) : '',
                     Action: G_OnlyEntry == "S" ? '<a class="btn btn-warning icon-height" title="Remove Pallet" onclick="PackingListFG_Remove(' + PackingListMaster_Code + ',\'' + item.Code + '\',\'' + item.PalletNo + '\')"> <i class="fa fa-remove"></i></a>' : item.PalletNo != "" ? '<a class="btn btn-danger icon-height" title="remove" onclick="PackingListFG_Remove(' + PackingListMaster_Code + ',\'' + item.Code + '\',\'\')"> <i class="fa fa-trash"></i></a>&nbsp;<a class="btn btn-warning icon-height" title="Remove Pallet" onclick="PackingListFG_Remove(' + PackingListMaster_Code + ',\'' + item.Code + '\',\'' + item.PalletNo + '\')"> <i class="fa fa-remove"></i></a>' : '<a class="btn btn-danger icon-height" title="remove" onclick="PackingListFG_Remove(' + PackingListMaster_Code + ',\'' + item.Code + '\',\'\')"> <i class="fa fa-trash"></i></a>',
                     QtyMT: item.QtyMT, QtyPC: item.QtyPc, QtyMTRS: item.QtyMTRS, QtyRMTR: item.QtyRMTR
                 }
@@ -556,6 +583,9 @@ function Bind_PackingListTransactionGrid(isView) {
         if (ShowPalletTypeAndNoInPackingList === 'N') {
             hiddenColumns.push("Pallet No");
         }
+        if (ShowActualWeightInPackingList === 'N') {
+            hiddenColumns.push("Actual Weight");
+        }
 
         if (G_QtyMTR.toUpperCase() == "NA") {
             hiddenColumns.push("Qty " + G_QtyMTR);
@@ -571,7 +601,8 @@ function Bind_PackingListTransactionGrid(isView) {
             //"Qty PC": 'right',
             //"Qty KG": 'right',
             //"Qty SQM": 'right',
-            "Qty RMTR": 'right'
+            "Qty RMTR": 'right',
+            "Actual Weight": 'right'
         };
         ColumnAlignment["Qty " + G_QtyMT] = "right";
         ColumnAlignment["Qty " + G_QtyPC] = "right";
@@ -622,13 +653,28 @@ function EditMode(isView) {
                 $('#txtPackingListDate').val(response[0][0].PackingListDate.slice(0, 10));
 
                 $('#txtDriverNo').val(response[0][0].DriverMobileNo);
+                $('#txtDriverName').val(response[0][0].DriverName || '');
                 $('#txtVehicleNo').val(response[0][0].VehicleNo);
                 $('#txtDistance').val(response[0][0].DistanceKM);
                 $('#txtGRNo').val(response[0][0].GRNo);
+                $('#txtRemarks').val(response[0][0].Remarks || '');
 
                 if (response[0][0].GRDate != null) {
                     $('#txtGRDate').val(response[0][0].GRDate.slice(0, 10));
                 }
+                PackingListFGService.GetDetails('GetInvNoAndInvDate', PackingListMaster_Code).then(function (invResponse) {
+                    const invRow = invResponse && invResponse.length > 0 ? invResponse[0] : null;
+                    if (!invRow) {
+                        return;
+                    }
+                    $('#txtInvoiceNo').val(invRow.InvNo === G_InvNoPlaceholder ? '' : (invRow.InvNo || ''));
+                    $('#txtKantaActualWeight').val(invRow.KantaActualWeight != null && invRow.KantaActualWeight !== '' ? invRow.KantaActualWeight : 0);
+                    if (invRow.InvDate && String(invRow.InvDate).slice(0, 10) !== G_InvDatePlaceholder) {
+                        $('#txtInvoiceDate').val(String(invRow.InvDate).slice(0, 10));
+                    } else {
+                        $('#txtInvoiceDate').val('');
+                    }
+                });
                 
 
                 $('#ddlPackingType').attr("disabled", "disabled");
@@ -686,10 +732,15 @@ function EditMode(isView) {
                 $('#txtPackingListDate').attr("readonly", true);
                 $('#ddlTransporterName').attr("readonly", true);
                 $('#txtDriverNo').attr("readonly", true);
+                $('#txtDriverName').attr("readonly", true);
                 $('#txtVehicleNo').attr("readonly", true);
                 $('#txtDistance').attr("readonly", true);
                 $('#txtGRNo').attr("readonly", true);
                 $('#txtGRDate').attr("readonly", true);
+                $('#txtInvoiceNo').attr("readonly", true);
+                $('#txtInvoiceDate').attr("readonly", true);
+                $('#txtRemarks').attr("readonly", true);
+                $('#txtKantaActualWeight').attr("readonly", true);
                 
 
                 //if ('@ViewBag.ddlPackingType' === 'Stock Transfer') { changeddlPackingType(); }
@@ -699,11 +750,7 @@ function EditMode(isView) {
 
                 // Check packing type for DivBtnAdd visibility
                 let packingType = response[0][0].PackingType;
-                if (packingType.toUpperCase().trim() === 'SCRAP DISPATCH' || packingType.toUpperCase().trim() === 'SCRAP') {
-                    $('#DivBtnAdd').show();
-                } else {
-                    $('#DivBtnAdd').hide();
-                }
+                PackingListFG_SetAddButton(packingType);
 
                 $('#btnLoadingEnd')[0].innerHTML = "End Loading"
                 if (response[0][0].LoadingStatus === 'C') {
@@ -713,16 +760,14 @@ function EditMode(isView) {
                     $('#btnLoadingEnd').attr("disabled", "disabled(");
                     $('#btnScanQR').hide();
                     $('#DivBtnAdd').hide();
+                    $('#tbPackingListTransactionManualItem').hide();
                 } else {
                     $('#btnLoadingEnd').removeAttr("disabled");
                     $('#btnLoadingEnd').attr("onclick", "return PackingListFG_EndLoading()");
                     $('#btnScanNoPallet').show();
                     $('#btnScanQR').show();
                     
-                    // Show DivBtnAdd only if loading not complete and packing type is Scrap
-                    if (packingType.toUpperCase().trim() === 'SCRAP DISPATCH' || packingType.toUpperCase().trim() === 'SCRAP') {
-                        $('#DivBtnAdd').show();
-                    }
+                    PackingListFG_SetAddButton(packingType);
 
                     G_TransactionRate = response[1].filter(item => item.Rate > 0).length;
                     if (G_EwayBillApplicable == "Y" && PackingType == "S" &&  G_TransactionRate==0) {
@@ -733,6 +778,7 @@ function EditMode(isView) {
                 
                 if (isView === 'Y') {
                     $('#DivBtnAdd').hide();
+                    $('#tbPackingListTransactionManualItem').hide();
                     $('#txtScanIdentification').attr("readonly", true);
                     $('#btnLoadingEnd').removeAttr("onclick");
                     $('#btnLoadingEnd').attr("disabled", "disabled(");
@@ -750,6 +796,9 @@ function EditMode(isView) {
                     $('#btnStart').removeAttr("onclick");
                     $('#btnScanQR').show();
                 }
+
+                G_PackingListLoadingStatus = response[0][0].LoadingStatus;
+                $('#btnUpdateWeight').prop('disabled', !PackingListFG_CanUpdateWeight(isView, response[0][0]));
 
                 if (ShowPalletTypeAndNoInPackingList === 'Y') {
                     $('#btnScanNoPallet').show();
@@ -828,6 +877,25 @@ function PackingListFG_EditOrView(isEdit, packingListMaster_Code) {
     }
 
 
+}
+function PackingListFG_ShouldShowAddButton(packingTypeText) {
+    const text = (packingTypeText || '').toUpperCase().trim();
+    if (text === 'SCRAP DISPATCH' || text === 'SCRAP') {
+        return true;
+    }
+    return EnableScrapStockTransfer === 'Y' && text === 'STOCK TRANSFER';
+}
+function PackingListFG_SetAddButton(packingTypeText) {
+    if (PackingListFG_ShouldShowAddButton(packingTypeText)) {
+        $('#DivBtnAdd').show();
+        $('#tbPackingListTransactionManualItem').show();
+        if ($('#tbPackingListTransactionManualItemHeader tr').length === 0) {
+            InitializeManualItemTableHeader();
+        }
+    } else {
+        $('#DivBtnAdd').hide();
+        $('#tbPackingListTransactionManualItem').hide();
+    }
 }
 function PackingListFG_IsDifferentWarehouseError(msg) {
     return (msg || '').toLowerCase().indexOf('has been in to different warehouse') >= 0;
@@ -1338,12 +1406,7 @@ function PackingListFG_OnChangeddlPackingType() {
     // Get the selected packing type text
     let TextPackingType = ddlPackingType.options[ddlPackingType.selectedIndex].text;
     
-    // Show DivBtnAdd only if packing type is "Scrap Dispatch" or "Scrap"
-    if (TextPackingType.toUpperCase().trim() === 'SCRAP DISPATCH' || TextPackingType.toUpperCase().trim() === 'SCRAP') {
-        $('#DivBtnAdd').show();
-    } else {
-        $('#DivBtnAdd').hide();
-    }
+    PackingListFG_SetAddButton(TextPackingType);
 
     if (PackingType === "S") {
         $('#btnAvailableOrderStock').hide();
@@ -1523,14 +1586,13 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
             return false;
         
     }
-
     let PackingListMaster = [{
         code: PackingListMaster_Code,
         packingListNo: 0,
         packingListDate: $('#txtPackingListDate')[0].value,
         clientName: clientName,
         consigneeName: consigneeName,
-        remarks: "",
+        remarks: $('#txtRemarks').val(),
         finYear: FinYear,
         databaseLocation_Code: 0,
         userID: parseInt(JSON.parse(sessionStorage.getItem('authKey')).UserMaster_Code),
@@ -1543,7 +1605,10 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
         grNo: $('#txtGRNo')[0].value,
         grDate: $('#txtGRDate')[0].value,
         driverMobileNo: $('#txtDriverNo')[0].value,
-        driverName: "",
+        driverName: $('#txtDriverName').val(),
+        invoiceNo: $('#txtInvoiceNo').val(),
+        invoiceDate: $('#txtInvoiceDate').val(),
+        kantaActualWeight: parseFloat($('#txtKantaActualWeight').val()) || 0,
         distanceKM: parseInt($('#txtDistance')[0].value),
         despatchAdviceMaster_Code: InvoiceByOrder == "Y" || G_PackingTypeDesp.toUpperCase().trim() === ('PURCHASE RETURN').trim() ? 0 : parseInt(ddlOrderNo_Code),
         removalTime: "",
@@ -1602,7 +1667,7 @@ function PackingListFG_StartLoading(G_LoadNoOfPalletData=[]) {
         PackingListFGService.ValidatePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad)).then(function (response) {
             if (response.Status === 'Y') {
                 // toastr.success(`Entry save success`);
-                PackingListFGService.SavePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad)).then(function (response) {
+                PackingListFGService.SavePackingList(PackingListMaster_Code, OnlyEntry, JSON.stringify(packingListPayLoad), PackingListFG_GetInvNoForSave(), PackingListFG_GetInvDateForSave()).then(function (response) {
                     if (response.Status === 'Y') {
 
                         if (PackingListMaster_Code == 0) {
@@ -1795,11 +1860,16 @@ function ClrFrm() {
     
     $('#ddlTransporterName').val("0");
     $('#txtDriverNo').val("");
+    $('#txtDriverName').val("");
     $('#txtVehicleNo').val("");
     $('#txtDistance').val("0");
     $('#txtGRNo').val("");
     //$('#txtGRDate').val("");
     $('#txtGRDate').val(new Date().toISOString().slice(0, 10));
+    $('#txtInvoiceNo').val("");
+    $('#txtInvoiceDate').val(new Date().toISOString().slice(0, 10));
+    $('#txtRemarks').val("");
+    $('#txtKantaActualWeight').val("0");
     $('#ddlDeliveryAddressCode').val('0');
     $('#ddlDeliveryAddressCode').select2({ width: '-webkit-fill-available' });
 
@@ -1841,10 +1911,15 @@ function ClrFrm() {
     $('#txtPackingListDate').removeAttr("readonly");
     $('#ddlTransporterName').removeAttr("disabled");
     $('#txtDriverNo').removeAttr("readonly");
+    $('#txtDriverName').removeAttr("readonly");
     $('#txtVehicleNo').removeAttr("readonly");
     $('#txtDistance').removeAttr("readonly");
     $('#txtGRNo').removeAttr("readonly");
     $('#txtGRDate').removeAttr("readonly");
+    $('#txtInvoiceNo').removeAttr("readonly");
+    $('#txtInvoiceDate').removeAttr("readonly");
+    $('#txtRemarks').removeAttr("readonly");
+    $('#txtKantaActualWeight').removeAttr("readonly");
 
     $('#btnStart')[0].innerHTML = 'Start Scan';
     $('#btnStart').removeAttr("disabled");
@@ -1863,6 +1938,9 @@ function ClrFrm() {
     chkShowDataList[0].checked = false;
     $('#btnScanQR').hide();
     $('#btnUpdateRate').hide();
+    $('#btnUpdateWeight').prop('disabled', true);
+    G_PackingListRawRows = [];
+    G_PackingListLoadingStatus = '';
 }
 function ScanId() {
    console.log('scanid')
@@ -2000,6 +2078,36 @@ function LoadFrm() {
     }
     if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'BOMOrderWiseFor').PeramaterValue != '') {
         BOMOrderWiseFor = PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'BOMOrderWiseFor').PeramaterValue;
+    } else {
+        BOMOrderWiseFor = "";
+    }
+    if (BOMOrderWiseFor === 'PPPL') {
+        $('#divKantaActualWeight').show();
+    } else {
+        $('#divKantaActualWeight').hide();
+    }
+    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowActualWeightInPackingList') &&
+        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowActualWeightInPackingList').PeramaterValue === 'N') {
+        ShowActualWeightInPackingList = "N";
+    } else {
+        ShowActualWeightInPackingList = "Y";
+    }
+    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowInvNoInPackingList') &&
+        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowInvNoInPackingList').PeramaterValue === 'Y') {
+        ShowInvNoInPackingList = "Y";
+    } else {
+        ShowInvNoInPackingList = "N";
+    }
+    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking') &&
+        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking').PeramaterValue === 'V') {
+        InvoiceNoAndDateMandatoryInPacking = "V";
+    } else {
+        InvoiceNoAndDateMandatoryInPacking = "N";
+    }
+    if (ShowInvNoInPackingList === 'Y') {
+        $('#divInvoiceNo, #divInvoiceDate').show();
+    } else {
+        $('#divInvoiceNo, #divInvoiceDate').hide();
     }
     if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue != '') {
         ApplicableBatchWiseStock = PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ApplicableBatchWiseStock').PeramaterValue;
@@ -2020,6 +2128,12 @@ function LoadFrm() {
         ApplicableValidationInPackingList = "Y";
     } else {
         ApplicableValidationInPackingList = "N";
+    }
+    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'EnableScrapStockTransfer') &&
+        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'EnableScrapStockTransfer').PeramaterValue === 'Y') {
+        EnableScrapStockTransfer = "Y";
+    } else {
+        EnableScrapStockTransfer = "N";
     }
     if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowDeliveryCodeInPackingList') &&
         PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'ShowDeliveryCodeInPackingList').PeramaterValue === 'Y') {
@@ -2125,6 +2239,130 @@ function InitScanQRCodeByCameraControl(outputQRTextElementID, callBackFunctionNa
 
     $('#DivScanQRCodeByCameraControlModal').load(url, { OutputQRTextElementID: outputQRTextElementID, CallBackFunctionName: callBackFunctionName });
 
+}
+function PackingListFG_OpenInvNoDateModal(packingListMaster_Code) {
+    G_InvModalPackingListMaster_Code = packingListMaster_Code;
+    $('#txtUInvNo').val('');
+    $('#txtUInvDate').val('');
+    Showloader();
+    PackingListFGService.GetDetails('GetInvNoAndInvDate', packingListMaster_Code).then(function (res) {
+        HideLoader();
+        const row = res && res.length > 0 ? res[0] : null;
+        if (row) {
+            $('#txtUInvNo').val(row.InvNo === G_InvNoPlaceholder ? '' : (row.InvNo || ''));
+            if (row.InvDate && String(row.InvDate).slice(0, 10) !== G_InvDatePlaceholder) {
+                $('#txtUInvDate').val(String(row.InvDate).slice(0, 10));
+            }
+        }
+        $('#InvNoDateModal').modal('show');
+    }).catch(function () {
+        HideLoader();
+    });
+}
+function PackingListFG_SubmitInvNoDate() {
+    const invNo = ($('#txtUInvNo').val() || '').trim();
+    const invDate = ($('#txtUInvDate').val() || '').trim();
+    if (invNo === '') {
+        toastr.error('Invoice No. could not blank');
+        return;
+    }
+    if (invDate === '') {
+        toastr.error('Invoice Date could not blank');
+        return;
+    }
+    Showloader();
+    PackingListFGService.UpdateInvNoAndDate(G_InvModalPackingListMaster_Code, invNo, invDate).then(function (response) {
+        HideLoader();
+        if (response && response.Status === 'Y') {
+            toastr.success(response.Msg || 'Invoice No and Date updated successfully.');
+            $('#InvNoDateModal').modal('hide');
+        } else {
+            toastr.error((response && response.Msg) ? response.Msg : 'Unable to update Invoice No and Date.');
+        }
+    }).catch(function () {
+        HideLoader();
+    });
+}
+function PackingListFG_GetInvNoForSave() {
+    const value = ShowInvNoInPackingList === 'Y' ? ($('#txtInvoiceNo').val() || '').trim() : '';
+    return value === '' ? G_InvNoPlaceholder : value;
+}
+function PackingListFG_GetInvDateForSave() {
+    const value = ShowInvNoInPackingList === 'Y' ? ($('#txtInvoiceDate').val() || '').trim() : '';
+    return value === '' ? G_InvDatePlaceholder : value;
+}
+function PackingListFG_CanUpdateWeight(isView, masterRow) {
+    const saved = G_PackingListViewData[PackingListMaster_Code] || G_PackingListViewData[String(PackingListMaster_Code)];
+    const verified = ((masterRow && masterRow.Verify) || (saved && saved.verify) || 'N').toString().toUpperCase() === 'Y';
+    const loadingComplete = ((masterRow && masterRow.LoadingStatus) || G_PackingListLoadingStatus) === 'C';
+    return loadingComplete && isView !== 'Y' && !verified;
+}
+function PackingListFG_UpdateWeight() {
+    if ($('#btnUpdateWeight').prop('disabled')) {
+        return;
+    }
+    if (!G_PackingListRawRows || G_PackingListRawRows.length === 0) {
+        toastr.error('No transaction found to update weight.');
+        return;
+    }
+    const total = G_PackingListRawRows.reduce((sum, r) => sum + (parseFloat(r.ActualWeight) || 0), 0);
+    $('#txtUWActualWeight').val(total.toFixed(3));
+    $('#txtUWKantaWeight').val(total.toFixed(3));
+    $('#UpdateWeightModal').modal('show');
+}
+function PackingListFG_CalculateNewWeights(rows, kantaWeight) {
+    const total = rows.reduce((sum, r) => sum + (parseFloat(r.ActualWeight) || 0), 0);
+    const kantaInt = Math.round(kantaWeight * 1000);
+    let result = rows.map(r => ({
+        Code: r.Code,
+        ActualWeight: total > 0 ? Math.round(((parseFloat(r.ActualWeight) || 0) / total) * kantaInt) : 0
+    }));
+    if (total <= 0) {
+        // no existing weight to follow, so share the kanta weight equally
+        const share = Math.floor(kantaInt / rows.length);
+        result = rows.map(r => ({ Code: r.Code, ActualWeight: share }));
+    }
+    // put the rounding difference on the last row so the total matches kanta exactly
+    const diff = kantaInt - result.reduce((sum, r) => sum + r.ActualWeight, 0);
+    result[result.length - 1].ActualWeight += diff;
+    return result.map(r => ({ Code: r.Code, ActualWeight: r.ActualWeight / 1000 }));
+}
+function PackingListFG_SubmitUpdateWeight() {
+    const actualWeight = parseFloat($('#txtUWActualWeight').val());
+    const kantaWeight = parseFloat($('#txtUWKantaWeight').val());
+    if (isNaN(actualWeight) || isNaN(kantaWeight)) {
+        toastr.error('Please enter valid weight.');
+        return;
+    }
+    if (kantaWeight <= 0) {
+        toastr.error('Kanta weight must be greater than zero.');
+        return;
+    }
+    if (actualWeight.toFixed(3) === kantaWeight.toFixed(3)) {
+        toastr.error('Please Check! Actul weight and kanta weight can not same.');
+        return;
+    }
+    if (!confirm('Actual weight ' + actualWeight.toFixed(3) + ' will be updated to Kanta weight ' + kantaWeight.toFixed(3) + ' for all rows.\n\nDo you want to update weight?')) {
+        return;
+    }
+    const newRows = PackingListFG_CalculateNewWeights(G_PackingListRawRows, kantaWeight);
+    Showloader();
+    PackingListFGService.UpdateActualWeight(PackingListMaster_Code, kantaWeight, JSON.stringify(newRows)).then(function (response) {
+        HideLoader();
+        if (response && response.Status === 'Y') {
+            toastr.success(response.Msg || 'Weight updated successfully.');
+            $('#UpdateWeightModal').modal('hide');
+            $('#txtKantaActualWeight').val(kantaWeight.toFixed(3));
+            PackingListFGService.GetShowPackingListData(PackingListMaster_Code, G_OnlyEntry).then(function (res) {
+                ArryPackingListTransaction = res[1];
+                Bind_PackingListTransactionGrid(G_isView);
+            });
+        } else {
+            toastr.error((response && response.Msg) ? response.Msg : 'Unable to update weight.');
+        }
+    }).catch(function () {
+        HideLoader();
+    });
 }
 function PackingListFG_btnScanQR() {
 
@@ -2300,7 +2538,7 @@ async function PackingListFG_AddManualItem() {
     // Initialize Select2 for the dropdown
     $(`#ddlItem_${ManualItemRowCounter}`).select2({
         width: '100%',
-        dropdownParent: $('#DivPackingListFGForm')
+        dropdownParent: $(document.body)
     }).on('change', async function () {
         const itemCode = $(this).val();
         
@@ -2321,7 +2559,7 @@ async function PackingListFG_AddManualItem() {
                 // Initialize Select2 for size dropdown
                 sizeDropdown.select2({
                     width: '100%',
-                    dropdownParent: $('#DivPackingListFGForm')
+                    dropdownParent: $(document.body)
                 });
             } else { 
             
@@ -2456,6 +2694,10 @@ window.PackingListFG_ScanIdDataList = PackingListFG_ScanIdDataList;
 window.PackingListFG_Remove = PackingListFG_Remove;
 window.PackingListFG_LoadNoOfPallet = PackingListFG_LoadNoOfPallet;
 window.PackingListFG_EndLoadingOnGrid = PackingListFG_EndLoadingOnGrid;
+window.PackingListFG_OpenInvNoDateModal = PackingListFG_OpenInvNoDateModal;
+window.PackingListFG_SubmitInvNoDate = PackingListFG_SubmitInvNoDate;
+window.PackingListFG_UpdateWeight = PackingListFG_UpdateWeight;
+window.PackingListFG_SubmitUpdateWeight = PackingListFG_SubmitUpdateWeight;
 window.PackingListFG_btnScanQR = PackingListFG_btnScanQR;
 window.PackingListFG_btnValidationScanQR = PackingListFG_btnValidationScanQR;
 window.PackingListFG_CallbackScanQRCode = PackingListFG_CallbackScanQRCode;

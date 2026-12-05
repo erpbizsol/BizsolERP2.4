@@ -77,6 +77,15 @@
     color: #3730a3;
 }
 
+.todr-btn-summary {
+    background: #0284c7;
+    box-shadow: 0 3px 10px rgba(2, 132, 199, 0.35);
+}
+
+.todr-btn-summary:hover:not(:disabled) {
+    background: #0369a1;
+}
+
 .todr-btn-download {
     background: #10b981;
     box-shadow: 0 3px 10px rgba(16, 185, 129, 0.35);

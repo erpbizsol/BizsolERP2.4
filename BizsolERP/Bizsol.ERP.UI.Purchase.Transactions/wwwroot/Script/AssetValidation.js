@@ -1,16 +1,46 @@
 import { AssetValidationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetValidationService.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 var G_AVList = [];
 var G_AVItems = [];
 var G_AVMode = 'New';
 var G_AVConditions = [];
 var G_AVScanBusy = false;
+var G_AllowNew = false;
+var G_AllowEdit = false;
+var G_AllowDelete = false;
+
+function loadBranchPermissions() {
+    if (!BranchDetailsFunction) return Promise.resolve();
+    return Promise.all([
+        BranchDetailsFunction.AllowNew(),
+        BranchDetailsFunction.AllowEdit(),
+        BranchDetailsFunction.AllowDelete()
+    ]).then(function (results) {
+        G_AllowNew = results[0] === true;
+        G_AllowEdit = results[1] === true;
+        G_AllowDelete = results[2] === true;
+    }).catch(function () {
+        G_AllowNew = false;
+        G_AllowEdit = false;
+        G_AllowDelete = false;
+    });
+}
+
+function applyActionRightsToUI() {
+    var $btnNew = $('#btnNewAssetValidation');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
+}
 
 $(document).ready(function () {
     $('#ERPHeading').text('Asset Validation');
     _setDefaultListDates();
     _loadConditionList();
-    LoadAssetValidationList();
+    loadBranchPermissions().then(function () {
+        applyActionRightsToUI();
+        LoadAssetValidationList();
+    });
 
     $('#frmAVScanQR').on('keydown', function (e) {
         if (e.key === 'Enter') {
@@ -124,9 +154,9 @@ function _renderList(list) {
         var isClosed = item.IsClosed === 'Y';
         return Object.assign({}, item, {
             Action:
-                (isClosed ? '' : `<button class="btn btn-primary icon-height mb-1" title="Edit" onclick="OpenAssetValidationForm('Edit', ${code})"><i class="fa-solid fa-pencil"></i></button>`) +
-                `<button class="btn btn-info icon-height mb-1" title="View" onclick="OpenAssetValidationForm('View', ${code})"><i class="fa-regular fa-eye"></i></button>` +
-                `<button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteAssetValidation(${code})"><i class="fa-regular fa-circle-xmark"></i></button>`
+                (!isClosed && G_AllowEdit ? `<button class="btn btn-primary icon-height mb-1" title="Edit" onclick="OpenAssetValidationForm('Edit', ${code})"><i class="fa-solid fa-pencil"></i></button>` : '') +
+                `<button class="btn btn-info icon-height mb-1" title="View" onclick="OpenAssetValidationReport(${code})"><i class="fa-regular fa-eye"></i></button>` +
+                (G_AllowDelete ? `<button class="btn btn-danger icon-height mb-1" title="Delete" onclick="DeleteAssetValidation(${code})"><i class="fa-regular fa-circle-xmark"></i></button>` : '')
         });
     });
 
@@ -200,6 +230,14 @@ function _mapItem(t) {
 }
 
 function OpenAssetValidationForm(mode, code) {
+    if (mode === 'New' && !G_AllowNew) {
+        toastr.warning('Adding a new Asset Validation is not allowed for this branch.');
+        return;
+    }
+    if (mode === 'Edit' && !G_AllowEdit) {
+        toastr.warning('Editing is not allowed for this branch.');
+        return;
+    }
     _resetForm();
 
     if (mode === 'New') {
@@ -243,6 +281,131 @@ function OpenAssetValidationForm(mode, code) {
             _hideLoader();
             toastr.error('Error loading Asset Validation entry.');
         });
+}
+
+/* ───────────────────────── REPORT MODAL ───────────────────────── */
+
+var G_AVReport = [];
+
+function _physicalStatusLabel(value) {
+    var status = String(value || '').trim().toUpperCase();
+    if (status === 'Y' || status === 'YES' || status === 'YES (SCANNED)') return 'Yes (Scanned)';
+    if (status === 'N' || status === 'NO' || status === 'NO (NOT SCANNED)' || status === '') return 'No (Not Scanned)';
+    return String(value).trim();
+}
+
+function _foundAtLabel(value) {
+    var found = String(value || '').trim();
+    return found || 'Not Found';
+}
+
+function _reportDisplayRows(list) {
+    return list.map(function (r) {
+        return {
+            'Entry No': r.EntryNo,
+            'Entry Date': r.EntryDate || '',
+            'Start Date': r.StartDate || '',
+            'End Date': r.EndDate || '',
+            'Asset Tag No': r.AssetTagNo || '',
+            'Asset Name': r.AssetName || '',
+            'Asset Type': r.AssetType || '',
+            'Group Name': r.GroupName || r.groupName || '',
+            'Sub Group Name': r.SubGroupName || r.subGroupName || '',
+            'Location': r.AssetLocation || '',
+            'Physical Status': _physicalStatusLabel(r.PhysicalStatus),
+            'Found At': _foundAtLabel(r.FoundAt),
+            'Condition': r.Condition || ''
+        };
+    });
+}
+
+function OpenAssetValidationReport(code) {
+    _showLoader();
+    AssetValidationService.GetAssetValidationReport(code)
+        .then(function (res) {
+            _hideLoader();
+            var list = _toList(res);
+            if (!list.length) {
+                toastr.error((res && res.Msg) || 'No Data Found');
+                return;
+            }
+
+            G_AVReport = _reportDisplayRows(list);
+            BizsolCustomFilterGrid.CreateDataTable(
+                'tblAVReportHeader', 'tblAVReportBody', G_AVReport,
+                false, [],
+                ['Asset Tag No', 'Asset Name', 'Asset Type', 'Group Name', 'Sub Group Name', 'Location', 'Physical Status', 'Condition', 'Found At'],
+                ['Entry No'],
+                ['Entry Date', 'Start Date', 'End Date'],
+                [], [], {});
+            _fillAssetValidationExport(G_AVReport);
+            $('#dvAVReportModal').modal({ backdrop: 'static' });
+            $('#dvAVReportModal').modal('show');
+        })
+        .catch(function () {
+            _hideLoader();
+            toastr.error('Error loading Asset Validation report.');
+        });
+}
+
+function CloseAssetValidationReport() {
+    $('#dvAVReportModal').modal('hide');
+}
+
+function _fillAssetValidationExport(data) {
+    var $head = $('#tblAVReportExport thead tr');
+    var $body = $('#tblAVReportExport tbody');
+    $head.empty();
+    $body.empty();
+    if (!data.length) return;
+
+    var headers = Object.keys(data[0]);
+    headers.forEach(function (header) {
+        $head.append($('<th>').text(header));
+    });
+    data.forEach(function (item) {
+        var $tr = $('<tr>');
+        headers.forEach(function (header) {
+            $tr.append($('<td>').text(item[header] == null ? '' : item[header]));
+        });
+        $body.append($tr);
+    });
+}
+
+function ExportAssetValidationReport() {
+    var table = document.getElementById('tblAVReportExport');
+    if (!table || !table.rows.length) {
+        toastr.error('No data to export.');
+        return;
+    }
+
+    var now = new Date();
+    var stamp = now.getFullYear() + '-' +
+        String(now.getMonth() + 1).padStart(2, '0') + '-' +
+        String(now.getDate()).padStart(2, '0') + '_' +
+        String(now.getHours()).padStart(2, '0') + '-' +
+        String(now.getMinutes()).padStart(2, '0') + '-' +
+        String(now.getSeconds()).padStart(2, '0');
+
+    var parts = ['<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"></head><body><table>'];
+    Array.prototype.forEach.call(table.rows, function (tr) {
+        parts.push('<tr>');
+        for (var c = 0; c < tr.cells.length; c++) {
+            parts.push('<td>' + _esc(tr.cells[c].textContent) + '</td>');
+        }
+        parts.push('</tr>');
+    });
+    parts.push('</table></body></html>');
+
+    var blob = new Blob([parts.join('')], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'AssetValidationReport_' + stamp + '.xls';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
 }
 
 function CloseAssetValidationForm() {
@@ -469,6 +632,10 @@ function _saveAssetValidation() {
 /* ───────────────────────── DELETE ───────────────────────── */
 
 function DeleteAssetValidation(code) {
+    if (!G_AllowDelete) {
+        toastr.warning('Deleting is not allowed for this branch.');
+        return;
+    }
     var row = G_AVList.find(function (r) { return parseInt(r.Code, 10) === code; }) || {};
     $('#hfAVDeleteCode').val(code);
     $('#delAVEntryNo').text(row['Entry No'] || '');
@@ -504,6 +671,9 @@ function ConfirmAssetValidationDelete() {
 
 window.LoadAssetValidationList = LoadAssetValidationList;
 window.OpenAssetValidationForm = OpenAssetValidationForm;
+window.OpenAssetValidationReport = OpenAssetValidationReport;
+window.CloseAssetValidationReport = CloseAssetValidationReport;
+window.ExportAssetValidationReport = ExportAssetValidationReport;
 window.CloseAssetValidationForm = CloseAssetValidationForm;
 window.SaveAssetValidation = SaveAssetValidation;
 window.ConfirmAssetValidationSave = ConfirmAssetValidationSave;
