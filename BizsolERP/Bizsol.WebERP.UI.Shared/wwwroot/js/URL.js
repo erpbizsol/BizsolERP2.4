@@ -209,6 +209,7 @@ let UrlService = {
     API_ENDPOINT_StoreRequisitionMaster: `${environment.BASE_URL}/StoreRequisitionMaster`,
     API_ENDPOINT_AdminTools: `${environment.BASE_URL}/AdminTools`,
     API_ENDPOINT_MaintenanceScheduleMaster: `${environment.BASE_URL}/MaintenanceScheduleMaster`,
+    API_ENDPOINT_MaintenanceRequest: `${environment.BASE_URL}/MaintenanceRequest`,
 }
 
 export { UrlService }
