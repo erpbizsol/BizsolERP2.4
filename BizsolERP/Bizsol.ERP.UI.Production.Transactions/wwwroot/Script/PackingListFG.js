@@ -30,6 +30,8 @@ let G_InvDatePlaceholder = '1900-01-01';
 let G_PackingListRawRows = [];
 let G_PackingListLoadingStatus = '';
 let ShowInvNoInPackingList = "N";
+let InvoiceNoAndDateMandatoryInPacking = "N";
+let G_InvModalPackingListMaster_Code = 0;
 let FinYear = '';
 let PackingListMaster_Code = 0;
 let BuyerPOMaster_Code = 0;
@@ -121,6 +123,14 @@ function PackingListFG_ShowViewGrid() {
                     QtyMT: item.QtyMT, QtyPC: item.QtyPC, QtyMTRS: item.QtyMTRS, Code: item.Code, Validate: item.Validate || 'N'
             }
         })
+        if (ShowInvNoInPackingList === 'Y' && InvoiceNoAndDateMandatoryInPacking === 'V') {
+            response.forEach(row => {
+                const saved = G_PackingListViewData[row.Code];
+                if (saved && saved.verify !== 'Y') {
+                    row.Action += '&nbsp;&nbsp;<a class="btn btn-warning icon-height" title="Update Invoice No / Date" onclick="PackingListFG_OpenInvNoDateModal(\'' + row.Code + '\')"><i class="fa fa-file-text"></i></a>';
+                }
+            });
+        }
         //console.log(response);
         const StringFilterColumn = ["Warehouse", "Packing Type", "Party Name","Status"];
         const NumericFilterColumn = ["PackingList No"];
@@ -2088,6 +2098,12 @@ function LoadFrm() {
     } else {
         ShowInvNoInPackingList = "N";
     }
+    if (PackingListFGFixedParaMeters.length > 0 && PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking') &&
+        PackingListFGFixedParaMeters.find(x => x.PeramaterName === 'InvoiceNoAndDateMandatoryInPacking').PeramaterValue === 'V') {
+        InvoiceNoAndDateMandatoryInPacking = "V";
+    } else {
+        InvoiceNoAndDateMandatoryInPacking = "N";
+    }
     if (ShowInvNoInPackingList === 'Y') {
         $('#divInvoiceNo, #divInvoiceDate').show();
     } else {
@@ -2223,6 +2239,49 @@ function InitScanQRCodeByCameraControl(outputQRTextElementID, callBackFunctionNa
 
     $('#DivScanQRCodeByCameraControlModal').load(url, { OutputQRTextElementID: outputQRTextElementID, CallBackFunctionName: callBackFunctionName });
 
+}
+function PackingListFG_OpenInvNoDateModal(packingListMaster_Code) {
+    G_InvModalPackingListMaster_Code = packingListMaster_Code;
+    $('#txtUInvNo').val('');
+    $('#txtUInvDate').val('');
+    Showloader();
+    PackingListFGService.GetDetails('GetInvNoAndInvDate', packingListMaster_Code).then(function (res) {
+        HideLoader();
+        const row = res && res.length > 0 ? res[0] : null;
+        if (row) {
+            $('#txtUInvNo').val(row.InvNo === G_InvNoPlaceholder ? '' : (row.InvNo || ''));
+            if (row.InvDate && String(row.InvDate).slice(0, 10) !== G_InvDatePlaceholder) {
+                $('#txtUInvDate').val(String(row.InvDate).slice(0, 10));
+            }
+        }
+        $('#InvNoDateModal').modal('show');
+    }).catch(function () {
+        HideLoader();
+    });
+}
+function PackingListFG_SubmitInvNoDate() {
+    const invNo = ($('#txtUInvNo').val() || '').trim();
+    const invDate = ($('#txtUInvDate').val() || '').trim();
+    if (invNo === '') {
+        toastr.error('Invoice No. could not blank');
+        return;
+    }
+    if (invDate === '') {
+        toastr.error('Invoice Date could not blank');
+        return;
+    }
+    Showloader();
+    PackingListFGService.UpdateInvNoAndDate(G_InvModalPackingListMaster_Code, invNo, invDate).then(function (response) {
+        HideLoader();
+        if (response && response.Status === 'Y') {
+            toastr.success(response.Msg || 'Invoice No and Date updated successfully.');
+            $('#InvNoDateModal').modal('hide');
+        } else {
+            toastr.error((response && response.Msg) ? response.Msg : 'Unable to update Invoice No and Date.');
+        }
+    }).catch(function () {
+        HideLoader();
+    });
 }
 function PackingListFG_GetInvNoForSave() {
     const value = ShowInvNoInPackingList === 'Y' ? ($('#txtInvoiceNo').val() || '').trim() : '';
@@ -2635,6 +2694,8 @@ window.PackingListFG_ScanIdDataList = PackingListFG_ScanIdDataList;
 window.PackingListFG_Remove = PackingListFG_Remove;
 window.PackingListFG_LoadNoOfPallet = PackingListFG_LoadNoOfPallet;
 window.PackingListFG_EndLoadingOnGrid = PackingListFG_EndLoadingOnGrid;
+window.PackingListFG_OpenInvNoDateModal = PackingListFG_OpenInvNoDateModal;
+window.PackingListFG_SubmitInvNoDate = PackingListFG_SubmitInvNoDate;
 window.PackingListFG_UpdateWeight = PackingListFG_UpdateWeight;
 window.PackingListFG_SubmitUpdateWeight = PackingListFG_SubmitUpdateWeight;
 window.PackingListFG_btnScanQR = PackingListFG_btnScanQR;

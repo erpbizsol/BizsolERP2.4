@@ -199,6 +199,15 @@ const PackingListFGService = {
             }
         );
     },
+    UpdateInvNoAndDate: function UpdateInvNoAndDate(PackingListMaster_Code, InvNo, InvDate) {
+
+        let url = UrlService.API_ENDPOINT_PackingListFG + "/UpdateInvNoAndDate?PackingListMaster_Code=" + PackingListMaster_Code + "&InvNo=" + encodeURIComponent(InvNo) + "&InvDate=" + encodeURIComponent(InvDate);
+        return promiseAjaxCallApi.CallAPI('POST', url, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
     UpdateActualWeight: function UpdateActualWeight(PackingListMaster_Code, KantaWeight, payload) {
 
         let url = UrlService.API_ENDPOINT_PackingListFG + "/UpdateActualWeight?PackingListMaster_Code=" + PackingListMaster_Code + "&KantaWeight=" + KantaWeight;
