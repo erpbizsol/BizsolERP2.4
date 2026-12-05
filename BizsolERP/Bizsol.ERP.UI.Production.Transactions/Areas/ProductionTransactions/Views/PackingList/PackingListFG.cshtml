@@ -423,6 +423,32 @@
     </div>
 </div>
 
+<div class="modal fade bs-example-modal-center" id="InvNoDateModal" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Update Invoice No / Date</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label for="txtUInvNo" class="col-form-label-sm fw-bold">Invoice No.:</label>
+                    <input id="txtUInvNo" class="form-control form-control-sm" type="text" onkeypress="BizSolInputControl.OnChangeOnlyAlphaNumericTextBox(this)" maxlength="30" autocomplete="off">
+                </div>
+                <div class="mb-2">
+                    <label for="txtUInvDate" class="col-form-label-sm fw-bold">Invoice Date:</label>
+                    <input id="txtUInvDate" class="form-control form-control-sm" type="date" autocomplete="off">
+                </div>
+                <div class="text-end mt-3">
+                    <a class="btn btn-success btn-height" onclick="PackingListFG_SubmitInvNoDate()">Update</a>
+                    &nbsp;
+                    <a class="btn btn-danger btn-height" data-bs-dismiss="modal">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade bs-example-modal-center" id="UpdateWeightModal" tabindex="-1" role="dialog" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width:380px">
         <div class="modal-content">
