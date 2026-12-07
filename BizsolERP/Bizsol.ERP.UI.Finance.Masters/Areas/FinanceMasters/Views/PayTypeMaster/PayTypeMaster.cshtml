@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
@@ -11,6 +11,10 @@
     .modern-content > main:has(#PayTypeMasterPage) {
         height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box;
     }
+    body.erp-embedded #modern-content.modern-content:has(#PayTypeMasterPage) {
+        height: 100dvh; min-height: 0; padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column;
+    }
+    body.erp-embedded #modern-content.modern-content > main:has(#PayTypeMasterPage) { flex: 1 1 auto; height: 100%; }
     #PayTypeMasterPage.pt-page {
         font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
         flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; padding: 2px 8px 8px; box-sizing: border-box;
@@ -20,8 +24,13 @@
     #PayTypeMasterPage #dvPtEntry { display: none; flex: 1; flex-direction: column; min-height: 0; }
     #PayTypeMasterPage #dvPtEntry.pt-entry-visible { display: flex; }
     #PayTypeMasterPage .pt-list-grid-wrap .table-wrapper,
-    #PayTypeMasterPage .pt-list-grid-wrap .pm-table-wrap.table-wrapper { margin: 0; box-shadow: none; min-height: 0 !important; }
-    #PayTypeMasterPage .pt-list-grid-wrap .table-wrapper.filtered { min-height: 0 !important; }
+    #PayTypeMasterPage .pt-list-grid-wrap .pm-table-wrap.table-wrapper {
+        margin: 0; box-shadow: none; flex: 1 1 0; min-height: 0 !important; height: 0;
+        overflow-x: auto; overflow-y: auto;
+    }
+    #PayTypeMasterPage .pt-list-grid-wrap .table-wrapper.filtered {
+        min-height: 0 !important; height: 0; flex: 1 1 0;
+    }
     #PayTypeMasterPage .pt-list-header {
         background: var(--primary-gradient, linear-gradient(135deg, #667eea 0%, #764ba2 100%));
         border-radius: 10px 10px 0 0; padding: 8px 14px; flex-shrink: 0;
@@ -41,12 +50,16 @@
         border: 1px solid rgba(255, 255, 255, 0.6); background: #fff; color: var(--accent-primary, #667eea);
         font-size: 0.8rem; font-weight: 800; cursor: pointer; white-space: nowrap;
     }
-    #PayTypeMasterPage .pt-list-grid-wrap,
-    #PayTypeMasterPage .pt-entry-card {
-        flex: 1; display: flex; flex-direction: column; min-height: 0; background: #fff; border: 1px solid #e2e8f0;
-        border-radius: 0 0 14px 14px; box-shadow: 0 2px 12px rgba(102, 126, 234, 0.07); overflow: hidden;
+    #PayTypeMasterPage .pt-list-grid-wrap {
+        flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+        background: #fff; border: 1px solid #e2e8f0; border-top: none;
+        border-radius: 0 0 14px 14px; box-shadow: 0 2px 12px rgba(102, 126, 234, 0.07);
     }
-    #PayTypeMasterPage .pt-entry-card { border-radius: 14px; border-top: 1px solid #e2e8f0; }
+    #PayTypeMasterPage .pt-entry-card {
+        flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+        box-shadow: 0 2px 12px rgba(102, 126, 234, 0.07);
+    }
     #PayTypeMasterPage .pt-list-grid-wrap .pm-card-toolbar {
         flex-shrink: 0;
         display: flex;
@@ -87,8 +100,11 @@
         flex-shrink: 0; padding: 6px 12px; border-bottom: 1px solid #eef0f8; background: #fafbff;
     }
     #PayTypeMasterPage .pt-field label { margin: 0 0 4px; font-size: 12.5px; font-weight: 700; color: #2c3852; }
-    #PayTypeMasterPage .pt-field input[type="text"],
-    #PayTypeMasterPage .pt-field select {
+    #PayTypeMasterPage .pt-field input[type="text"] {
+        width: 100%; height: 30px; padding: 0 8px; border: 1px solid #d4d9e3; border-radius: 6px; font-size: 12.5px; box-sizing: border-box;
+        background: #fff; color: #1e293b;
+    }
+    #PayTypeMasterPage .pt-field select:not(.select2-hidden-accessible) {
         width: 100%; height: 30px; padding: 0 8px; border: 1px solid #d4d9e3; border-radius: 6px; font-size: 12.5px; box-sizing: border-box;
         background: #fff; color: #1e293b;
     }
@@ -96,7 +112,29 @@
     #PayTypeMasterPage .pt-field select:focus {
         border-color: #667eea; outline: none; box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.15);
     }
-    #PayTypeMasterPage .pt-check-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-height: 30px; }
+    #PayTypeMasterPage .pt-check-row {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 16px; min-height: 30px;
+    }
+    #PayTypeMasterPage .pt-field-options .pt-check-row {
+        flex-direction: column; align-items: flex-start; flex-wrap: nowrap; justify-content: center;
+        gap: 0; min-height: 0; height: 26px; margin: 0; padding: 0; box-sizing: border-box;
+    }
+    #PayTypeMasterPage .pt-toolbar .pt-field-options { margin-bottom: 0; }
+    #PayTypeMasterPage .pt-toolbar .pt-field-options > label { margin-bottom: 4px; }
+    #PayTypeMasterPage .pt-toolbar [class*="col-"] { min-width: 0; max-width: 100%; }
+    #PayTypeMasterPage .pt-toolbar .pt-field { width: 100%; max-width: 100%; min-width: 0; }
+    #PayTypeMasterPage .pt-toolbar .pt-select-wrap { width: 100%; max-width: 100%; min-width: 0; overflow: hidden; }
+    #PayTypeMasterPage .pt-toolbar .pt-form-actions-col .pt-form-actions { width: 100%; }
+    #PayTypeMasterPage .pt-toolbar .pt-label-spacer {
+        display: block; margin: 0 0 4px; font-size: 12.5px; line-height: 1.15; visibility: hidden; user-select: none;
+    }
+    #PayTypeMasterPage .pt-field-options .pt-check {
+        font-size: 11px; line-height: 12px; font-weight: 600; gap: 4px; min-height: 0; padding: 0; margin: 0;
+        white-space: nowrap;
+    }
+    #PayTypeMasterPage .pt-field-options .pt-check input[type="checkbox"] {
+        width: 12px; height: 12px;
+    }
     #PayTypeMasterPage .pt-check {
         display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: #2c3852; cursor: pointer;
     }
@@ -118,9 +156,6 @@
     #PayTypeMasterPage .pt-map-bar {
         display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; flex-shrink: 0;
         font-size: 12.5px; font-weight: 700; color: #2c3852;
-    }
-    #PayTypeMasterPage .pt-list-grid-wrap .pm-table-wrap {
-        flex: 1; min-height: 0; overflow-x: auto; overflow-y: auto;
     }
     #PayTypeMasterPage .pt-list-grid-wrap .pm-table {
         width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 720px;
@@ -153,13 +188,23 @@
     #PayTypeMasterPage .pm-icon-btn.del { background: rgba(239, 68, 68, 0.1); color: #dc2626; border-color: rgba(239, 68, 68, 0.25); }
     #PayTypeMasterPage .pm-icon-btn.copy { background: rgba(16, 185, 129, 0.1); color: #059669; border-color: rgba(16, 185, 129, 0.25); }
     #PayTypeMasterPage #tblPtVerification { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12.5px; margin: 0; }
-    #PayTypeMasterPage #tblPtVerification col.pt-col-level { width: 4%; }
+    #PayTypeMasterPage #tblPtVerification col.pt-col-level { width: 52px; }
     #PayTypeMasterPage #tblPtVerification col.pt-col-hierarchy { width: 20%; }
     #PayTypeMasterPage #tblPtVerification thead th.pt-th-level {
-        text-align: center; padding-left: 4px; padding-right: 4px; white-space: nowrap;
+        text-align: center; padding: 8px 4px; white-space: nowrap;
+        min-width: 52px; width: 52px; box-sizing: border-box;
     }
+    #PayTypeMasterPage #tblPtVerification thead th.pt-th-level .pt-level-th-short { display: none; }
     #PayTypeMasterPage #tblPtVerification tbody td.pt-td-level {
-        text-align: center; font-weight: 700; color: #475569; padding-left: 4px; padding-right: 4px;
+        text-align: center; vertical-align: middle;
+        padding: 4px 2px; min-width: 52px; width: 52px; box-sizing: border-box;
+    }
+    #PayTypeMasterPage .pt-level-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; border-radius: 50%;
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: #fff; font-weight: 800; font-size: 0.76rem; line-height: 1;
+        box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
     }
     #PayTypeMasterPage #tblPtVerification col.pt-col-users { width: 37%; }
     #PayTypeMasterPage #tblPtVerification col.pt-col-usergroups { width: 37%; }
@@ -173,7 +218,8 @@
     }
     #PayTypeMasterPage #tblPtVerification tbody td { padding: 2px 6px; vertical-align: middle; border-bottom: 1px solid #eef0f8; background: #fff; }
     #PayTypeMasterPage #tblPtVerification tbody tr { min-height: 32px; }
-    #PayTypeMasterPage #tblPtVerification .select2-container { width: 100% !important; vertical-align: middle; }
+    #PayTypeMasterPage #tblPtVerification .select2-container,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container { width: 100% !important; vertical-align: middle; }
     #PayTypeMasterPage #tblPtVerification .select2-container .select2-selection--multiple {
         display: flex !important; flex-wrap: wrap; align-items: center; position: relative;
         min-height: 28px !important; max-height: 52px; overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
@@ -183,20 +229,39 @@
     #PayTypeMasterPage #tblPtVerification .select2-container.pt-multi-empty .select2-selection--multiple {
         height: 28px !important; max-height: 28px; overflow: hidden !important; cursor: pointer;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__rendered {
+    /* Toolbar account groups: always one row; extra tags scroll horizontally */
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple {
+        display: flex !important; flex-wrap: nowrap !important; align-items: center; position: relative;
+        height: 30px !important; min-height: 30px !important; max-height: 30px !important;
+        overflow-x: auto !important; overflow-y: hidden !important; scrollbar-width: thin;
+        padding: 1px 22px 1px 4px !important; box-sizing: border-box;
+        border: 1px solid #d4d9e3; border-radius: 6px; background: #fff;
+    }
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container.pt-multi-empty .select2-selection--multiple {
+        overflow-x: hidden !important; cursor: pointer;
+    }
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__rendered,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__rendered {
         display: contents !important;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection__clear { display: none !important; }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice {
+    #PayTypeMasterPage #tblPtVerification .select2-selection__clear,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection__clear { display: none !important; }
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__choice {
         display: inline-flex !important; align-items: center; box-sizing: border-box;
         margin: 1px 3px 1px 0 !important; padding: 0 5px 0 3px !important; height: 20px;
         font-size: 11px; line-height: 18px; max-width: calc(100% - 4px); overflow: hidden; white-space: nowrap;
         background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 4px; color: #3730a3;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__display {
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__choice {
+        flex-shrink: 0; max-width: 180px;
+    }
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__display,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__choice__display {
         padding: 0 !important; line-height: 16px; overflow: hidden; text-overflow: ellipsis;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__remove {
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__remove,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__choice__remove {
         position: static !important; top: auto !important; left: auto !important; order: -1;
         display: inline-flex; align-items: center; flex-shrink: 0;
         width: auto !important; min-width: 0; height: auto !important;
@@ -204,27 +269,38 @@
         border: none !important; border-radius: 0 !important;
         color: #6366f1; font-weight: 700; line-height: 1; cursor: pointer;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__remove:hover {
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-selection__choice__remove:hover,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-selection__choice__remove:hover {
         color: #4338ca;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search--inline {
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search--inline,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-search--inline {
         display: flex; align-items: center; flex: 1 1 40px; min-width: 40px; height: 24px; margin: 0; float: none;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-container:not(.pt-multi-empty):not(.select2-container--open):not(.select2-container--focus) .select2-search--inline {
+    #PayTypeMasterPage #tblPtVerification .select2-container:not(.pt-multi-empty):not(.select2-container--open):not(.select2-container--focus) .select2-search--inline,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container:not(.pt-multi-empty):not(.select2-container--open):not(.select2-container--focus) .select2-search--inline {
         flex: 0 0 0; min-width: 0; width: 0; overflow: hidden;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search--inline .select2-search__field {
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search--inline .select2-search__field,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-search--inline .select2-search__field {
         width: 100% !important; height: 22px !important; line-height: 22px; margin: 0 !important; padding: 0 !important;
         font-size: 12px; font-family: inherit; color: #1e293b; caret-color: #1e293b; white-space: nowrap; resize: none; overflow: hidden !important;
         background: transparent !important; border: none !important; box-shadow: none !important; outline: none;
     }
-    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search__field::placeholder { color: #94a3b8; }
+    #PayTypeMasterPage #tblPtVerification .select2-selection--multiple .select2-search__field::placeholder,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple .select2-search__field::placeholder { color: #94a3b8; }
     #PayTypeMasterPage #tblPtVerification .select2-selection--multiple::after {
         content: ''; position: absolute; top: 12px; right: 8px;
         border: 4px solid transparent; border-top-color: #64748b; pointer-events: none;
     }
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container .select2-selection--multiple::after {
+        content: ''; position: absolute; top: 50%; right: 8px; margin-top: -2px;
+        border: 4px solid transparent; border-top-color: #64748b; pointer-events: none;
+    }
     #PayTypeMasterPage #tblPtVerification .select2-container--focus .select2-selection--multiple,
-    #PayTypeMasterPage #tblPtVerification .select2-container--open .select2-selection--multiple {
+    #PayTypeMasterPage #tblPtVerification .select2-container--open .select2-selection--multiple,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container--focus .select2-selection--multiple,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container--open .select2-selection--multiple {
         border-color: #667eea; box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.12);
     }
     #PayTypeMasterPage #tblPtVerification thead th.pt-th-action { text-align: center; }
@@ -240,16 +316,30 @@
     #PayTypeMasterPage.pt-readonly .pt-remove-level { display: none; }
     #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-selection__choice__remove,
     #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-selection__clear,
-    #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-search--inline { display: none !important; }
-    #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-container--disabled .select2-selection {
+    #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-search--inline,
+    #PayTypeMasterPage.pt-readonly #ddlPtAccountGroup + .select2-container .select2-selection__choice__remove,
+    #PayTypeMasterPage.pt-readonly #ddlPtAccountGroup + .select2-container .select2-selection__clear,
+    #PayTypeMasterPage.pt-readonly #ddlPtAccountGroup + .select2-container .select2-search--inline { display: none !important; }
+    #PayTypeMasterPage.pt-readonly #tblPtVerification .select2-container--disabled .select2-selection,
+    #PayTypeMasterPage.pt-readonly #ddlPtAccountGroup + .select2-container--disabled .select2-selection--multiple {
         background: #f8fafc; border-color: #e2e8f0;
     }
     #PayTypeMasterPage .pt-field .select2-container { width: 100% !important; }
     #PayTypeMasterPage .pt-field .select2-container--default .select2-selection--single {
         height: 30px; border: 1px solid #d4d9e3; border-radius: 6px; font-size: 12.5px;
     }
-    @@media (min-width: 576px) { #PayTypeMasterPage .pt-check-row { flex-wrap: nowrap; } }
-    @@media (min-width: 992px) { #PayTypeMasterPage .pt-form-actions { flex-wrap: nowrap; } }
+    @@media (min-width: 992px) {
+        #PayTypeMasterPage .pt-form-actions { flex-wrap: nowrap; justify-content: flex-end; }
+    }
+    @@media (max-width: 576px) {
+        #PayTypeMasterPage #tblPtVerification thead th.pt-th-level .pt-level-th-full { display: none; }
+        #PayTypeMasterPage #tblPtVerification thead th.pt-th-level .pt-level-th-short { display: inline; }
+    }
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container.pt-multi-empty .select2-search--inline,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container--open .select2-search--inline,
+    #PayTypeMasterPage #ddlPtAccountGroup + .select2-container--focus .select2-search--inline {
+        flex: 1 1 auto !important; min-width: 36px !important; width: auto !important; overflow: visible !important;
+    }
 </style>
 
 <div id="PayTypeMasterPage" class="pt-page">
@@ -292,30 +382,31 @@
                 <input type="hidden" id="hfPtCode" value="0" />
                 <input type="hidden" id="hfPtIsActive" value="Y" />
                 <div class="row g-2 align-items-end">
-                    <div class="col-12 col-lg-4">
+                    <div class="col-12 col-lg-3">
                         <div class="pt-field">
                             <label for="txtPtDesp">Description</label>
                             <input type="text" id="txtPtDesp" maxlength="150" autocomplete="off" />
                         </div>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-lg-4">
                         <div class="pt-field">
-                            <label for="ddlPtAccountGroup">Account group</label>
-                            <select id="ddlPtAccountGroup" required aria-required="true">
-                                <option value="">-- Select --</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="col-12 col-lg-2">
-                        <div class="pt-field">
-                            <label>Options</label>
-                            <div class="pt-check-row">
-                                <label class="pt-check" for="chkPtAllowManual"><input type="checkbox" id="chkPtAllowManual" /> Manual</label>
-                                <label class="pt-check" for="chkPtIsSalary"><input type="checkbox" id="chkPtIsSalary" /> Salary</label>
+                            <label for="ddlPtAccountGroup">Select Group(s)</label>
+                            <div class="pt-select-wrap">
+                                <select id="ddlPtAccountGroup" multiple="multiple"></select>
                             </div>
                         </div>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="col-12 col-lg-2">
+                        <div class="pt-field pt-field-options">
+                            <label>Options</label>
+                            <div class="pt-check-row">
+                                <label class="pt-check" for="chkPtAllowManual"><input type="checkbox" id="chkPtAllowManual" /> Allow to add manual payments</label>
+                                <label class="pt-check" for="chkPtIsSalary"><input type="checkbox" id="chkPtIsSalary" /> For salary payment only</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-3 pt-form-actions-col">
+                        <span class="pt-label-spacer">Actions</span>
                         <div class="pt-form-actions">
                             <button type="button" id="btnSavePt" class="pt-btn pt-btn-save"><i class="fas fa-save"></i> Save</button>
                             <button type="button" id="btnClearPt" class="pt-btn pt-btn-clear">Clear</button>
@@ -339,7 +430,7 @@
                     </colgroup>
                     <thead>
                         <tr>
-                            <th class="pt-th-level">Level</th>
+                            <th class="pt-th-level" scope="col" title="Level"><span class="pt-level-th-full">Level</span><span class="pt-level-th-short">Lvl</span></th>
                             <th>Approval hierarchy</th>
                             <th>User</th>
                             <th>User group</th>
