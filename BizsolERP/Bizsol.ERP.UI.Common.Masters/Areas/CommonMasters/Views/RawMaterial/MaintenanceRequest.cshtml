@@ -1,0 +1,4423 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
+
+<style>
+    #mrModule {
+        color: #1f2937;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: #f4f6fb;
+    }
+
+    #mrModule * { box-sizing: border-box; }
+
+    #mrModule [hidden] { display: none !important; }
+
+    #mrModule button,
+    #mrModule input,
+    #mrModule select,
+    #mrModule textarea,
+    #mrModule table {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .mr-shell { padding: 2px 2px 20px; }
+
+    .mr-hero {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 0;
+        padding: 9px 16px;
+        border-radius: 14px;
+        background: linear-gradient(100deg, #6b35f2 0%, #7a45f6 52%, #8d5cf8 100%);
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(107, 53, 242, 0.2);
+    }
+
+    .mr-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    .mr-brand-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.16);
+        font-size: 15px;
+        flex: 0 0 auto;
+    }
+
+    .mr-hero h1 {
+        margin: 0;
+        color: #fff;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .mr-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin: 10px 0 0;
+        width: 100%;
+    }
+
+    .mr-tab {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 5px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        height: 36px;
+        padding: 0 10px 0 6px;
+        border: 1px solid #e2e5ec;
+        border-radius: 999px;
+        background: #fff;
+        color: #4b5563;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(28, 39, 68, 0.05);
+        transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .mr-tab-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    .mr-tab-no {
+        display: grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #f3f4f6;
+        color: #6b7280;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .mr-tab.is-active {
+        border-color: transparent;
+        background: linear-gradient(100deg, #6f3cf2 0%, #8b5cf8 100%);
+        color: #fff;
+        box-shadow: 0 6px 14px rgba(111, 60, 242, 0.28);
+    }
+
+    .mr-tab.is-active .mr-tab-label {
+        color: #fff;
+        font-weight: 700;
+    }
+
+    .mr-tab.is-active .mr-tab-no {
+        background: rgba(255, 255, 255, 0.95);
+        color: #7c4dff;
+    }
+
+    .mr-tab:not(.is-active):hover {
+        border-color: #d8dce8;
+        background: #fafbff;
+    }
+
+    .mr-tab-badge {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 auto;
+        margin-left: auto;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #e8e4ff;
+        color: #5b21b6;
+        font-size: 10px;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .mr-tab.is-active .mr-tab-badge {
+        background: rgba(255, 255, 255, 0.95);
+        color: #6d28d9;
+    }
+
+    .mr-tab-badge.is-alert {
+        background: #fecdd3;
+        color: #e11d48;
+    }
+
+    .mr-tab.is-active .mr-tab-badge.is-alert {
+        background: #fff;
+        color: #e11d48;
+    }
+
+    .mr-card {
+        margin-top: 12px;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 8px 22px rgba(28, 39, 68, 0.05);
+        padding: 14px 16px 16px;
+    }
+
+    .mr-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #eef0f5;
+    }
+
+    .mr-card-head h2 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        color: #1f2937;
+        font-size: 16px;
+        font-weight: 700;
+    }
+
+    .mr-head-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+    }
+
+    .mr-title-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #5b6cff;
+    }
+
+    .mr-status {
+        color: #7c4dff;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+    }
+
+    .mr-kicker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 16px 0 14px;
+        color: #9aa3b5;
+        font-size: 13px;
+    }
+
+    .mr-kicker-no {
+        display: grid;
+        place-items: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #7c4dff;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .mr-kicker strong {
+        color: #7c4dff;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+    }
+
+    #panelRequest {
+        margin-top: 12px;
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    #panelRequest .mr-control:not(textarea) {
+        min-height: 40px;
+        height: 40px;
+        padding: 0 14px;
+        font-size: 14px;
+        line-height: 1.35;
+        color: #0f172a;
+        font-weight: 500;
+    }
+
+    #panelRequest select.mr-control {
+        padding-right: 36px;
+        font-weight: 600;
+    }
+
+    #panelRequest select.mr-control.is-placeholder {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #panelRequest select.mr-control:not(.is-placeholder) {
+        color: #0f172a;
+    }
+
+    #panelRequest input.mr-control:disabled {
+        background: #f1f5f9;
+        color: #1e293b;
+        font-weight: 700;
+        -webkit-text-fill-color: #1e293b;
+        opacity: 1;
+    }
+
+    #panelRequest input.mr-control[readonly],
+    #panelRequest textarea.mr-control[readonly] {
+        background: #f8fafc;
+        color: #374151;
+        font-weight: 600;
+        -webkit-text-fill-color: #374151;
+        opacity: 1;
+    }
+
+    #panelRequest textarea.mr-control {
+        height: auto;
+        min-height: 88px;
+        padding: 10px 14px;
+        line-height: 1.45;
+        font-size: 14px;
+    }
+
+    #panelRequest .mr-date .mr-control {
+        padding-right: 40px;
+    }
+
+    #panelRequest .mr-date-native {
+        top: 0;
+        right: 0;
+        width: 44px;
+        height: 100%;
+        min-height: 40px;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 2;
+    }
+
+    #panelRequest input[type="date"].mr-control {
+        font-weight: 600;
+        color: #0f172a;
+    }
+
+    .mr-step {
+        margin-top: 14px;
+        padding: 16px 18px 18px;
+        border: 1px solid #e7e9f4;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 10px 28px rgba(40, 32, 80, 0.06);
+    }
+
+    .mr-step .mr-kicker {
+        margin-top: 0;
+        padding-bottom: 12px;
+        border-bottom: 1px solid #f0f2f8;
+    }
+
+    #mrSectionMachine.mr-step { border-top: 3px solid #7c4dff; }
+    #mrSectionPlan.mr-step { border-top: 3px solid #2563eb; }
+    #mrSectionDetails.mr-step { border-top: 3px solid #0f9f6e; }
+
+    .mr-schedule-prefill {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 12px 0 0;
+        padding: 12px 16px;
+        border: 1px solid #bbf7d0;
+        border-radius: 14px;
+        background: linear-gradient(90deg, #ecfdf3 0%, #f0fdf4 100%);
+        box-shadow: 0 4px 14px rgba(15, 159, 110, 0.08);
+    }
+
+    .mr-schedule-prefill-icon {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: #0f9f6e;
+        color: #fff;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .mr-schedule-prefill-copy {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 13px;
+        color: #166534;
+    }
+
+    .mr-schedule-prefill-copy strong {
+        display: block;
+        font-size: 13px;
+        font-weight: 800;
+        color: #14532d;
+    }
+
+    .mr-schedule-prefill-copy span {
+        display: block;
+        margin-top: 2px;
+        font-weight: 600;
+        color: #15803d;
+    }
+
+    .mr-schedule-prefill .mr-pri {
+        flex-shrink: 0;
+        margin: 0;
+    }
+
+    .mr-unplanned {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 16px;
+        padding: 12px 14px;
+        border: 1px solid #fde4c4;
+        border-radius: 14px;
+        background: #fff7ed;
+    }
+
+    .mr-unplanned-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: #ffedd5;
+        color: #ea580c;
+        flex: 0 0 auto;
+    }
+
+    .mr-unplanned strong { display: block; color: #9a3412; font-size: 14px; }
+    .mr-unplanned p { margin: 2px 0 0; color: #c2410c; font-size: 12.5px; }
+    .mr-unplanned-copy { flex: 1; min-width: 0; }
+
+    .mr-pill-break {
+        padding: 5px 12px;
+        border: 1px solid #fdba74;
+        border-radius: 999px;
+        background: #fff;
+        color: #c2410c;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .mr-breakdown {
+        margin-top: 12px;
+        padding: 14px 14px 16px;
+        border: 1px solid #f3e4e4;
+        border-radius: 14px;
+        background: #fff;
+    }
+
+    .mr-breakdown-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 14px;
+        color: #7c4dff;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+    }
+
+    .mr-breakdown-head span { color: #9ca3af; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+    .mr-breakdown-icon {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #9aa3b5;
+        color: #ea580c;
+        font-size: 12px;
+    }
+
+    .mr-breakdown label { color: #6b7280; font-weight: 600; }
+
+    .mr-step .mr-step {
+        margin-top: 18px;
+        background: #fafaff;
+        box-shadow: none;
+    }
+
+    .mr-kicker.is-breakdown strong { color: #e11d48; }
+    .mr-kicker.is-breakdown .mr-kicker-no { background: #e11d48; }
+
+    .mr-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px 22px;
+    }
+
+    #panelRequest .mr-grid-start {
+        grid-template-columns: minmax(0, 168px) minmax(0, 180px) minmax(0, 240px);
+        justify-content: start;
+        width: fit-content;
+        max-width: 100%;
+        gap: 6px 16px;
+    }
+
+    #panelRequest .mr-step-start {
+        padding: 12px 16px 12px;
+    }
+
+    #panelRequest .mr-step-start .mr-card-head {
+        padding-bottom: 8px;
+    }
+
+    #panelRequest .mr-step-start > .mr-kicker {
+        margin: 8px 0 6px;
+        padding-bottom: 6px;
+    }
+
+    #panelRequest .mr-grid-start label,
+    #panelRequest .mr-field-compact label {
+        margin: 0 0 3px;
+        font-size: 11.5px;
+        line-height: 1.2;
+    }
+
+    #panelRequest .mr-grid-start .mr-control:not(textarea),
+    #panelRequest .mr-field-compact .mr-control:not(textarea) {
+        min-height: 32px;
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+        line-height: 1.2;
+        border-radius: 8px;
+    }
+
+    #panelRequest .mr-grid-start select.mr-control,
+    #panelRequest .mr-field-compact select.mr-control {
+        padding-right: 28px;
+    }
+
+    #panelRequest #mrSectionMachine > .mr-kicker {
+        margin: 8px 0 6px;
+        padding-bottom: 6px;
+    }
+
+    #panelRequest #mrSectionMachine .mr-machine-row {
+        gap: 8px 16px;
+        align-items: center;
+    }
+
+    .mr-span-2 { grid-column: span 2; }
+
+    #mrModule label {
+        display: block;
+        margin: 0 0 6px;
+        color: #374151;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+    }
+
+    #mrModule label .req { color: #ef4444; }
+
+    #mrModule .mr-control,
+    #mrModule .mr-cell {
+        width: 100%;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fff;
+        color: #1f2937;
+        font-size: 14px;
+    }
+
+    #mrModule .mr-control:focus,
+    #mrModule .mr-cell:focus {
+        border-color: #7c4dff;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.12);
+    }
+
+    #mrModule .mr-control[readonly] {
+        background: #f3f4f8;
+        color: #6b7280;
+    }
+
+    #mrModule select.mr-control,
+    #mrModule select.mr-cell {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239ca3af' d='M1.2 1.4 6 6.2 10.8 1.4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 12px center;
+    }
+
+    #mrModule select.mr-control.is-placeholder { color: #6b7280; }
+
+    #mrModule select.mr-control option,
+    #mrModule select.mr-cell option {
+        color: #111827;
+        background-color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    #mrModule select.mr-control option:hover,
+    #mrModule select.mr-control option:focus,
+    #mrModule select.mr-control option:active,
+    #mrModule select.mr-control option:checked,
+    #mrModule select.mr-cell option:hover,
+    #mrModule select.mr-cell option:focus,
+    #mrModule select.mr-cell option:active,
+    #mrModule select.mr-cell option:checked {
+        background: #ede9fe linear-gradient(#ede9fe, #ede9fe);
+        color: #111827;
+    }
+
+    #mrModule .is-invalid { border-color: #ef4444 !important; }
+
+    .mr-date,
+    .mr-money { position: relative; }
+
+    .mr-date-native {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 34px;
+        height: 34px;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .mr-date-icon {
+        position: absolute;
+        top: 50%;
+        right: 14px;
+        color: #9ca3af;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+
+    .mr-money > span {
+        position: absolute;
+        top: 50%;
+        left: 12px;
+        color: #6b7280;
+        transform: translateY(-50%);
+    }
+
+    .mr-unlock { display: none; }
+    .mr-unlock.is-open { display: block; }
+    #mrSectionMachine.mr-unlock:not(.is-open) { display: none !important; }
+    #mrSectionMachine.mr-unlock.is-open { display: block !important; }
+
+    .mr-machine-row {
+        display: grid;
+        grid-template-columns: 240px minmax(180px, 1fr);
+        gap: 12px 20px;
+        align-items: end;
+    }
+
+    #mrModule #ddlMachine {
+        width: 240px;
+        max-width: 240px;
+    }
+
+    .mr-hint {
+        margin: 0 0 12px;
+        color: #9aa3b5;
+        font-size: 13.5px;
+        line-height: 1.45;
+    }
+
+    .mr-plan-grid {
+        display: grid;
+        grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+        gap: 18px 36px;
+        align-items: start;
+    }
+
+    #panelRequest .mr-plan-grid {
+        grid-template-columns: minmax(0, max-content) minmax(0, 240px);
+        gap: 12px 20px;
+        align-items: start;
+    }
+
+    #panelRequest .mr-plan-type-field {
+        width: fit-content;
+        max-width: 100%;
+    }
+
+    #panelRequest .mr-plan-grid .mr-type-choice {
+        flex-wrap: wrap;
+        gap: 8px;
+        width: fit-content;
+        max-width: 100%;
+    }
+
+    #panelRequest .mr-plan-grid .mr-type-btn {
+        flex: 0 0 auto;
+        height: 32px;
+        padding: 0 14px;
+        font-size: 13px;
+        border-radius: 8px;
+        white-space: nowrap;
+    }
+
+    #panelRequest .mr-plan-grid .mr-period-field {
+        width: 100%;
+        max-width: 240px;
+    }
+
+    #panelRequest #ddlPeriod {
+        width: 100%;
+        max-width: 240px;
+    }
+
+    .mr-type-choice { display: flex; gap: 12px; }
+
+    .mr-type-btn {
+        flex: 1;
+        height: 34px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fff;
+        color: #4b5563;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .mr-type-btn.is-active {
+        border-color: #2563eb;
+        background: #2563eb;
+        color: #fff;
+    }
+
+    .mr-type-choice.is-invalid .mr-type-btn { border-color: #ef4444; }
+
+    #mrModule select.mr-control:disabled {
+        background: #f3f4f8;
+        color: #9ca3af;
+        cursor: not-allowed;
+    }
+
+    .mr-field-hint {
+        margin: 6px 0 0;
+        color: #9aa3b5;
+        font-size: 12.5px;
+        line-height: 1.4;
+    }
+
+    .mr-match {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 18px;
+        padding: 12px 14px;
+        border-radius: 14px;
+        background: #f4f7ff;
+    }
+
+    .mr-match-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: #e8eeff;
+        color: #3b5bdb;
+        flex: 0 0 auto;
+    }
+
+    .mr-match strong { display: block; color: #1f2937; font-size: 14px; }
+    .mr-match p { margin: 2px 0 0; color: #6b7280; font-size: 12.5px; }
+    .mr-match-copy { flex: 1; min-width: 0; }
+
+    .mr-badge {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #fff;
+        color: #4b5563;
+        font-size: 12px;
+        font-weight: 700;
+        white-space: nowrap;
+    }
+
+    .mr-block-title {
+        margin: 0 0 12px;
+        color: #4c1d95;
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+    }
+
+    .mr-block-title span { color: #9aa3b5; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+    .mr-grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px 16px;
+    }
+
+    #panelRequest input.mr-int-hours,
+    #panelClosure input.mr-int-hours {
+        text-align: right;
+    }
+
+    #panelClosure input.mr-int-hours {
+        -moz-appearance: textfield;
+    }
+
+    #panelClosure input.mr-int-hours::-webkit-outer-spin-button,
+    #panelClosure input.mr-int-hours::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    #panelRequest .mr-assign-grid {
+        align-items: end;
+    }
+
+    #panelRequest .mr-assign-grid .mr-assign-downtime {
+        justify-self: end;
+        width: 100%;
+        max-width: 132px;
+    }
+
+    #panelRequest .mr-assign-grid .mr-assign-downtime .mr-control {
+        text-align: right;
+    }
+
+    #panelRequest #mrSectionDetails .mr-problem-field {
+        grid-column: span 1;
+        width: 100%;
+        max-width: 300px;
+    }
+
+    #panelRequest #mrSectionDetails .mr-checklist-field {
+        grid-column: span 1;
+        width: 100%;
+        max-width: 260px;
+        min-width: 0;
+    }
+
+    #panelRequest #mrSectionDetails #ddlChecklist {
+        width: 100%;
+        max-width: 260px;
+    }
+
+    #panelRequest #txtProblem.mr-control {
+        display: block;
+        width: 100%;
+        height: auto;
+        min-height: 54px;
+        max-height: none;
+        padding: 6px 10px;
+        font-size: 13px;
+        line-height: 1.35;
+        resize: vertical;
+        overflow: auto;
+        field-sizing: content;
+    }
+
+    .mr-priority { display: flex; gap: 8px; }
+
+    .mr-priority-btn {
+        flex: 1;
+        height: 34px;
+        border: 0;
+        border-radius: 10px;
+        background: #f3f4f6;
+        color: #6b7280;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mr-priority-btn.is-active { background: #4b5563; color: #fff; }
+    .mr-priority.is-invalid .mr-priority-btn { outline: 1px solid #ef4444; }
+
+    .mr-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        min-height: 34px;
+        margin-top: 8px;
+        padding: 8px;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    .mr-chips:empty,
+    .mr-chips[hidden] { display: none; }
+
+    .mr-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #3730a3;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
+    .mr-chip button {
+        border: 0;
+        background: transparent;
+        color: #6366f1;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+    }
+
+    .mr-chip-input {
+        flex: 1;
+        min-width: 140px;
+        border: 0;
+        outline: none;
+        font-size: 13px;
+    }
+
+    .mr-spare-note { margin: 8px 0 0; color: #9aa3b5; font-size: 12.5px; }
+
+    .mr-actions {
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    #panelRequest > .mr-actions .mr-btn-back,
+    #panelClosure .mr-actions .mr-btn-back {
+        margin-right: auto;
+    }
+
+    .mr-btn {
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mr-btn-ghost {
+        border: 1px solid #d9ccff;
+        background: #fff;
+        color: #7c4dff;
+    }
+
+    .mr-btn-ghost:hover { background: #f7f3ff; }
+
+    .mr-btn-primary {
+        border: 0;
+        background: #7c4dff;
+        color: #fff;
+        box-shadow: 0 8px 16px rgba(124, 77, 255, 0.28);
+    }
+
+    .mr-btn-primary:hover { background: #6a3df0; }
+
+    .mr-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 12px;
+        border: 0;
+        background: transparent;
+        color: #7c4dff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mr-table-wrap {
+        margin-top: 8px;
+        max-height: 180px;
+        overflow: auto;
+        border: 1px solid #e4e7f0;
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    #mrModule table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+    }
+
+    #mrModule th {
+        padding: 8px 12px;
+        background: linear-gradient(90deg, #5b4bdb 0%, #7c5cff 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        line-height: 1.2;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    #mrModule td { padding: 8px 12px; border-top: 1px solid #eef0f6; color: #1f2937; font-size: 13px; line-height: 1.35; }
+    #mrModule .mr-table-wrap tbody tr:nth-child(even) { background: #f7f8ff; }
+    #mrModule .mr-table-wrap tbody tr:hover { background: #f3f0ff; }
+    #mrModule td.num, #mrModule th.num { text-align: right; }
+
+    #tblSpares {
+        display: table !important;
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    #tblSpares thead { display: table-header-group !important; }
+    #tblSpares tbody { display: table-row-group !important; }
+    #tblSpares tr { display: table-row !important; }
+
+    #tblSpares th,
+    #tblSpares td {
+        display: table-cell !important;
+        vertical-align: middle;
+        box-sizing: border-box;
+    }
+
+    #tblSpares col.col-no { width: 40px; }
+    #tblSpares col.col-code { width: 24%; }
+    #tblSpares col.col-name { width: auto; }
+    #tblSpares col.col-qty { width: 96px; }
+    #tblSpares col.col-action { width: 148px; }
+    #tblSpares col.col-del { width: 48px; }
+
+    #tblSpares .col-no { width: 40px; text-align: center; }
+    #tblSpares .col-code { width: 24%; }
+    #tblSpares .col-name { width: auto; }
+    #tblSpares .col-qty { width: 96px; max-width: 96px; text-align: center; }
+    #tblSpares .col-action { width: 148px; max-width: 148px; }
+    #tblSpares .col-del { width: 48px; max-width: 48px; text-align: center; }
+
+    #tblSpares thead th.col-no,
+    #tblSpares thead th.col-qty,
+    #tblSpares thead th.col-del {
+        text-align: center;
+    }
+
+    #tblSpares thead th.col-action {
+        text-align: left;
+    }
+
+    #tblSpares tbody td.col-no {
+        text-align: center;
+        color: #6b7280;
+        font-weight: 700;
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    #tblSpares tbody td.col-action,
+    #tblSpares tbody td.col-del {
+        vertical-align: middle;
+        padding: 8px 8px;
+    }
+
+    #tblSpares tbody tr:nth-child(even) {
+        background: #fafbff;
+    }
+
+    #tblSpares tbody tr:hover {
+        background: #f5f3ff;
+    }
+
+    #tblSpares .mr-spare-action {
+        width: 100%;
+        min-width: 0;
+        padding: 0 28px 0 10px;
+        font-weight: 600;
+        color: #374151;
+    }
+
+    #tblSpares .mr-spare-action:invalid,
+    #tblSpares .mr-spare-action.is-placeholder {
+        color: #9ca3af;
+        font-weight: 500;
+    }
+
+    #tblSpares .mr-spare-qty {
+        text-align: center;
+        font-weight: 600;
+        -moz-appearance: textfield;
+    }
+
+    #tblSpares .mr-spare-qty::-webkit-outer-spin-button,
+    #tblSpares .mr-spare-qty::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+
+    .mr-planned { margin-top: 18px; }
+
+    .mr-planned .mr-kicker { margin: 0; }
+
+    .mr-planned .mr-spare-note {
+        margin: 10px 2px 0;
+        line-height: 1.45;
+    }
+
+    .mr-planned-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+
+    .mr-planned-footer {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 10px;
+    }
+
+    .mr-add-spare {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 10px;
+        background: #2563eb;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mr-add-spare:hover { background: #1d4ed8; }
+
+    #tblSpares .mr-spare-field {
+        width: 100%;
+        height: 34px;
+        min-height: 34px;
+        padding: 0 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        color: #111827;
+        font-size: 13px;
+        line-height: 32px;
+        box-sizing: border-box;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    #tblSpares .mr-spare-field:focus {
+        border-color: #7c4dff;
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.12);
+        outline: 0;
+    }
+
+    #tblSpares .mr-spare-field::placeholder {
+        color: #9ca3af;
+        font-weight: 500;
+    }
+
+    .mr-spare-delete {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin: 0 auto;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: #e11d48;
+        color: #fff;
+        cursor: pointer;
+    }
+
+    .mr-spare-delete svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+    }
+
+    .mr-spare-delete:hover { background: #be123c; }
+
+    .mr-spare-wrap {
+        overflow: hidden;
+        border: 1px solid #e7e9f4;
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    #tblSpares tbody td {
+        border-top: 1px solid #e8ecf3;
+        padding: 8px 10px;
+        font-size: 13.5px;
+        line-height: 1.35;
+        color: #1f2937;
+        vertical-align: middle;
+    }
+
+    #tblSpares thead th {
+        padding: 10px 10px;
+        background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important;
+        color: #fff !important;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        line-height: 1.2;
+        text-transform: uppercase;
+        white-space: nowrap;
+        border: 0;
+    }
+
+    #tblSpares thead th .req { color: #fecaca; }
+
+    .mr-row-delete {
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border: 0;
+        border-radius: 8px;
+        background: #fff1f2;
+        color: #e11d48;
+        cursor: pointer;
+    }
+
+    .mr-report-bar {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 8px;
+    }
+
+    .mr-report-meta { margin: 0; color: #6b7280; font-size: 13px; }
+
+    .mr-empty {
+        margin: 0;
+        padding: 8px 10px;
+        color: #9aa3b5;
+        text-align: center;
+    }
+
+    .mr-pill {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #f3eeff;
+        color: #7c4dff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+    }
+
+    .mr-badge-green {
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #ecfdf3;
+        color: #16a34a;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+    }
+
+    .mr-section-label {
+        margin: 18px 0 10px;
+        color: #7c4dff;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+    }
+
+    .mr-section-sub { margin: -4px 0 10px; color: #9aa3b5; font-size: 12.5px; }
+
+    .mr-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px 22px;
+    }
+
+    .mr-locate {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .mr-locate .mr-control { flex: 1; min-width: 0; }
+
+    .mr-locate-btn {
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid #c4b5fd;
+        border-radius: 10px;
+        background: #fff;
+        color: #7c4dff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        flex: 0 0 auto;
+    }
+
+    .mr-locate-btn:hover { background: #f7f3ff; }
+
+    .mr-locate-btn:disabled,
+    .mr-locate-btn.is-disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
+    #panelClosure {
+        margin-top: 12px;
+        padding: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    #panelClosure .mr-step .mr-kicker-no { background: #16a34a; }
+    #panelClosure .mr-step .mr-kicker strong { color: #15803d; }
+
+    #panelClosure > .mr-card-head { margin-bottom: 10px; }
+    #mrClosureContextLine { margin: 0 0 16px; color: #4b5563; font-size: 13px; }
+    .mr-closure-ref-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    #mrClosureWork.mr-step { border-top: 3px solid #2563eb; }
+    #mrClosureItems.mr-step { border-top: 3px solid #6d5efc; }
+    #mrClosureSentOut.mr-step { border-top: 3px solid #f59e0b; }
+    #mrClosureSignOff.mr-step { border-top: 3px solid #16a34a; }
+
+    #panelClosure .mr-section-sub {
+        margin: 0 0 12px;
+    }
+
+    #panelClosure .mr-spare-note {
+        margin-top: 8px;
+    }
+
+    #panelClosure .mr-add-store,
+    #panelClosure .mr-add-sent-out {
+        margin-top: 10px;
+    }
+
+    #panelClosure .mr-close-note {
+        margin-top: 12px;
+        text-align: left;
+    }
+
+    #panelClosure .mr-control.is-locked,
+    #panelClosure .mr-control[readonly].is-locked {
+        background: #f3f4f8;
+        color: #4b5563;
+        border-color: #e5e7eb;
+        cursor: default;
+    }
+
+    .mr-field-hint { margin: 8px 0 0; color: #9aa3b5; font-size: 12.5px; }
+
+    .mr-close-note {
+        margin: 16px 0 0;
+        color: #9aa3b5;
+        font-size: 12.5px;
+        text-align: center;
+    }
+
+    .mr-add-store {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        height: 36px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 10px;
+        background: #f3eeff;
+        color: #7c4dff;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mr-add-store:hover { background: #ebe4ff; }
+
+    .mr-btn-green {
+        border: 0;
+        background: #16a34a;
+        color: #fff;
+        box-shadow: 0 8px 16px rgba(22, 163, 74, 0.25);
+    }
+
+    .mr-btn-green:hover { background: #15803d; }
+
+    #tblItems {
+        display: table !important;
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    #tblItems thead { display: table-header-group !important; }
+    #tblItems tbody { display: table-row-group !important; }
+    #tblItems tr { display: table-row !important; }
+
+    #tblItems th,
+    #tblItems td {
+        display: table-cell !important;
+        vertical-align: middle;
+        box-sizing: border-box;
+    }
+
+    #tblItems thead th {
+        padding: 8px 10px;
+        background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important;
+        color: #fff !important;
+        font-size: 12px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+    #tblItems tbody td {
+        border-top: 1px solid #eef0f6;
+        padding: 10px 14px;
+        font-size: 13.5px;
+        line-height: 1.35;
+        color: #1f2937;
+    }
+
+    #tblItems .col-no { width: 42px; text-align: center; }
+    #tblItems .col-del { width: 52px; text-align: center; }
+
+    #tblItems .mr-item-no { color: #6b7280; font-weight: 700; text-align: center; }
+
+    #tblItems .mr-spare-field {
+        width: 100%;
+        height: 32px;
+        min-height: 32px;
+        padding: 0 10px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: #fff;
+        color: #111827;
+        font-size: 13px;
+        line-height: 30px;
+        box-sizing: border-box;
+    }
+
+    #tblItems .mr-spare-field:focus {
+        border-color: #7c4dff;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14);
+    }
+
+    #tblItems .mr-spare-field::placeholder {
+        color: #9ca3af;
+        font-weight: 500;
+    }
+
+    #tblItems select.mr-spare-field {
+        appearance: none;
+        cursor: pointer;
+    }
+
+    #tblItems select.mr-item-store {
+        padding-right: 10px;
+        background-image: none;
+    }
+
+    #tblItems select.mr-item-uom {
+        padding-right: 30px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239ca3af' d='M1.2 1.4 6 6.2 10.8 1.4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+    }
+
+    #tblItems .mr-item-stock.is-ok {
+        color: #16a34a;
+        font-weight: 700;
+        background: #f0fdf4;
+    }
+
+    #tblItems .mr-item-stock.is-low {
+        color: #ea580c;
+        font-weight: 700;
+        background: #fff7ed;
+    }
+
+    #tblItems .mr-item-stock[readonly] {
+        background: #f9fafb;
+        color: #4b5563;
+        border-color: #e5e7eb;
+        cursor: default;
+    }
+
+    #tblItems .mr-spare-field.is-locked,
+    #tblItems .mr-spare-field[readonly].is-locked,
+    #tblItems select.mr-spare-field:disabled {
+        background: #f3f4f8;
+        color: #4b5563;
+        border-color: #e5e7eb;
+        cursor: default;
+        opacity: 1;
+    }
+
+    #panelClosure .mr-closure-items-shell {
+        margin-top: 4px;
+        max-height: none;
+    }
+
+    #panelClosure .mr-spare-note {
+        margin: 10px 0 8px;
+        color: #5b6b8a;
+        font-size: 12.5px;
+    }
+
+    #panelClosure .mr-add-store {
+        margin-top: 6px;
+    }
+
+    .mr-section-label .mr-section-inline-sub {
+        display: block;
+        margin-top: 4px;
+        color: #9aa3b5;
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    #tblSentOut {
+        display: table !important;
+        width: 100%;
+        min-width: 0;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    #tblSentOut thead { display: table-header-group !important; }
+    #tblSentOut tbody { display: table-row-group !important; }
+    #tblSentOut tr { display: table-row !important; }
+
+    #tblSentOut th,
+    #tblSentOut td {
+        display: table-cell !important;
+        vertical-align: middle;
+        box-sizing: border-box;
+    }
+
+    #tblSentOut thead th {
+        padding: 6px 4px;
+        background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important;
+        color: #fff !important;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+        white-space: normal;
+        text-align: center;
+        vertical-align: middle;
+        word-break: break-word;
+    }
+
+    #tblSentOut tbody td {
+        border-top: 1px solid #eef0f6;
+        padding: 6px 4px;
+        font-size: 12px;
+    }
+
+    #tblSentOut .col-no { width: 3%; min-width: 28px; text-align: center; }
+    #tblSentOut .col-del { width: 4%; min-width: 40px; text-align: center; }
+
+    #tblSentOut .mr-spare-field {
+        width: 100%;
+        height: 30px;
+        min-height: 30px;
+        padding: 0 6px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: #fff;
+        font-size: 11.5px;
+        box-sizing: border-box;
+        min-width: 0;
+    }
+
+    #tblSentOut .mr-spare-field:focus {
+        border-color: #7c4dff;
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14);
+    }
+
+    #tblSentOut select.mr-spare-field {
+        appearance: none;
+        padding-right: 22px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239ca3af' d='M1.2 1.4 6 6.2 10.8 1.4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 6px center;
+        text-overflow: ellipsis;
+    }
+
+    #tblSentOut .mr-date-inline {
+        position: relative;
+        width: 100%;
+    }
+
+    #tblSentOut .mr-date-inline .mr-sent-date-native,
+    #tblSentOut .mr-date-inline .mr-sent-return-native {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 30px;
+        height: 30px;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    #panelClosure .mr-sent-out-shell {
+        margin-top: 4px;
+        overflow: visible;
+        max-height: none;
+        width: 100%;
+    }
+
+    #panelClosure .mr-sent-out-shell.mr-spare-wrap {
+        overflow: visible;
+    }
+
+    .mr-add-sent-out {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+        height: 36px;
+        padding: 0 14px;
+        border: 1px solid #2563eb;
+        border-radius: 10px;
+        background: #fff;
+        color: #2563eb;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .mr-add-sent-out:hover { background: #eff6ff; }
+
+    .mr-finance-role {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 12px;
+        padding: 10px 14px;
+        border: 1px solid #e7f6ee;
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    .mr-finance-icon {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #ecfdf3;
+        color: #0f9f6e;
+        flex: 0 0 auto;
+        font-size: 14px;
+    }
+
+    #mrModule .mr-finance-icon .fa-solid,
+    #mrModule .mr-finance-icon i {
+        color: #0f9f6e !important;
+        font-size: 14px;
+        line-height: 1;
+    }
+
+    .mr-finance-title { color: #1f2937; font-size: 14px; font-weight: 700; }
+    .mr-finance-note { color: #6b7280; font-size: 13px; }
+    .mr-finance-ok { margin-left: auto; color: #0f9f6e; font-size: 13px; font-weight: 700; white-space: nowrap; }
+
+    .mr-finance-steps {
+        display: flex;
+        align-items: center;
+        margin: 14px 6px 2px;
+        padding: 0;
+        list-style: none;
+    }
+
+    .mr-finance-step {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: #9aa3b5;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .mr-finance-no {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: #e5e7eb;
+        color: #6b7280;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .mr-finance-step.is-done .mr-finance-no,
+    .mr-finance-step.is-current .mr-finance-no { background: #0f9f6e; color: #fff; }
+    .mr-finance-step.is-current { color: #0f766e; font-weight: 700; }
+
+    .mr-finance-line {
+        flex: 1;
+        height: 2px;
+        min-width: 18px;
+        margin: 0 10px;
+        background: #bbf7d0;
+    }
+
+    .mr-badge-await {
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #ecfdf3;
+        color: #0f9f6e;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+    }
+
+    #panelCosting .mr-title-dot { background: #0f9f6e; }
+    #panelCosting .mr-section-label { color: #0f766e; }
+
+    #tblCostParts {
+        display: table !important;
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+    }
+
+    #tblCostParts thead { display: table-header-group !important; }
+    #tblCostParts tbody { display: table-row-group !important; }
+    #tblCostParts tr { display: table-row !important; }
+
+    #tblCostParts th,
+    #tblCostParts td {
+        display: table-cell !important;
+        vertical-align: middle;
+        box-sizing: border-box;
+    }
+
+    #tblCostParts thead th {
+        padding: 8px 12px;
+        background: #0f9f6e;
+        color: #fff;
+        font-size: 11px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-align: left;
+    }
+
+    #tblCostParts tbody td { padding: 8px 12px; font-size: 13px; line-height: 1.35; }
+    #tblCostParts .num, #tblCostParts th.num { text-align: right; }
+    #tblCostParts .mr-cost-amount { font-weight: 700; color: #111827; }
+    #tblCostParts .col-del { width: 52px; text-align: center; }
+    #tblCostParts .mr-item-no { color: #6b7280; font-weight: 700; text-align: center; }
+
+    #tblCostParts .mr-spare-field {
+        width: 100%;
+        min-width: 0;
+        padding: 6px 8px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 13px;
+        line-height: 1.35;
+        background: #fff;
+        box-sizing: border-box;
+    }
+
+    #tblCostParts .mr-spare-field:focus {
+        outline: none;
+        border-color: #0f9f6e;
+        box-shadow: 0 0 0 2px rgba(15, 159, 110, 0.2);
+    }
+
+    #tblCostParts .mr-spare-field::placeholder { color: #9ca3af; }
+
+    #tblCostParts select.mr-spare-field {
+        padding-right: 24px;
+        cursor: pointer;
+    }
+
+    #panelCosting .mr-cost-parts-footer {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 8px;
+    }
+
+    #panelCosting .mr-cost-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        margin-top: 2px;
+    }
+
+    #panelCosting .mr-cost-panel-card {
+        border: 1px solid #e4e7f0;
+        border-radius: 12px;
+        background: #fff;
+        padding: 14px 16px 16px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    #panelCosting .mr-cost-panel-card__head {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #eef0f5;
+    }
+
+    #panelCosting .mr-cost-panel-card__dot {
+        width: 8px;
+        height: 8px;
+        margin-top: 5px;
+        border-radius: 50%;
+        background: #0f9f6e;
+        flex-shrink: 0;
+    }
+
+    #panelCosting .mr-cost-panel-card__title {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #0f766e;
+    }
+
+    #panelCosting .mr-cost-panel-card__sub {
+        margin: 4px 0 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: #9aa3b5;
+        letter-spacing: 0;
+        text-transform: none;
+        line-height: 1.35;
+    }
+
+    #panelCosting .mr-cost-panel-card--parts .mr-cost-parts-grid {
+        border: 1px solid #e8ecf1;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+    }
+
+    #panelCosting .mr-cost-parts-scroll {
+        max-height: min(380px, 42vh);
+        overflow: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 #f8fafc;
+    }
+
+    #panelCosting .mr-cost-parts-scroll::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    #panelCosting .mr-cost-parts-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 8px;
+    }
+
+    #panelCosting #tblCostParts thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    #tblCostParts .col-cost-uom {
+        width: 96px;
+        min-width: 96px;
+    }
+
+    #tblCostParts select.mr-cost-uom {
+        min-width: 84px;
+        width: 100%;
+        font-weight: 700;
+        color: #111827;
+        background-color: #f8fafc;
+        text-align: left;
+    }
+
+    #panelCosting #tblCostParts .mr-spare-field.is-locked,
+    #panelCosting #tblCostParts .mr-cost-uom-readonly {
+        background: #f3f4f6 !important;
+        color: #374151;
+        border-color: #e5e7eb;
+        cursor: default;
+        opacity: 1;
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    #panelCosting #tblCostParts tr.is-cost-closure-locked td {
+        background: #fafbfc;
+    }
+
+    #panelCosting #tblCostParts tr.is-cost-closure-locked .mr-cost-rate,
+    #panelCosting #tblCostParts tr.is-cost-closure-locked .mr-cost-amount {
+        background: #fff !important;
+    }
+
+    #panelCosting #tblCostParts .mr-cost-qty-static {
+        font-weight: 700;
+        color: #111827;
+        padding-right: 12px;
+    }
+
+    #panelCosting #tblCostParts .mr-cost-unit-static {
+        display: block;
+        padding: 6px 8px;
+        font-weight: 700;
+        font-size: 13px;
+        color: #374151;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    #panelCosting #tblCostParts tr:not(.is-cost-closure-locked) td {
+        background: #fff;
+    }
+
+    #panelCosting #tblCostParts .mr-cost-amount {
+        font-weight: 700;
+        color: #111827;
+        padding-right: 12px;
+    }
+
+    #panelCosting .mr-cost-panel-card--parts .mr-spare-note {
+        margin: 10px 0 0;
+    }
+
+    #panelCosting .mr-cost-panel-card--signoff .mr-cost-sign {
+        margin-top: 0;
+    }
+
+    #panelCosting .mr-cost-panel-card--signoff .mr-close-note {
+        margin: 12px 0 0;
+    }
+
+    #panelCosting .mr-card > .mr-actions {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid #eef0f5;
+    }
+
+    .mr-cost-sign {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.8fr);
+        gap: 18px;
+        align-items: start;
+        margin-top: 8px;
+    }
+
+    .mr-cost-box {
+        border: 1px solid #d1fae5;
+        border-radius: 12px;
+        background: #f0fdf4;
+        padding: 12px 14px;
+    }
+
+    .mr-cost-line,
+    .mr-cost-total {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 0;
+        color: #374151;
+        font-size: 13px;
+    }
+
+    .mr-cost-total {
+        margin-top: 4px;
+        padding-top: 10px;
+        border-top: 1px solid #bbf7d0;
+        color: #065f46;
+        font-weight: 800;
+    }
+
+    .mr-btn-teal {
+        border: 0;
+        background: #0f9f6e;
+        color: #fff;
+        box-shadow: 0 8px 16px rgba(15, 159, 110, 0.25);
+    }
+
+    .mr-btn-teal:hover { background: #0b8a5f; }
+
+    .mr-role {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 12px;
+        padding: 12px 14px;
+        border: 1px solid #e7f6ee;
+        border-radius: 14px;
+        background: #fff;
+    }
+
+    .mr-role-icon {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: #ecfdf3;
+        color: #0f9f6e;
+        flex: 0 0 auto;
+        font-size: 15px;
+    }
+
+    #mrModule .mr-role-icon .fa-solid,
+    #mrModule .mr-role-icon i {
+        color: #0f9f6e !important;
+        font-size: 15px;
+        line-height: 1;
+    }
+
+    .mr-role strong { display: block; color: #111827; font-size: 14px; }
+    .mr-role span { color: #6b7280; font-size: 13px; }
+
+    .mr-alert {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 12px;
+        padding: 14px 16px;
+        border: 1px solid #fecdd3;
+        border-radius: 14px;
+        background: #fff1f2;
+    }
+
+    .mr-alert-icon {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: #ffe4e6;
+        color: #e11d48;
+        flex: 0 0 auto;
+        font-size: 16px;
+    }
+
+    #mrModule .mr-alert-icon .fa-solid,
+    #mrModule .mr-alert-icon i {
+        color: #e11d48 !important;
+        font-size: 16px;
+        line-height: 1;
+    }
+
+    .mr-alert-copy { flex: 1; min-width: 0; }
+    .mr-alert-copy strong { display: block; color: #be123c; font-size: 15px; }
+    .mr-alert-copy span { color: #9f1239; font-size: 13px; }
+
+    .mr-btn-danger { border: 0; background: #e11d48; color: #fff; white-space: nowrap; }
+    .mr-btn-danger:hover { background: #be123c; }
+
+    .mr-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 12px;
+    }
+
+    .mr-kpi {
+        padding: 14px 16px;
+        border: 1px solid #eef0f5;
+        border-left-width: 4px;
+        border-radius: 14px;
+        background: #fff;
+    }
+
+    .mr-kpi span { display: block; color: #6b7280; font-size: 13px; font-weight: 600; }
+    .mr-kpi strong { display: block; margin-top: 4px; font-size: 28px; line-height: 1.1; }
+    .mr-kpi.is-over { border-left-color: #ef4444; }
+    .mr-kpi.is-over strong { color: #ef4444; }
+    .mr-kpi.is-week { border-left-color: #f59e0b; }
+    .mr-kpi.is-week strong { color: #d97706; }
+    .mr-kpi.is-next { border-left-color: #3b82f6; }
+    .mr-kpi.is-next strong { color: #2563eb; }
+    .mr-kpi.is-ok { border-left-color: #22c55e; }
+    .mr-kpi.is-ok strong { color: #16a34a; }
+
+    .mr-auto-badge {
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #ecfdf3;
+        color: #0f9f6e;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+    }
+
+    .mr-filters {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 14px;
+    }
+
+    .mr-up-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow: auto; background: #fff; }
+
+    #panelSchedule .mr-schedule-grid-shell {
+        display: flex;
+        flex-direction: column;
+        margin-top: 10px;
+        border: 1px solid #e4e7f0;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    #panelSchedule .mr-schedule-table-scroll {
+        flex: 0 0 auto;
+        width: 100%;
+        height: clamp(300px, 38vh, 360px);
+        max-height: clamp(300px, 38vh, 360px);
+        min-height: 0;
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 1px solid #e8ecf1;
+        background: #fff;
+        box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 #f8fafc;
+    }
+
+    #panelSchedule .mr-schedule-table-scroll::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    #panelSchedule .mr-schedule-table-scroll::-webkit-scrollbar-track {
+        background: #f8fafc;
+    }
+
+    #panelSchedule .mr-schedule-table-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+        border: 2px solid #f8fafc;
+    }
+
+    #panelSchedule .mr-schedule-table-scroll::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+
+    #panelSchedule #tblUpcoming {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+    #panelSchedule #tblUpcoming th,
+    #panelSchedule #tblUpcoming td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: middle;
+        box-sizing: border-box;
+    }
+
+    #panelSchedule #tblUpcoming .col-machine { width: 11%; }
+    #panelSchedule #tblUpcoming .col-plan { width: 8%; }
+    #panelSchedule #tblUpcoming .col-period { width: 17%; }
+    #panelSchedule #tblUpcoming .col-last { width: 10%; }
+    #panelSchedule #tblUpcoming .col-next { width: 10%; }
+    #panelSchedule #tblUpcoming .col-due-in { width: 19%; }
+    #panelSchedule #tblUpcoming .col-priority { width: 14%; }
+    #panelSchedule #tblUpcoming .col-schedule-action { width: 11%; }
+
+    #panelSchedule #tblUpcoming .col-machine {
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    #panelSchedule #tblUpcoming th.col-schedule-action,
+    #panelSchedule #tblUpcoming td.col-schedule-action {
+        width: 11%;
+        max-width: 136px;
+        white-space: nowrap;
+        text-overflow: clip;
+        overflow: visible;
+        text-align: left;
+        padding-left: 8px;
+        padding-right: 6px;
+    }
+
+    #panelSchedule #tblUpcoming thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #panelSchedule #tblUpcoming tbody tr:nth-child(even) {
+        background: #fafbfc;
+    }
+
+    #panelSchedule #tblUpcoming tbody tr:hover {
+        background: #f0fdf6;
+    }
+
+    #panelSchedule #tblUpcoming tbody td {
+        padding: 9px 10px;
+        border-top: 1px solid #eef2f6;
+    }
+
+    #panelSchedule #tblUpcoming .mr-due-cell {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    #panelSchedule #tblUpcoming .mr-due-track {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    #panelSchedule #tblUpcoming .mr-due {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #panelSchedule .mr-schedule-grid-shell > .paginator {
+        flex-shrink: 0;
+        position: relative;
+        z-index: 4;
+    }
+
+    #mrModule #paginator-tblUpcoming.paginator {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        flex-wrap: nowrap !important;
+        gap: 0 !important;
+        width: 100%;
+        min-height: 0;
+        height: auto;
+        margin: 0 !important;
+        margin-top: 0 !important;
+        padding: 4px 8px 5px !important;
+        border-top: 1px solid #e8ecf1;
+        border-radius: 0;
+        background: #fafbff;
+        font-size: 11px;
+        line-height: 1.2;
+        box-sizing: border-box;
+    }
+
+    #mrModule #paginator-tblUpcoming.paginator button {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #mrModule #paginator-tblUpcoming .page-size-select {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0 !important;
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+        margin: 0;
+        width: auto;
+        max-width: 100%;
+    }
+
+    #mrModule #paginator-tblUpcoming .page-size-select label {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+        white-space: nowrap;
+        line-height: 1;
+    }
+
+    #mrModule #paginator-tblUpcoming select.pageSize,
+    #mrModule #paginator-tblUpcoming select.pageSize.mr-pager-size,
+    #mrModule #paginator-tblUpcoming select#pageSize-tblUpcoming.pageSize {
+        width: 72px !important;
+        min-width: 72px !important;
+        max-width: 72px !important;
+        height: 28px;
+        margin: 0 !important;
+        margin-top: 0 !important;
+        padding: 0 22px 0 8px !important;
+        border: 1px solid #e5e7eb;
+        border-radius: 5px;
+        background: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 26px;
+        color: #1f2937;
+        cursor: pointer;
+        text-align: left;
+        text-align-last: left;
+        flex: 0 0 72px;
+        box-sizing: border-box;
+        overflow: visible;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-nav {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 3px;
+        flex: 0 0 auto;
+        margin: 0;
+        min-width: 0;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-info,
+    #mrModule #paginator-tblUpcoming .page-info {
+        margin: 0 4px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #374151;
+        text-align: center;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: linear-gradient(180deg, #8b6cf6 0%, #7c4dff 100%);
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(124, 77, 255, 0.22);
+        transition: filter 0.15s ease, box-shadow 0.15s ease;
+        flex-shrink: 0;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-btn:hover:not(:disabled) {
+        filter: brightness(1.06);
+        box-shadow: 0 4px 10px rgba(124, 77, 255, 0.32);
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-btn:disabled {
+        background: #eef1f7;
+        color: #b8c0cf;
+        box-shadow: none;
+        cursor: not-allowed;
+    }
+
+    #mrModule #paginator-tblUpcoming .mr-pager-btn svg {
+        display: block;
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+    }
+
+    #mrModule #paginator-tblOpenRequests.paginator {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        flex-wrap: nowrap !important;
+        gap: 0 !important;
+        width: 100%;
+        min-height: 0;
+        margin: 0 !important;
+        padding: 4px 8px 5px !important;
+        border-top: 1px solid #e8ecf1;
+        border-radius: 0;
+        background: #fafbff;
+        font-size: 11px;
+        line-height: 1.2;
+        box-sizing: border-box;
+    }
+
+    #mrModule #paginator-tblOpenRequests.paginator button {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #mrModule #paginator-tblOpenRequests .page-size-select {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0 !important;
+        flex: 0 0 auto;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+        margin: 0;
+        width: auto;
+        max-width: 100%;
+    }
+
+    #mrModule #paginator-tblOpenRequests .page-size-select label {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    #mrModule #paginator-tblOpenRequests select.pageSize,
+    #mrModule #paginator-tblOpenRequests select#pageSize-tblOpenRequests.pageSize {
+        width: 72px !important;
+        min-width: 72px !important;
+        max-width: 72px !important;
+        height: 28px;
+        margin: 0 !important;
+        margin-top: 0 !important;
+        padding: 0 22px 0 8px !important;
+        border: 1px solid #e5e7eb;
+        border-radius: 5px;
+        background: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 26px;
+        flex: 0 0 72px;
+        box-sizing: border-box;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex: 0 0 auto;
+        margin: 0;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-info,
+    #mrModule #paginator-tblOpenRequests .page-info {
+        margin: 0 4px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #374151;
+        white-space: nowrap;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: linear-gradient(180deg, #8b6cf6 0%, #7c4dff 100%);
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(124, 77, 255, 0.22);
+        flex-shrink: 0;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-btn:disabled {
+        background: #eef1f7;
+        color: #b8c0cf;
+        box-shadow: none;
+        cursor: not-allowed;
+    }
+
+    #mrModule #paginator-tblOpenRequests .mr-pager-btn svg {
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+    }
+
+    #mrModule #paginator-tblClosedClosure.paginator {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        flex-wrap: nowrap !important;
+        gap: 0 !important;
+        width: 100%;
+        min-height: 0;
+        margin: 0 !important;
+        padding: 4px 8px 5px !important;
+        border-top: 1px solid #e8ecf1;
+        border-radius: 0;
+        background: #fafbff;
+        font-size: 11px;
+        line-height: 1.2;
+        box-sizing: border-box;
+    }
+
+    #mrModule #paginator-tblClosedClosure.paginator button {
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    #mrModule #paginator-tblClosedClosure .page-size-select {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin: 0 !important;
+        flex: 0 0 auto;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-bar {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+        margin: 0;
+        width: auto;
+        max-width: 100%;
+    }
+
+    #mrModule #paginator-tblClosedClosure .page-size-select label {
+        margin: 0;
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+        white-space: nowrap;
+    }
+
+    #mrModule #paginator-tblClosedClosure select.pageSize,
+    #mrModule #paginator-tblClosedClosure select#pageSize-tblClosedClosure.pageSize {
+        width: 72px !important;
+        min-width: 72px !important;
+        max-width: 72px !important;
+        height: 28px;
+        margin: 0 !important;
+        margin-top: 0 !important;
+        padding: 0 22px 0 8px !important;
+        border: 1px solid #e5e7eb;
+        border-radius: 5px;
+        background: #fff;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 26px;
+        flex: 0 0 72px;
+        box-sizing: border-box;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex: 0 0 auto;
+        margin: 0;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-info,
+    #mrModule #paginator-tblClosedClosure .page-info {
+        margin: 0 4px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #374151;
+        white-space: nowrap;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-btn {
+        display: inline-grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 5px;
+        background: linear-gradient(180deg, #8b6cf6 0%, #7c4dff 100%);
+        color: #fff;
+        cursor: pointer;
+        box-shadow: 0 1px 4px rgba(124, 77, 255, 0.22);
+        flex-shrink: 0;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-btn:disabled {
+        background: #eef1f7;
+        color: #b8c0cf;
+        box-shadow: none;
+        cursor: not-allowed;
+    }
+
+    #mrModule #paginator-tblClosedClosure .mr-pager-btn svg {
+        width: 14px;
+        height: 14px;
+        fill: currentColor;
+    }
+
+    #tblUpcoming { width: 100%; border-collapse: collapse; }
+    #tblUpcoming th {
+        padding: 8px 12px;
+        background: #0f9f6e;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-align: left;
+        white-space: nowrap;
+    }
+    #tblUpcoming td { padding: 10px 12px; border-top: 1px solid #f0f2f9; font-size: 13px; vertical-align: middle; }
+    #tblUpcoming .mr-machine-name { font-weight: 800; }
+    #tblUpcoming .mr-machine-sub { display: block; color: #9aa3b5; font-size: 12px; font-weight: 600; }
+
+    .mr-due { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .mr-due.is-over { background: #ef4444; color: #fff; }
+    .mr-due.is-soon { background: #fef3c7; color: #b45309; }
+    .mr-due.is-ok { background: #ecfdf3; color: #15803d; }
+
+    .mr-due-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .mr-due-track {
+        display: block;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: #eef1f7;
+        overflow: hidden;
+    }
+    .mr-due-track i {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        min-width: 8px;
+    }
+    .mr-due-track i.is-over { background: #ef4444; }
+    .mr-due-track i.is-soon { background: #f59e0b; }
+    .mr-due-track i.is-ok { background: #22c55e; }
+
+    .mr-pri { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+    .mr-pri i { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; }
+    .mr-pri.is-critical { color: #e11d48; }
+    .mr-pri.is-critical i { background: #e11d48; }
+    .mr-pri.is-high { color: #ea580c; }
+    .mr-pri.is-high i { background: #f59e0b; }
+    .mr-pri.is-medium { color: #d97706; }
+    .mr-pri.is-medium i { background: #fbbf24; }
+    .mr-pri.is-low { color: #4b5563; }
+
+    .mr-raise {
+        height: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 8px;
+        background: #7c4dff;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mr-raised {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 0;
+        max-width: 100%;
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid #a7f3d0;
+        border-radius: 8px;
+        background: #d1fae5;
+        color: #047857;
+        font-size: 12px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    #tblUpcoming .col-schedule-action { white-space: nowrap; }
+    .mr-schedule-delete {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin: 0 auto;
+        padding: 0;
+        border: 0;
+        border-radius: 8px;
+        background: #e11d48;
+        color: #fff;
+        cursor: pointer;
+        vertical-align: middle;
+    }
+    .mr-schedule-delete svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+    }
+    .mr-schedule-delete:hover { background: #be123c; }
+
+    .mr-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; color: #6b7280; font-size: 12px; }
+    .mr-legend b { margin-right: 4px; }
+    .mr-note { margin: 8px 0 0; color: #9aa3b5; font-size: 12.5px; }
+
+    .mr-kpi.is-open-count { border-left-color: #eab308; }
+    .mr-kpi.is-open-count strong { color: #ca8a04; }
+    .mr-kpi.is-open-breakdown { border-left-color: #f97316; }
+    .mr-kpi.is-open-breakdown strong { color: #ea580c; }
+    .mr-kpi.is-open-await { border-left-color: #94a3b8; }
+    .mr-kpi.is-open-await strong { color: #64748b; }
+    .mr-kpi.is-open-late { border-left-color: #ef4444; }
+    .mr-kpi.is-open-late strong { color: #dc2626; }
+
+    .mr-open-live {
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #4f46e5;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+    }
+
+    .mr-req-type {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+    }
+    .mr-req-type.is-breakdown { background: #ffedd5; color: #c2410c; }
+    .mr-req-type.is-scheduled { background: #dbeafe; color: #1d4ed8; }
+    .mr-req-type.is-other { background: #f3f4f6; color: #4b5563; }
+
+    .mr-status-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+    .mr-status-pill.is-progress { background: #ffedd5; color: #c2410c; }
+    .mr-status-pill.is-assigned { background: #dbeafe; color: #1d4ed8; }
+    .mr-status-pill.is-open { background: #f3f4f6; color: #4b5563; }
+    .mr-status-pill.is-await { background: #fef9c3; color: #a16207; }
+    .mr-status-pill.is-default { background: #ede9fe; color: #6d28d9; }
+
+    .mr-late-tag {
+        display: inline-block;
+        margin-left: 0;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: #fee2e2;
+        color: #dc2626;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+        vertical-align: middle;
+    }
+
+    .mr-open-close {
+        height: 32px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 8px;
+        background: #7c4dff;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .mr-open-close:hover { background: #6d3ef0; }
+    .mr-open-close.is-disabled,
+    .mr-open-close:disabled {
+        background: #d1d5db;
+        color: #6b7280;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+    .mr-open-close.is-disabled:hover,
+    .mr-open-close:disabled:hover { background: #d1d5db; }
+
+    .mr-closed-view {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        padding: 0 11px;
+        border: 0;
+        border-radius: 7px;
+        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .mr-closed-view:hover { filter: brightness(1.05); }
+
+    .mr-status-pill.is-completed {
+        background: #ede9fe;
+        color: #5b21b6;
+        border: 1px solid #c4b5fd;
+    }
+
+    #panelClosure.is-view-only .mr-add-store,
+    #panelClosure.is-view-only .mr-add-sent-out,
+    #panelClosure.is-view-only .mr-spare-delete,
+    #panelClosure.is-view-only .mr-sent-delete { pointer-events: none; opacity: 0.45; }
+
+    #panelOpen .mr-open-grid-shell,
+    #panelClosedClosure .mr-open-grid-shell,
+    #panelClosedCosting .mr-open-grid-shell {
+        display: flex;
+        flex-direction: column;
+        margin-top: 10px;
+        border: 1px solid #e4e7f0;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+
+    #panelOpen .mr-open-grid-shell > .mr-open-filters-bar.mr-filters,
+    #panelClosedClosure .mr-open-grid-shell > .mr-open-filters-bar.mr-filters,
+    #panelClosedCosting .mr-open-grid-shell > .mr-open-filters-bar.mr-filters {
+        margin: 0 !important;
+        padding: 10px 12px 8px !important;
+        gap: 10px 12px !important;
+        border-bottom: 1px solid #e8ecf1;
+        background: #fafbff;
+    }
+
+    #panelOpen .mr-open-filters-bar label,
+    #panelClosedClosure .mr-open-filters-bar label,
+    #panelClosedCosting .mr-open-filters-bar label {
+        margin: 0 0 4px !important;
+        font-size: 12px;
+        font-weight: 700;
+        color: #374151;
+    }
+
+    #panelOpen .mr-open-filters-bar .mr-control,
+    #panelClosedClosure .mr-open-filters-bar .mr-control,
+    #panelClosedCosting .mr-open-filters-bar .mr-control {
+        height: 34px;
+        min-height: 34px;
+        margin: 0;
+        font-size: 13px;
+    }
+
+    #panelOpen .mr-open-table-split,
+    #panelClosedClosure .mr-open-table-split,
+    #panelClosedCosting .mr-open-table-split {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        width: 100%;
+    }
+
+    #panelOpen .mr-open-table-head-wrap,
+    #panelClosedClosure .mr-open-table-head-wrap,
+    #panelClosedCosting .mr-open-table-head-wrap {
+        flex: 0 0 auto;
+        width: 100%;
+        overflow: hidden;
+        margin: 0;
+        padding: 0;
+        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%);
+        box-sizing: border-box;
+    }
+
+    #panelOpen .mr-open-table-scroll,
+    #panelClosedClosure .mr-open-table-scroll,
+    #panelClosedCosting .mr-open-table-scroll {
+        flex: 0 0 auto;
+        width: 100%;
+        height: clamp(280px, 36vh, 380px);
+        max-height: clamp(280px, 36vh, 380px);
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-gutter: stable;
+        border-bottom: 0;
+        background: #fff;
+        box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 #f8fafc;
+    }
+
+    #panelOpen .mr-open-table-scroll.table-wrapper,
+    #panelClosedClosure .mr-open-table-scroll.table-wrapper,
+    #panelClosedCosting .mr-open-table-scroll.table-wrapper {
+        min-height: 0 !important;
+        height: clamp(280px, 36vh, 380px) !important;
+        max-height: clamp(280px, 36vh, 380px) !important;
+    }
+
+    #panelOpen .mr-open-table-scroll::-webkit-scrollbar {
+        width: 10px;
+    }
+
+    #panelOpen .mr-open-table-scroll::-webkit-scrollbar-track {
+        background: #f8fafc;
+    }
+
+    #panelOpen .mr-open-table-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 10px;
+        border: 2px solid #f8fafc;
+    }
+
+    #panelOpen #tblOpenRequestsHead,
+    #panelOpen #tblOpenRequests,
+    #panelClosedClosure #tblClosedClosureHead,
+    #panelClosedClosure #tblClosedClosure,
+    #panelClosedCosting #tblClosedCostingHead,
+    #panelClosedCosting #tblClosedCosting {
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        margin: 0 !important;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+    #panelOpen #tblOpenRequestsHead th,
+    #panelOpen #tblOpenRequests td,
+    #panelClosedClosure #tblClosedClosureHead th,
+    #panelClosedClosure #tblClosedClosure td,
+    #panelClosedCosting #tblClosedCostingHead th,
+    #panelClosedCosting #tblClosedCosting td {
+        box-sizing: border-box;
+        font-size: 13px;
+        line-height: 1.45;
+        color: #1f2937;
+    }
+
+    #panelOpen #tblOpenRequestsHead thead th,
+    #panelClosedClosure #tblClosedClosureHead thead th,
+    #panelClosedCosting #tblClosedCostingHead thead th {
+        padding: 11px 12px;
+        border: 0;
+        background: transparent;
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        vertical-align: middle;
+        white-space: nowrap;
+        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    #panelOpen #tblOpenRequestsHead .col-open-raised,
+    #panelOpen #tblOpenRequestsHead .col-open-target {
+        color: #fff;
+        font-weight: 800;
+    }
+
+    #panelOpen #tblOpenRequests tbody td {
+        padding: 12px 12px;
+        border-top: 1px solid #eef2f6;
+        vertical-align: middle;
+    }
+
+    #panelOpen #tblOpenRequests tbody tr:nth-child(even) {
+        background: #fafbfc;
+    }
+
+    #panelOpen #tblOpenRequests tbody tr:hover {
+        background: #f5f3ff;
+    }
+
+    #panelOpen #tblOpenRequestsHead .col-open-req,
+    #panelOpen #tblOpenRequests .col-open-req { width: 10%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #panelOpen #tblOpenRequestsHead .col-open-machine,
+    #panelOpen #tblOpenRequests .col-open-machine { width: 12%; }
+    #panelOpen #tblOpenRequests td.col-open-machine { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
+    #panelOpen #tblOpenRequestsHead .col-open-type,
+    #panelOpen #tblOpenRequests .col-open-type { width: 10%; min-width: 92px; white-space: nowrap; }
+
+    #panelOpen #tblOpenRequests td.col-open-type,
+    #panelOpen #tblOpenRequests td.col-open-priority,
+    #panelOpen #tblOpenRequests td.col-open-status,
+    #panelOpen #tblOpenRequests td.col-open-req,
+    #panelOpen #tblOpenRequests td.col-open-raised,
+    #panelOpen #tblOpenRequests td.col-open-target,
+    #panelOpen #tblOpenRequests td.col-open-action {
+        vertical-align: top;
+        padding-top: 13px;
+    }
+    #panelOpen #tblOpenRequestsHead .col-open-problem,
+    #panelOpen #tblOpenRequests .col-open-problem { width: 18%; }
+    #panelOpen #tblOpenRequests td.col-open-problem { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
+    #panelOpen #tblOpenRequestsHead .col-open-raised,
+    #panelOpen #tblOpenRequests .col-open-raised { width: 7%; white-space: nowrap; }
+    #panelOpen #tblOpenRequests td.col-open-raised {
+        color: #64748b;
+        font-weight: 600;
+    }
+    #panelOpen #tblOpenRequestsHead .col-open-assigned,
+    #panelOpen #tblOpenRequests .col-open-assigned { width: 14%; }
+    #panelOpen #tblOpenRequests td.col-open-assigned { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; line-height: 1.35; }
+    #panelOpen #tblOpenRequestsHead .col-open-priority,
+    #panelOpen #tblOpenRequests .col-open-priority { width: 10%; white-space: nowrap; }
+    #panelOpen #tblOpenRequestsHead .col-open-status,
+    #panelOpen #tblOpenRequests .col-open-status { width: 11%; }
+    #panelOpen #tblOpenRequestsHead .col-open-target,
+    #panelOpen #tblOpenRequests .col-open-target { width: 7%; white-space: nowrap; font-weight: 600; }
+    #panelOpen #tblOpenRequestsHead .col-open-action,
+    #panelOpen #tblOpenRequests .col-open-action { width: 11%; white-space: nowrap; overflow: visible; text-align: left; }
+
+    #panelClosedClosure #tblClosedClosure tbody td,
+    #panelClosedCosting #tblClosedCosting tbody td {
+        padding: 12px 12px;
+        border-top: 1px solid #eef2f6;
+        vertical-align: middle;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosure tbody tr:nth-child(even),
+    #panelClosedCosting #tblClosedCosting tbody tr:nth-child(even) {
+        background: #fafbfc;
+    }
+
+    #panelClosedClosure #tblClosedClosure tbody tr:hover,
+    #panelClosedCosting #tblClosedCosting tbody tr:hover {
+        background: #f5f3ff;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-req,
+    #panelClosedClosure #tblClosedClosure .col-open-req,
+    #panelClosedCosting #tblClosedCostingHead .col-open-req,
+    #panelClosedCosting #tblClosedCosting .col-open-req {
+        width: 10%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-machine,
+    #panelClosedClosure #tblClosedClosure .col-open-machine,
+    #panelClosedCosting #tblClosedCostingHead .col-open-machine,
+    #panelClosedCosting #tblClosedCosting .col-open-machine {
+        width: 12%;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-machine,
+    #panelClosedCosting #tblClosedCosting td.col-open-machine {
+        white-space: normal;
+        word-break: break-word;
+        vertical-align: top;
+        padding-top: 13px;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-type,
+    #panelClosedClosure #tblClosedClosure .col-open-type,
+    #panelClosedCosting #tblClosedCostingHead .col-open-type,
+    #panelClosedCosting #tblClosedCosting .col-open-type {
+        width: 10%;
+        min-width: 92px;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-problem,
+    #panelClosedClosure #tblClosedClosure .col-open-problem,
+    #panelClosedCosting #tblClosedCostingHead .col-open-problem,
+    #panelClosedCosting #tblClosedCosting .col-open-problem {
+        width: 18%;
+        max-width: 18%;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-problem,
+    #panelClosedCosting #tblClosedCosting td.col-open-problem {
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        vertical-align: top;
+        padding-top: 13px;
+        line-height: 1.35;
+        max-height: 3.2em;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-raised,
+    #panelClosedClosure #tblClosedClosure .col-open-raised,
+    #panelClosedCosting #tblClosedCostingHead .col-open-raised,
+    #panelClosedCosting #tblClosedCosting .col-open-raised {
+        width: 7%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-raised,
+    #panelClosedCosting #tblClosedCosting td.col-open-raised {
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-assigned,
+    #panelClosedClosure #tblClosedClosure .col-open-assigned,
+    #panelClosedCosting #tblClosedCostingHead .col-open-assigned,
+    #panelClosedCosting #tblClosedCosting .col-open-assigned {
+        width: 14%;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-assigned,
+    #panelClosedCosting #tblClosedCosting td.col-open-assigned {
+        white-space: normal;
+        word-break: break-word;
+        vertical-align: top;
+        padding-top: 13px;
+        line-height: 1.35;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-priority,
+    #panelClosedClosure #tblClosedClosure .col-open-priority,
+    #panelClosedCosting #tblClosedCostingHead .col-open-priority,
+    #panelClosedCosting #tblClosedCosting .col-open-priority {
+        width: 10%;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-status,
+    #panelClosedClosure #tblClosedClosure .col-open-status,
+    #panelClosedCosting #tblClosedCostingHead .col-open-status,
+    #panelClosedCosting #tblClosedCosting .col-open-status {
+        width: 11%;
+        overflow: hidden;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-target,
+    #panelClosedClosure #tblClosedClosure .col-open-target,
+    #panelClosedCosting #tblClosedCostingHead .col-open-target,
+    #panelClosedCosting #tblClosedCosting .col-open-target {
+        width: 7%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 600;
+    }
+
+    #panelClosedClosure #tblClosedClosureHead .col-open-action,
+    #panelClosedClosure #tblClosedClosure .col-open-action,
+    #panelClosedCosting #tblClosedCostingHead .col-open-action,
+    #panelClosedCosting #tblClosedCosting .col-open-action {
+        width: 11%;
+        white-space: nowrap;
+        overflow: visible;
+        text-align: left;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-type,
+    #panelClosedClosure #tblClosedClosure td.col-open-priority,
+    #panelClosedClosure #tblClosedClosure td.col-open-status,
+    #panelClosedClosure #tblClosedClosure td.col-open-req,
+    #panelClosedClosure #tblClosedClosure td.col-open-raised,
+    #panelClosedClosure #tblClosedClosure td.col-open-target,
+    #panelClosedClosure #tblClosedClosure td.col-open-action,
+    #panelClosedCosting #tblClosedCosting td.col-open-type,
+    #panelClosedCosting #tblClosedCosting td.col-open-priority,
+    #panelClosedCosting #tblClosedCosting td.col-open-status,
+    #panelClosedCosting #tblClosedCosting td.col-open-req,
+    #panelClosedCosting #tblClosedCosting td.col-open-raised,
+    #panelClosedCosting #tblClosedCosting td.col-open-target,
+    #panelClosedCosting #tblClosedCosting td.col-open-action {
+        vertical-align: top;
+        padding-top: 13px;
+    }
+
+    #panelClosedClosure #tblClosedClosure .mr-machine-name,
+    #panelClosedCosting #tblClosedCosting .mr-machine-name {
+        display: block;
+        font-weight: 800;
+        font-size: 13px;
+        color: #111827;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #panelClosedClosure #tblClosedClosure .mr-machine-sub,
+    #panelClosedCosting #tblClosedCosting .mr-machine-sub {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #9aa3b5;
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    #panelOpen #tblOpenRequests .mr-machine-name {
+        display: block;
+        font-weight: 800;
+        font-size: 13px;
+        color: #111827;
+    }
+
+    #panelOpen #tblOpenRequests .mr-machine-sub {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #9aa3b5;
+        line-height: 1.3;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-close {
+        height: 30px;
+        padding: 0 11px;
+        font-size: 11px;
+        border-radius: 7px;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-type-cell {
+        display: block;
+        line-height: 1.2;
+    }
+
+    #panelOpen #tblOpenRequests .mr-req-type {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: static;
+        transform: none;
+        min-height: 26px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-size: 11px;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: 0.02em;
+        box-sizing: border-box;
+        vertical-align: top;
+    }
+
+    #panelOpen #tblOpenRequests .mr-req-type.is-breakdown {
+        background: #fff7ed;
+        color: #c2410c;
+        border-color: #fdba74;
+    }
+
+    #panelOpen #tblOpenRequests .mr-req-type.is-scheduled {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-color: #93c5fd;
+    }
+
+    #panelOpen #tblOpenRequests .mr-req-type.is-other {
+        background: #f9fafb;
+        color: #4b5563;
+        border-color: #e5e7eb;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-status-cell {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 5px;
+        max-width: 100%;
+    }
+
+    #panelOpen .mr-open-grid-shell + .mr-legend,
+    #panelClosedClosure .mr-open-grid-shell + .mr-legend,
+    #panelClosedCosting .mr-open-grid-shell + .mr-legend {
+        margin-top: 10px;
+    }
+
+    #panelOpen .mr-open-grid-shell > .paginator,
+    #panelClosedClosure .mr-open-grid-shell > .paginator,
+    #panelClosedCosting .mr-open-grid-shell > .paginator {
+        flex-shrink: 0;
+        z-index: 4;
+    }
+
+    .is-hidden { display: none !important; }
+
+    @@media (max-width: 1280px) {
+        .mr-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .mr-tab { height: 38px; font-size: 12.5px; }
+        .mr-tab-label { text-overflow: clip; overflow: visible; }
+    }
+
+    @@media (max-width: 980px) {
+        .mr-grid, .mr-span-2, .mr-machine-row, .mr-plan-grid, .mr-grid-4, .mr-grid-2, .mr-kpis, .mr-filters { grid-template-columns: 1fr; }
+        #panelRequest .mr-grid-start { width: 100%; grid-template-columns: 1fr; }
+        #panelRequest #mrSectionDetails .mr-problem-field,
+        #panelRequest #mrSectionDetails .mr-checklist-field {
+            grid-column: auto;
+            max-width: 100%;
+        }
+        .mr-span-2 { grid-column: auto; }
+        .mr-hero h1 { font-size: 18px; }
+        .mr-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .mr-finance-role, .mr-finance-steps { flex-wrap: wrap; }
+        .mr-finance-ok { margin-left: 0; }
+        .mr-finance-line { display: none; }
+        .mr-cost-sign { grid-template-columns: 1fr; }
+    }
+</style>
+
+<div id="mrModule">
+    <div class="mr-shell">
+        <header class="mr-hero">
+            <div class="mr-brand">
+                <span class="mr-brand-icon" aria-hidden="true"><i class="fa-solid fa-gear"></i></span>
+                <div>
+                    <h1>Maintenance Module</h1>
+                </div>
+            </div>
+        </header>
+
+        <nav class="mr-tabs" aria-label="Maintenance module">
+            <button type="button" class="mr-tab is-active" data-tab="schedule" aria-selected="true">
+                <span class="mr-tab-no">1</span>
+                <span class="mr-tab-label">Upcoming Schedule</span>
+                <span class="mr-tab-badge" id="mrScheduleBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="request" aria-selected="false">
+                <span class="mr-tab-no">2</span>
+                <span class="mr-tab-label">Maintenance Request</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="open" aria-selected="false">
+                <span class="mr-tab-no">3</span>
+                <span class="mr-tab-label">Open Requests</span>
+                <span class="mr-tab-badge is-alert" id="mrOpenBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="closure" aria-selected="false">
+                <span class="mr-tab-no">4</span>
+                <span class="mr-tab-label">Closure (Items)</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="closedClosure" aria-selected="false">
+                <span class="mr-tab-no">5</span>
+                <span class="mr-tab-label">Closed Closure (Items)</span>
+                <span class="mr-tab-badge" id="mrClosedClosureBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="costing" aria-selected="false">
+                <span class="mr-tab-no">6</span>
+                <span class="mr-tab-label">Costing (Finance)</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="closedCosting" aria-selected="false">
+                <span class="mr-tab-no">7</span>
+                <span class="mr-tab-label">ClosedCosting</span>
+                <span class="mr-tab-badge" id="mrClosedCostingBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="report" aria-selected="false">
+                <span class="mr-tab-no">8</span>
+                <span class="mr-tab-label">Reports</span>
+            </button>
+        </nav>
+
+        <section class="mr-panel" data-panel="schedule" id="panelSchedule">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-check"></i></span>
+                <div>
+                    <strong>Planner / Maintenance Head</strong>
+                    <span>The system watches every machine's plan and tells you <b>what's due and how urgent</b> — act before it becomes a breakdown.</span>
+                </div>
+            </div>
+            <div class="mr-alert" id="mrScheduleAlert" hidden>
+                <span class="mr-alert-icon" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                <div class="mr-alert-copy">
+                    <strong id="mrAlertTitle">No overdue schedules</strong>
+                    <span id="mrAlertText">Schedules inside the selected window appear here.</span>
+                </div>
+                <button type="button" class="mr-btn mr-btn-danger" id="btnReviewOverdue">Review overdue →</button>
+            </div>
+            <div class="mr-kpis">
+                <div class="mr-kpi is-over"><span>Overdue</span><strong id="mrKpiOverdue">0</strong></div>
+                <div class="mr-kpi is-week"><span>Due this week</span><strong id="mrKpiWeek">0</strong></div>
+                <div class="mr-kpi is-next"><span>Upcoming (30 days)</span><strong id="mrKpiUpcoming">0</strong></div>
+                <div class="mr-kpi is-ok"><span>PM Compliance</span><strong id="mrKpiCompliance">0%</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#0f9f6e"></span> Upcoming Maintenance Schedule</h2>
+                    <span class="mr-head-actions">
+                        <span class="mr-auto-badge">AUTO-TRACKED</span>
+                        <button type="button" class="mr-btn mr-btn-ghost mr-locate-btn" id="btnLocateUpcomingSchedule">Locate</button>
+                    </span>
+                </div>
+                <div class="mr-filters">
+                    <div>
+                        <label for="ddlScheduleWindow">Window</label>
+                        <select id="ddlScheduleWindow" class="mr-control">
+                            <option value="30" selected>All Upcoming</option>
+                            <option value="7">Next 7 days</option>
+                            <option value="overdue">Overdue</option>
+                            <option value="all">Next 30 days</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlScheduleMachine">Machine</label>
+                        <select id="ddlScheduleMachine" class="mr-control"><option value="">All machines</option></select>
+                    </div>
+                    <div>
+                        <label for="ddlScheduleType">Plan Type</label>
+                        <select id="ddlScheduleType" class="mr-control"><option value="">All types</option></select>
+                    </div>
+                    <div>
+                        <label for="ddlSchedulePriority">Priority</label>
+                        <select id="ddlSchedulePriority" class="mr-control"></select>
+                    </div>
+                </div>
+                <div class="mr-schedule-grid-shell">
+                <div class="mr-schedule-table-scroll table-wrapper" id="mrScheduleTableScroll">
+                    <table id="tblUpcoming" class="mr-schedule-table">
+                        <thead>
+                            <tr>
+                                <th class="col-machine">MACHINE</th>
+                                <th class="col-plan">PLAN</th>
+                                <th class="col-period">PERIODICITY</th>
+                                <th class="col-last">LAST DONE</th>
+                                <th class="col-next">NEXT DUE</th>
+                                <th class="col-due-in">DUE IN</th>
+                                <th class="col-priority">PRIORITY</th>
+                                <th class="col-schedule-action">ACTION</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblUpcomingBody"></tbody>
+                    </table>
+                </div>
+                <div class="paginator" id="paginator-tblUpcoming"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-due is-over">OVERDUE</b> past its due date — breaches PM compliance</span>
+                    <span><b class="mr-due is-soon">DUE SOON</b> within the next 7 days</span>
+                    <span><b class="mr-due is-ok">SCHEDULED</b> on track</span>
+                </div>
+                <p class="mr-note">Priority follows the machine plan and how far the schedule is past its due date. Raise Request opens a pre-filled Maintenance Request.</p>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnOpenReports">Open Reports</button>
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnRaiseOverdue">Raise for Overdue</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="open" id="panelOpen">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-user-shield"></i></span>
+                <div>
+                    <strong>Maintenance / Supervisor</strong>
+                    <span>Every request that is <b>raised but not yet closed</b> — track it, see who it's with, and pick one to close.</span>
+                </div>
+            </div>
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Open Requests</span><strong id="mrOpenKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Open</span><strong id="mrOpenKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Awaiting Closure</span><strong id="mrOpenKpiAwaiting">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>Past Target</span><strong id="mrOpenKpiLate">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#7c4dff"></span> Pending / Open Requests</h2>
+                    <span class="mr-open-live">LIVE QUEUE</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                <div class="mr-filters mr-open-filters-bar">
+                    <div>
+                        <label for="ddlOpenStatus">Status</label>
+                        <select id="ddlOpenStatus" class="mr-control">
+                            <option value="">All statuses</option>
+                            <option value="open">Open</option>
+                            <option value="in progress">In Progress</option>
+                            <option value="assigned">Assigned</option>
+                            <option value="awaiting closure">Awaiting Closure</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlOpenType">Type</label>
+                        <select id="ddlOpenType" class="mr-control">
+                            <option value="">All types</option>
+                            <option value="breakdown">Breakdown</option>
+                            <option value="scheduled">Scheduled</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlOpenPriority">Priority</label>
+                        <select id="ddlOpenPriority" class="mr-control">
+                            <option value="">All priorities</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlOpenMachine">Machine</label>
+                        <select id="ddlOpenMachine" class="mr-control">
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-open-table-split">
+                    <div class="mr-open-table-head-wrap" id="mrOpenTableHeadWrap" aria-hidden="true">
+                        <table id="tblOpenRequestsHead" class="mr-open-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-open-req">REQUEST</th>
+                                    <th class="col-open-machine">MACHINE</th>
+                                    <th class="col-open-type">TYPE</th>
+                                    <th class="col-open-problem">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised">RAISED</th>
+                                    <th class="col-open-assigned">ASSIGNED TO</th>
+                                    <th class="col-open-priority">PRIORITY</th>
+                                    <th class="col-open-status">STATUS</th>
+                                    <th class="col-open-target">TARGET</th>
+                                    <th class="col-open-action">ACTION</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                    <div class="mr-open-table-scroll table-wrapper" id="mrOpenTableScroll">
+                        <table id="tblOpenRequests" class="mr-open-table">
+                            <caption class="is-hidden">Open maintenance requests</caption>
+                            <tbody id="tblOpenRequestsBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="paginator" id="paginator-tblOpenRequests"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-req-type is-breakdown">Breakdown</b> unplanned stoppage</span>
+                    <span><b class="mr-req-type is-scheduled">Scheduled</b> from a maintenance plan</span>
+                    <span><b class="mr-open-close">Close →</b> opens the Closure form for that request</span>
+                </div>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnOpenBackSchedule">Back to Schedule</button>
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnOpenNewRequest">+ New Request</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="request" id="panelRequest">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-user-gear"></i></span>
+                <div>
+                    <strong>Maintenance / Operator</strong>
+                    <span>Raises the request when a machine needs attention — schedule rows open here pre-filled.</span>
+                </div>
+            </div>
+            <div class="mr-schedule-prefill" id="mrSchedulePrefill" hidden>
+                <span class="mr-schedule-prefill-icon" aria-hidden="true"><i class="fa-solid fa-calendar-check"></i></span>
+                <div class="mr-schedule-prefill-copy">
+                    <strong id="mrSchedulePrefillTitle">Auto-filled from schedule</strong>
+                    <span id="mrSchedulePrefillSub">Machine and plan from the upcoming schedule row.</span>
+                </div>
+                <span class="mr-pri is-medium" id="mrSchedulePrefillPri"><i></i>Medium</span>
+            </div>
+            <div class="mr-step mr-step-start">
+            <div class="mr-card-head">
+                <h2><span class="mr-title-dot"></span> Maintenance Request</h2>
+                <span class="mr-status">OPEN</span>
+            </div>
+
+            <div class="mr-kicker">
+                <span class="mr-kicker-no">1</span>
+                <strong>START HERE</strong>
+                <span>— request number, date, and type</span>
+            </div>
+
+            <div class="mr-grid mr-grid-start">
+                <div>
+                    <label for="txtRequestNo">Request No</label>
+                    <input type="text" id="txtRequestNo" class="mr-control" maxlength="40" placeholder="Request No" autocomplete="off" disabled>
+                </div>
+                <div>
+                    <label for="txtRequestDate">Request Date <span class="req">*</span></label>
+                    <input type="date" id="txtRequestDate" class="mr-control" autocomplete="off">
+                </div>
+                <div>
+                    <label for="ddlRequestType">Request Type <span class="req">*</span></label>
+                    <select id="ddlRequestType" class="mr-control is-placeholder">
+                        <option value="">— Select request type —</option>
+                    </select>
+                </div>
+            </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionMachine">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">2</span>
+                    <strong>MACHINE</strong>
+                    <span>— choose the machine for this request</span>
+                </div>
+                <div class="mr-machine-row">
+                    <div class="mr-field-compact">
+                        <label for="ddlMachine">Machine Name <span class="req">*</span></label>
+                        <select id="ddlMachine" class="mr-control is-placeholder">
+                            <option value="">— Select machine —</option>
+                        </select>
+                    </div>
+                    <p class="mr-hint">Selecting a machine loads the maintenance plans defined for it in the schedule.</p>
+                </div>
+
+                <div class="mr-unlock" id="mrSectionBreakdown">
+                    <div class="mr-unplanned">
+                        <span class="mr-unplanned-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                        <div class="mr-unplanned-copy">
+                            <strong>Unplanned · Breakdown</strong>
+                            <p>No schedule linked — enter the problem and checklist manually.</p>
+                        </div>
+                        <span class="mr-pill-break">Breakdown</span>
+                    </div>
+                    <div class="mr-breakdown">
+                        <div class="mr-breakdown-head">
+                            <span class="mr-breakdown-icon" aria-hidden="true"><i class="fa-solid fa-circle-exclamation"></i></span>
+                            BREAKDOWN DETAILS <span>— unplanned stoppage</span>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="ddlFailureCategory">Failure Category <span class="req">*</span></label>
+                                <select id="ddlFailureCategory" class="mr-control is-placeholder">
+                                    <option value="">— Select category —</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="txtBreakdownAt">Breakdown Occurred At <span class="req">*</span></label>
+                                <div class="mr-date">
+                                    <input type="text" id="txtBreakdownAt" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                                    <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                                    <input type="datetime-local" id="txtBreakdownAtNative" class="mr-date-native" tabindex="-1" aria-label="Open breakdown calendar">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="ddlLineStopped">Production Line Stopped?</label>
+                                <select id="ddlLineStopped" class="mr-control is-placeholder">
+                                    <option value="">— Select —</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="ddlSeverity">Severity</label>
+                                <select id="ddlSeverity" class="mr-control is-placeholder">
+                                    <option value="">— Select severity —</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mr-grid-2" style="margin-top:14px">
+                            <div>
+                                <label for="txtImmediateAction">Immediate / Temporary Action</label>
+                                <textarea id="txtImmediateAction" class="mr-control" maxlength="1000" placeholder="First response, isolation, safety steps taken before repair..."></textarea>
+                            </div>
+                            <div>
+                                <label for="txtOperationalImpact">Operational Impact</label>
+                                <textarea id="txtOperationalImpact" class="mr-control" maxlength="1000" placeholder="Output loss, downstream effect, safety concern..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionPlan">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">3</span>
+                    <strong>MAINTENANCE PLAN</strong>
+                    <span>— type and period from the machine schedule</span>
+                </div>
+                <div class="mr-plan-grid">
+                    <div class="mr-field-compact mr-plan-type-field">
+                        <label>Maintenance Type <span class="req">*</span></label>
+                        <div class="mr-type-choice" id="mrPlanTypes"></div>
+                    </div>
+                    <div class="mr-field-compact mr-period-field">
+                        <label for="ddlPeriod">Period / Occurrence <span class="req">*</span></label>
+                        <select id="ddlPeriod" class="mr-control is-placeholder" disabled>
+                            <option value="">— select period —</option>
+                        </select>
+                        <p class="mr-field-hint">Comes from the machine's schedule (periodicity, month/day).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionDetails">
+                <div class="mr-match">
+                    <span class="mr-match-icon" aria-hidden="true"><i class="fa-regular fa-calendar-check"></i></span>
+                    <div class="mr-match-copy">
+                        <strong id="mrMatchTitle">Plan matched</strong>
+                        <p id="mrMatchText">Checklist and planned spares for this period.</p>
+                    </div>
+                    <span class="mr-badge">Scheduled</span>
+                </div>
+
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">4</span>
+                    <strong>DETAILS &amp; REPORTING</strong>
+                    <span>— who reported it and what is wrong</span>
+                </div>
+                <div class="mr-grid-4">
+                    <div>
+                        <label for="txtLocation">Location</label>
+                        <input type="text" id="txtLocation" class="mr-control" readonly>
+                    </div>
+                    <div>
+                        <label for="ddlDetailDepartment">Department</label>
+                        <select id="ddlDetailDepartment" class="mr-control is-placeholder">
+                            <option value="">— Select department —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtReportedBy">Reported By <span class="req">*</span></label>
+                        <input type="text" id="txtReportedBy" class="mr-control" maxlength="80" autocomplete="off" readonly>
+                    </div>
+                    <div>
+                        <label for="txtNotedOn">Breakdown / Noted On</label>
+                        <div class="mr-date">
+                            <input type="text" id="txtNotedOn" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtNotedOnNative" class="mr-date-native" tabindex="-1" aria-label="Open noted-on calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label>Priority <span class="req">*</span></label>
+                        <div class="mr-priority" id="mrPriority"></div>
+                    </div>
+                    <div>
+                        <label for="ddlMachineStatus">Machine Status</label>
+                        <select id="ddlMachineStatus" class="mr-control is-placeholder">
+                            <option value="">— Select status —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtDowntime">Est. Downtime (hrs)</label>
+                        <input type="number" id="txtDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" maxlength="6" autocomplete="off">
+                    </div>
+                    <div></div>
+                    <div class="mr-field-compact mr-problem-field">
+                        <label for="txtProblem">Problem / Symptom <span class="req">*</span></label>
+                        <textarea id="txtProblem" class="mr-control mr-textarea-resize" maxlength="1000" rows="3" placeholder="Describe the problem or symptom…"></textarea>
+                    </div>
+                    <div class="mr-field-compact mr-checklist-field">
+                        <label for="ddlChecklist">Checklist to perform</label>
+                        <select id="ddlChecklist" class="mr-control is-placeholder">
+                            <option value="">— Select checklist —</option>
+                        </select>
+                        <div class="mr-chips" id="mrChips"></div>
+                        <p class="mr-field-hint">Select the checks to perform for this request.</p>
+                    </div>
+                </div>
+                <div class="mr-planned" id="mrPlannedSpares">
+                    <div class="mr-planned-head">
+                        <div class="mr-kicker">
+                            <strong>PLANNED SPARES</strong>
+                            <span>— expected items from the schedule</span>
+                        </div>
+                    </div>
+                    <div class="mr-spare-wrap mr-planned-spares-wrap">
+                        <table id="tblSpares" class="mr-planned-spares-table">
+                            <colgroup>
+                                <col class="col-no">
+                                <col class="col-code">
+                                <col class="col-name">
+                                <col class="col-qty">
+                                <col class="col-action">
+                                <col class="col-del">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th class="col-no">#</th>
+                                    <th class="col-code">Item Code</th>
+                                    <th class="col-name">Item Name <span class="req">*</span></th>
+                                    <th class="col-qty">Qty</th>
+                                    <th class="col-action">Action</th>
+                                    <th class="col-del" aria-label="Remove row"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tblSparesBody"></tbody>
+                        </table>
+                    </div>
+                    <p class="mr-spare-note">Type .. and press Enter to open the item list. Reference only — actual items used are recorded at closure.</p>
+                    <div class="mr-planned-footer">
+                        <button type="button" class="mr-add-spare" id="btnAddSpare"><i class="fa-solid fa-plus"></i> Add Item</button>
+                    </div>
+                </div>
+                <div class="mr-step">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">5</span>
+                    <strong>ASSIGNMENT</strong>
+                    <span>— who will do the work, and by when</span>
+                </div>
+                <div class="mr-grid-4 mr-assign-grid">
+                    <div>
+                        <label for="ddlAssignTo">Assign To <span class="req">*</span></label>
+                        <select id="ddlAssignTo" class="mr-control is-placeholder">
+                            <option value="">— Select person —</option>
+                        </select>
+                    </div>
+                    <div>
+                            <label for="txtMaintenanceTeam">Maintenance Team <span class="req">*</span></label>
+                        <input type="text" id="txtMaintenanceTeam" class="mr-control" maxlength="80" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="txtTargetOn">Target Completion <span class="req">*</span></label>
+                        <div class="mr-date">
+                            <input type="text" id="txtTargetOn" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtTargetOnNative" class="mr-date-native" tabindex="-1" aria-label="Open target calendar">
+                        </div>
+                    </div>
+                    <div class="mr-assign-downtime">
+                        <label for="txtAssignDowntime">Est. Downtime (hrs)</label>
+                        <input type="number" id="txtAssignDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" maxlength="6" autocomplete="off">
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <div class="mr-actions mr-step">
+                <button type="button" class="mr-btn mr-btn-ghost mr-btn-back" id="btnRequestBack" title="Return to Upcoming Schedule">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back
+                </button>
+                <button type="button" class="mr-btn mr-btn-ghost" id="btnSaveDraft">Save Draft</button>
+                <button type="button" class="mr-btn mr-btn-primary" id="btnSubmit">Submit Request</button>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closure" id="panelClosure">
+            <div class="mr-card-head">
+                <h2><span class="mr-title-dot" style="background:#16a34a"></span> Maintenance Closure</h2>
+                <span class="mr-badge-green">RECORD ITEMS</span>
+            </div>
+            <p class="mr-section-sub" id="mrClosureContextLine" hidden></p>
+            <div class="mr-closure-ref-hidden" aria-hidden="true">
+                <input type="text" id="txtClosureRequestNo" maxlength="40" autocomplete="off" tabindex="-1">
+                <input type="text" id="txtClosureMachine" readonly tabindex="-1">
+                <input type="text" id="txtClosureProblem" readonly tabindex="-1">
+                <select id="ddlClosureStatus" class="mr-control" tabindex="-1">
+                    <option value="Pending" selected>Pending</option>
+                    <option value="Completed">Completed</option>
+                    <option value="In progress">In progress</option>
+                    <option value="Pending parts">Pending parts</option>
+                    <option value="Not completed">Not completed</option>
+                </select>
+            </div>
+
+            <div class="mr-step" id="mrClosureWork">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">1</span>
+                    <strong>WORK PERFORMED</strong>
+                    <span>— actual timings, cause, and what was done</span>
+                </div>
+                <div class="mr-grid-4">
+                    <div>
+                        <label for="txtActualStart">Actual Start <span class="req">*</span></label>
+                        <div class="mr-date">
+                            <input type="text" id="txtActualStart" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtActualStartNative" class="mr-date-native" tabindex="-1" aria-label="Open actual start calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="txtActualEnd">Actual End <span class="req">*</span></label>
+                        <div class="mr-date">
+                            <input type="text" id="txtActualEnd" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtActualEndNative" class="mr-date-native" tabindex="-1" aria-label="Open actual end calendar">
+                        </div>
+                    </div>
+                    <div class="mr-closure-downtime">
+                        <label for="txtClosureDowntime">Downtime (hrs)</label>
+                        <input type="number" id="txtClosureDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" max="999999" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="ddlRootCause">Root Cause</label>
+                        <select id="ddlRootCause" class="mr-control is-placeholder">
+                            <option value="">— Select root cause —</option>
+                            <option value="Coolant pump failure">Coolant pump failure</option>
+                            <option value="Bearing failure">Bearing failure</option>
+                            <option value="Electrical fault">Electrical fault</option>
+                            <option value="Mechanical wear">Mechanical wear</option>
+                            <option value="Operator error">Operator error</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-grid-2" style="margin-top:16px">
+                    <div>
+                        <label for="txtActionTaken">Action Taken <span class="req">*</span></label>
+                        <textarea id="txtActionTaken" class="mr-control" maxlength="1000" placeholder="What was repaired or replaced?"></textarea>
+                    </div>
+                    <div>
+                        <label for="txtObservation">Observation / Recommendation</label>
+                        <textarea id="txtObservation" class="mr-control" maxlength="1000" placeholder="What should be watched on the next shifts?"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-step" id="mrClosureItems">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">2</span>
+                    <strong>SPARE PARTS &amp; STORE ITEMS CONSUMED</strong>
+                </div>
+                <p class="mr-section-sub">Quantities issued from stock (reduces inventory). Rates are added by Finance.</p>
+                <div class="mr-spare-wrap mr-closure-items-shell">
+                    <table id="tblItems">
+                        <colgroup>
+                            <col class="col-no">
+                            <col style="width:14%">
+                            <col>
+                            <col style="width:15%">
+                            <col style="width:11%">
+                            <col style="width:9%">
+                            <col style="width:9%">
+                            <col class="col-del">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="col-no">#</th>
+                                <th>ITEM CODE</th>
+                                <th>ITEM NAME</th>
+                                <th>STORE / WAREHOUSE</th>
+                                <th>STOCK ON HAND</th>
+                                <th>QTY USED</th>
+                                <th>UNIT</th>
+                                <th class="col-del">DEL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblItemsBody"></tbody>
+                    </table>
+                </div>
+                <p class="mr-spare-note" id="mrClosureItemNote">Type .. and press Enter in <b>Item Code</b> or <b>Item Name</b> to open the item list. Stock on hand and unit fill from the master when you pick an item.</p>
+                <button type="button" class="mr-add-store" id="btnAddItem"><i class="fa-solid fa-plus"></i> Add Item from Store</button>
+                <datalist id="mrItemList" hidden aria-hidden="true"></datalist>
+            </div>
+
+            <div class="mr-step" id="mrClosureSentOut">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">3</span>
+                    <strong>ITEMS SENT OUT / REPAIRABLE</strong>
+                    <span>— gate pass for parts leaving the company</span>
+                </div>
+                <p class="mr-section-sub">Old/faulty parts removed that go OUT of the company (external repair, warranty, scrap). Tracked on a gate pass.</p>
+                <div class="mr-spare-wrap mr-sent-out-shell">
+                    <table id="tblSentOut">
+                        <colgroup>
+                            <col class="col-no">
+                            <col style="width:14%">
+                            <col style="width:11%">
+                            <col style="width:12%">
+                            <col style="width:11%">
+                            <col style="width:10%">
+                            <col style="width:10%">
+                            <col style="width:10%">
+                            <col style="width:9%">
+                            <col class="col-del">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="col-no">#</th>
+                                <th>ITEM / PART</th>
+                                <th>SERIAL / TAG NO</th>
+                                <th>DISPOSITION</th>
+                                <th>SENT TO (VENDOR)</th>
+                                <th>GATE PASS / DC NO</th>
+                                <th>SENT DATE</th>
+                                <th>EXPECTED RETURN</th>
+                                <th>RETURNABLE</th>
+                                <th class="col-del">DEL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblSentOutBody"></tbody>
+                    </table>
+                </div>
+                <button type="button" class="mr-add-sent-out" id="btnAddSentOut"><i class="fa-solid fa-plus"></i> Add Item Sent Out</button>
+            </div>
+
+            <div class="mr-step" id="mrClosureSignOff">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">4</span>
+                    <strong>CLOSURE SIGN-OFF</strong>
+                    <span>— technician and supervisor</span>
+                </div>
+                <div class="mr-grid">
+                    <div>
+                        <label for="ddlTechnician">Technician <span class="req">*</span></label>
+                        <select id="ddlTechnician" class="mr-control is-placeholder">
+                            <option value="">— Select technician —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtManHours">Man-hours Spent</label>
+                        <input type="number" id="txtManHours" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" max="999999" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="ddlSupervisor">Supervisor Verified By <span class="req">*</span></label>
+                        <select id="ddlSupervisor" class="mr-control is-placeholder">
+                            <option value="">— Select supervisor —</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="mr-field-hint">Please save this to cost below</p>
+                <p class="mr-close-note">On submit, request becomes Closed — awaiting costing, and used quantities are deducted from store stock. The request then appears in the Finance costing queue.</p>
+            </div>
+
+            <div class="mr-actions mr-step">
+                <button type="button" class="mr-btn mr-btn-ghost mr-btn-back" id="btnClosureBackOpen">Back</button>
+                <button type="button" class="mr-btn mr-btn-ghost" id="btnClosureDraft">Save Draft</button>
+                <button type="button" class="mr-btn mr-btn-green" id="btnCloseItems">Close &amp; Record Items</button>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closedClosure" id="panelClosedClosure">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-clipboard-list"></i></span>
+                <div>
+                    <strong>Maintenance / Supervisor</strong>
+                    <span>Requests with <b>closure completed</b> — review recorded items, spares used, and sent-out parts.</span>
+                </div>
+            </div>
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Closed Requests</span><strong id="mrClosedKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Closed</span><strong id="mrClosedKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Scheduled Closed</span><strong id="mrClosedKpiScheduled">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>This month</span><strong id="mrClosedKpiMonth">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#16a34a"></span> Closed Closure (Items)</h2>
+                    <span class="mr-open-live" style="background:#ecfdf5;color:#15803d;">ARCHIVE</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                <div class="mr-filters mr-open-filters-bar">
+                    <div>
+                        <label for="ddlClosedType">Type</label>
+                        <select id="ddlClosedType" class="mr-control">
+                            <option value="">All types</option>
+                            <option value="breakdown">Breakdown</option>
+                            <option value="scheduled">Scheduled</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlClosedPriority">Priority</label>
+                        <select id="ddlClosedPriority" class="mr-control">
+                            <option value="">All priorities</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlClosedMachine">Machine</label>
+                        <select id="ddlClosedMachine" class="mr-control">
+                            <option value="">All machines</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-open-table-split">
+                    <div class="mr-open-table-head-wrap" id="mrClosedTableHeadWrap" aria-hidden="true">
+                        <table id="tblClosedClosureHead" class="mr-open-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-open-req">REQUEST</th>
+                                    <th class="col-open-machine">MACHINE</th>
+                                    <th class="col-open-type">TYPE</th>
+                                    <th class="col-open-problem">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised">RAISED</th>
+                                    <th class="col-open-assigned">ASSIGNED TO</th>
+                                    <th class="col-open-priority">PRIORITY</th>
+                                    <th class="col-open-status">STATUS</th>
+                                    <th class="col-open-target">TARGET</th>
+                                    <th class="col-open-action">ACTION</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedTableScroll">
+                        <table id="tblClosedClosure" class="mr-open-table">
+                            <caption class="is-hidden">Closed maintenance closures</caption>
+                            <tbody id="tblClosedClosureBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="paginator" id="paginator-tblClosedClosure"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-status-pill is-completed">Completed</b> closure recorded with items</span>
+                    <span><b class="mr-closed-view">ViewCosting</b> opens Costing (Finance) for that request with closure data filled in</span>
+                </div>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnClosedBackOpen">Back to Open Requests</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closedCosting" id="panelClosedCosting">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+                <div>
+                    <strong>Finance</strong>
+                    <span>Requests with <b>cost posted to ledger</b> — review final rates, charges, and costing history.</span>
+                </div>
+            </div>
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Costed Requests</span><strong id="mrClosedCostKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Costed</span><strong id="mrClosedCostKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Scheduled Costed</span><strong id="mrClosedCostKpiScheduled">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>This month</span><strong id="mrClosedCostKpiMonth">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#0f9f6e"></span> ClosedCosting</h2>
+                    <span class="mr-open-live" style="background:#ecfdf5;color:#15803d;">POSTED</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                <div class="mr-filters mr-open-filters-bar">
+                    <div>
+                        <label for="ddlClosedCostType">Type</label>
+                        <select id="ddlClosedCostType" class="mr-control">
+                            <option value="">All types</option>
+                            <option value="breakdown">Breakdown</option>
+                            <option value="scheduled">Scheduled</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlClosedCostPriority">Priority</label>
+                        <select id="ddlClosedCostPriority" class="mr-control">
+                            <option value="">All priorities</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlClosedCostMachine">Machine</label>
+                        <select id="ddlClosedCostMachine" class="mr-control">
+                            <option value="">All machines</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-open-table-split">
+                    <div class="mr-open-table-head-wrap" id="mrClosedCostTableHeadWrap" aria-hidden="true">
+                        <table id="tblClosedCostingHead" class="mr-open-table">
+                            <thead>
+                                <tr>
+                                    <th class="col-open-req">REQUEST</th>
+                                    <th class="col-open-machine">MACHINE</th>
+                                    <th class="col-open-type">TYPE</th>
+                                    <th class="col-open-problem">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised">RAISED</th>
+                                    <th class="col-open-assigned">ASSIGNED TO</th>
+                                    <th class="col-open-priority">PRIORITY</th>
+                                    <th class="col-open-status">STATUS</th>
+                                    <th class="col-open-target">TARGET</th>
+                                    <th class="col-open-action">ACTION</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedCostTableScroll">
+                        <table id="tblClosedCosting" class="mr-open-table">
+                            <caption class="is-hidden">Closed maintenance costing</caption>
+                            <tbody id="tblClosedCostingBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="paginator" id="paginator-tblClosedCosting"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-status-pill is-completed">Costed</b> cost posted to ledger</span>
+                    <span><b class="mr-closed-view">ViewReport</b> opens the costing report for that request</span>
+                </div>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnClosedCostBack">Back to Costing (Finance)</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="costing" id="panelCosting">
+            <div class="mr-finance-role">
+                <span class="mr-finance-icon" aria-hidden="true"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+                <span class="mr-finance-title">Finance</span>
+                <span class="mr-finance-note">Enters rates &amp; charges against the items the technician recorded.</span>
+                <span class="mr-finance-ok">Visible on rights basis.</span>
+            </div>
+            <ol class="mr-finance-steps">
+                <li class="mr-finance-step is-done"><span class="mr-finance-no"><i class="fa-solid fa-check"></i></span> Request Raised</li>
+                <li class="mr-finance-line"></li>
+                <li class="mr-finance-step is-done"><span class="mr-finance-no"><i class="fa-solid fa-check"></i></span> Assigned</li>
+                <li class="mr-finance-line"></li>
+                <li class="mr-finance-step is-done"><span class="mr-finance-no"><i class="fa-solid fa-check"></i></span> Closed (items)</li>
+                <li class="mr-finance-line"></li>
+                <li class="mr-finance-step is-current"><span class="mr-finance-no">4</span> Costing</li>
+            </ol>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot"></span> Maintenance Costing</h2>
+                    <span class="mr-badge-await">AWAITING COST</span>
+                </div>
+
+                <div class="mr-cost-cards">
+                    <section class="mr-cost-panel-card" aria-labelledby="mrCostCardRefTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardRefTitle">Reference</h3>
+                                <p class="mr-cost-panel-card__sub">Read-only — carried from closure</p>
+                            </div>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="txtCostRequestNo">Request No</label>
+                                <input type="text" id="txtCostRequestNo" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtCostMachine">Machine</label>
+                                <input type="text" id="txtCostMachine" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtCostClosedBy">Closed By / On</label>
+                                <input type="text" id="txtCostClosedBy" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="ddlCostCentre">Cost Centre</label>
+                                <select id="ddlCostCentre" class="mr-control">
+                                    <option value="Machine Shop (CC-110)" selected>Machine Shop (CC-110)</option>
+                                    <option value="Tool Room (CC-120)">Tool Room (CC-120)</option>
+                                    <option value="Utility (CC-130)">Utility (CC-130)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="mr-cost-panel-card mr-cost-panel-card--parts" aria-labelledby="mrCostCardPartsTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardPartsTitle">Spare parts costing</h3>
+                                <p class="mr-cost-panel-card__sub">Items &amp; qty locked from closure; enter rate</p>
+                            </div>
+                        </div>
+                        <div class="mr-cost-parts-grid">
+                            <div class="mr-cost-parts-scroll table-wrapper" id="mrCostPartsScroll">
+                                <table id="tblCostParts">
+                                    <colgroup>
+                                        <col style="width:46px">
+                                        <col style="width:130px">
+                                        <col>
+                                        <col style="width:100px">
+                                        <col class="col-cost-uom">
+                                        <col style="width:110px">
+                                        <col style="width:120px">
+                                        <col class="col-del">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>#</th>
+                                            <th>ITEM CODE</th>
+                                            <th>ITEM NAME</th>
+                                            <th class="num">QTY USED</th>
+                                            <th class="col-cost-uom">UNIT</th>
+                                            <th class="num">RATE (₹)</th>
+                                            <th class="num">AMOUNT (₹)</th>
+                                            <th class="col-del" aria-label="Remove row"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tblCostBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p class="mr-spare-note">Rate defaults to the item&rsquo;s <b>store valuation</b>; Finance can override per request.</p>
+                    </section>
+
+                    <section class="mr-cost-panel-card" aria-labelledby="mrCostCardLabourTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardLabourTitle">Labour &amp; other charges</h3>
+                                <p class="mr-cost-panel-card__sub">Hours from closure; enter rates and external charges</p>
+                            </div>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="txtCostManHours">Man-hours (from closure)</label>
+                                <input type="text" id="txtCostManHours" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtLabourRate">Labour Rate (/hr)</label>
+                                <input type="text" id="txtLabourRate" class="mr-control" inputmode="decimal" maxlength="10" autocomplete="off">
+                            </div>
+                            <div>
+                                <label for="txtVendorCharge">Vendor / AMC Charge (₹)</label>
+                                <input type="text" id="txtVendorCharge" class="mr-control" inputmode="decimal" maxlength="12" autocomplete="off">
+                            </div>
+                            <div>
+                                <label for="txtMiscCharge">Other / Misc (₹)</label>
+                                <input type="text" id="txtMiscCharge" class="mr-control" inputmode="decimal" maxlength="12" autocomplete="off">
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="mr-cost-panel-card mr-cost-panel-card--signoff" aria-labelledby="mrCostCardSignoffTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardSignoffTitle">Finance sign-off</h3>
+                                <p class="mr-cost-panel-card__sub">GL account, approver, and cost summary</p>
+                            </div>
+                        </div>
+                        <div class="mr-cost-sign">
+                            <div>
+                                <div class="mr-grid-2">
+                                    <div>
+                                        <label for="ddlGlAccount">GL / Expense Account</label>
+                                        <select id="ddlGlAccount" class="mr-control">
+                                            <option value="">— Select GL / expense account —</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="ddlApprovedBy">Approved By <span class="req">*</span></label>
+                                        <select id="ddlApprovedBy" class="mr-control is-placeholder">
+                                            <option value="">— Select approver —</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <p class="mr-close-note" style="text-align:left">On post, cost posts to the machine's maintenance cost ledger and the request moves to Closed – Costed. Stock was already reduced at closure; this step values it.</p>
+                            </div>
+                            <aside class="mr-cost-box" aria-label="Cost summary">
+                                <div class="mr-cost-line"><span>Spare Parts</span><strong id="mrSumParts">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Labour</span><strong id="mrSumLabour">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Vendor / AMC</span><strong id="mrSumVendor">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Other</span><strong id="mrSumOther">₹ 0.00</strong></div>
+                                <div class="mr-cost-total"><span>Total Maintenance Cost</span><strong id="mrSumTotal">₹ 0.00</strong></div>
+                            </aside>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnCostDraft">Save Draft</button>
+                    <button type="button" class="mr-btn mr-btn-teal" id="btnPostCost">Post Cost to Ledger</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-card mr-panel is-hidden" data-panel="report" id="panelReport">
+            <div class="mr-card-head">
+                <h2><span class="mr-title-dot"></span> Cost &amp; Stock Report</h2>
+                <span class="mr-status">OPEN</span>
+            </div>
+            <div class="mr-kicker">
+                <span class="mr-kicker-no">4</span>
+                <strong>CONSUMPTION</strong>
+                <span>— cost and stock used on maintenance requests</span>
+            </div>
+            <div class="mr-report-bar">
+                <div class="mr-grid" style="flex:1">
+                    <div>
+                        <label for="txtReportFrom">From</label>
+                        <div class="mr-date">
+                            <input type="text" id="txtReportFrom" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="date" id="txtReportFromNative" class="mr-date-native" tabindex="-1" aria-label="Open from calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="txtReportTo">To</label>
+                        <div class="mr-date">
+                            <input type="text" id="txtReportTo" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="date" id="txtReportToNative" class="mr-date-native" tabindex="-1" aria-label="Open to calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="ddlReportMachine">Machine</label>
+                        <select id="ddlReportMachine" class="mr-control is-placeholder">
+                            <option value="">All machines</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="mr-actions" style="justify-content:flex-start;margin-top:4px">
+                <button type="button" class="mr-btn mr-btn-primary" id="btnShowReport">Show Report</button>
+            </div>
+            <p class="mr-report-meta" id="mrReportCount">0 requests</p>
+            <div class="mr-table-wrap">
+                <table id="tblReport">
+                    <thead>
+                        <tr>
+                            <th>Request No</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Machine</th>
+                            <th>Status</th>
+                            <th class="num">Parts</th>
+                            <th class="num">Labour</th>
+                            <th class="num">Other</th>
+                            <th class="num">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tblReportBody"></tbody>
+                </table>
+                <p class="mr-empty" id="mrReportEmpty">No requests in this range. Submit a request, then open this report again.</p>
+            </div>
+        </section>
+    </div>
+</div>
+
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-6"></script>
