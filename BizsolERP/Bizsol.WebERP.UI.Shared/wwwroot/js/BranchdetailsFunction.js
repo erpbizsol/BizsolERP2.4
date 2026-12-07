@@ -64,9 +64,9 @@ const BranchDetailsFunction = {
     _allowOperationsPromise: null,
     _allowOperationsCompanyCode: null,
     /**
-     * Common function — fetches AllowEdit/AllowNew/AllowDelete for the current company from the
-     * AllowOperationsInBranch API. Response is cached per company code, so the API is called only
-     * once; any change to how this is fetched only needs to be made here.
+     * Common function — fetches AllowEdit/AllowNew/AllowDelete/AllowVerify for the current company
+     * from the AllowOperationsInBranch API. Response is cached per company code, so the API is
+     * called only once; any change to how this is fetched only needs to be made here.
      */
     getAllowOperationsInBranch: function getAllowOperationsInBranch() {
         let authKey = JSON.parse(sessionStorage.getItem('authKey') || '{}');
@@ -105,6 +105,11 @@ const BranchDetailsFunction = {
     AllowDelete: function AllowDelete() {
         return this.getAllowOperationsInBranch().then(function (allowInfo) {
             return ((allowInfo && allowInfo.AllowDelete) || '').toString().toUpperCase() === 'Y';
+        });
+    },
+    AllowVerify: function AllowVerify() {
+        return this.getAllowOperationsInBranch().then(function (allowInfo) {
+            return ((allowInfo && allowInfo.AllowVerify) || '').toString().toUpperCase() === 'Y';
         });
     },
     /**

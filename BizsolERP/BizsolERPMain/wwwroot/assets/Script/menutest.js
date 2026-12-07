@@ -10,6 +10,7 @@ var _FAV_COLLAPSE_KEY = 'sidebarFavouritesCollapsed';
 
 $(document).ready(function () {
         bindMenu();
+        bindUserProfileImageModalPreview();
 });
 
 
@@ -43,8 +44,38 @@ function bindMenu() {
         });
 }
 
+function isBizSolMenuUserFromSession() {
+    try {
+        var details = JSON.parse(sessionStorage.getItem('UserDetails') || '[]');
+        var row = Array.isArray(details) ? details[0] : details;
+        var v = String((row && (row.IsBizSolUser || row.isBizSolUser)) || '').trim().toUpperCase();
+        return v === 'Y' || v === 'YES';
+    } catch (e) {
+        return false;
+    }
+}
+
+function isAdminToolsMenuItem(item) {
+    if (!item) return false;
+    var form = String(item.FormToOpen || item.DotNetFormToOpen || '').toLowerCase();
+    var desp = String(item.ModuleDesp || item.ModuleDescription || item.MenuName || '').toLowerCase().replace(/\s+/g, ' ');
+    return form.indexOf('admintools') !== -1
+        || desp.indexOf('administrative tool') !== -1
+        || desp.indexOf('admin tool') !== -1;
+}
+
+function hideAdminToolsForNonBizsol(items) {
+    if (isBizSolMenuUserFromSession() || !items) return items;
+    var list = [];
+    $.each(items, function (_, item) {
+        if (item && !isAdminToolsMenuItem(item)) list.push(item);
+    });
+    return list;
+}
+
 function loadMenuAfterUserDetails(baseUrl) {
             MenuService.GetMenuList(_menuUserID).then(function (value) {
+                value = hideAdminToolsForNonBizsol(value);
                 _menuAllItems = value;
 
                 // Load favourites first, then render menu
@@ -997,4 +1028,39 @@ function bindUserProfileImage() {
             applyUserProfileImageSrc(extractUserImageSrc(data));
         })
         .catch(function () { });
+}
+
+function openUserProfileImageModal() {
+    var avatar = document.getElementById('ERPUserProfileImage');
+    if (!avatar || !avatar.src) return;
+
+    var modalImg = document.getElementById('erpUserProfileImageModalImg');
+    var modalTitle = document.getElementById('erpUserProfileImageModalLabel');
+    var modalEl = document.getElementById('erpUserProfileImageModal');
+    if (!modalImg || !modalEl) return;
+
+    modalImg.src = avatar.src;
+    modalImg.alt = avatar.alt || 'User profile photo';
+
+    if (modalTitle) {
+        var nameEl = document.getElementById('ERPProfileUserName');
+        var nameText = nameEl ? (nameEl.textContent || '').trim() : '';
+        modalTitle.textContent = nameText || 'Profile';
+    }
+
+    if (window.bootstrap && bootstrap.Modal) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+
+function bindUserProfileImageModalPreview() {
+    var btn = document.querySelector('.header-profile-btn');
+    if (!btn || btn.dataset.profileDblBound === '1') return;
+    btn.dataset.profileDblBound = '1';
+
+    btn.addEventListener('dblclick', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openUserProfileImageModal();
+    });
 }

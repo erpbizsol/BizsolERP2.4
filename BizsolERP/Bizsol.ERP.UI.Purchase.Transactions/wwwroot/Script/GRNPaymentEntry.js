@@ -76,8 +76,10 @@ let gpaPoListCache = [];
 let gpaPoListPartyCodeCache = '';
 /** Cached GetBillDetails rows for current party — PO pick binds Category / Project / Sub project. */
 let gpaPartyBillRowsCache = [];
-/** Cached from GetProjectCategory — header Payment for + bill row Category. */
+/** Cached from GetProjectCategory — bill row Budget Category when Pay to party. */
 let gpaProjectCategoryCache = [];
+/** Cached from ExpenseGroupMaster (Code, Desp) — bill row Expense Group when Employee. */
+let gpaExpenseGroupCache = [];
 /** Cached from GetWorkType — header Work type dropdown. */
 let gpaWorkTypeListCache = [];
 /** Cached from GetMarketingManMaster — employee dropdown. */
@@ -268,7 +270,7 @@ function gpaSelectedHistoryPoNo() {
 function gpaFormatNarrationAmount(val) {
     const n = parseFloat(String(val ?? '').replace(/,/g, ''));
     if (isNaN(n)) return '0';
-    return Math.round(n).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    return Math.round(Math.abs(n)).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
 /** PO label for narration — e.g. PO-019 */
@@ -1301,7 +1303,7 @@ async function gpaSyncFooterAttachmentFromApis(master, masterCode) {
         gpaItemHasAttachmentYes(master || {}) || gpaResolveHasAttachmentYesFromList(c);
     if (c > 0) {
         try {
-            const resp = await AttachmentControlService.GetAttachmentUploadFiles('GRNPaymentMaster', c, '', 0);
+            const resp = await AttachmentControlService.GetAttachmentUploadFiles('GRNPaymentMaster', c, '', 0, { suppressErrorToast: true });
             const rows = gpaNormalizeAttachmentApiRows(resp);
             if (rows.length > 0) gpaFormHasAttachmentYes = true;
         } catch (err) {
@@ -1494,9 +1496,12 @@ function mapGpaListRow(item) {
     const employee = empRaw !== undefined && empRaw !== null ? String(empRaw).trim() : '';
     const workType = item['Work Type'] ?? item.WorkType ?? item.workType
         ?? item.WorkTypeName ?? item.workTypeName ?? item.WorkTypeDesp ?? item.workTypeDesp ?? '';
+    const paymentFor = gpaResolvePaymentForFromMaster(item);
+    const description = String(item.Description ?? item.description ?? item.ItemDescription ?? item.itemDescription ?? '').trim();
     const rawAmt = item.Amount ?? item.amount ?? item.HeaderAmount ?? item.headerAmount
         ?? item['Total Amount'] ?? item.TotalAmount ?? item.totalAmount ?? item.amount ?? item.amount;
-    const amt = rawAmt !== undefined && rawAmt !== null && rawAmt !== '' ? Number(rawAmt) : '';
+    const amtNum = rawAmt !== undefined && rawAmt !== null && rawAmt !== '' ? Number(rawAmt) : NaN;
+    const amt = !isNaN(amtNum) ? Math.abs(amtNum) : '';
     const ref = item.RefNo ?? item.refNo ?? '';
     const label = String(entryNo || code || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const attachEntryDate = gpaResolveAttachmentEntryDate(item, ed);
@@ -1520,9 +1525,12 @@ function mapGpaListRow(item) {
         'Entry No': entryNo,
         'Entry Date': formatGpaListDate(ed),
         'Party Name': party,
+        Type: gpaPaymentTypeFromListItem(item),
         'Bank Name': bankName,
         Employee: employee,
         'Work Type': workType,
+        'Payment For': paymentFor,
+        Description: description,
         'Amount': amt,
         'Ref No': ref,
         Action: btns,
@@ -1554,7 +1562,7 @@ function gpeFmtDateDisplay(d) {
 function gpeFmtCurrency(v) {
     const n = parseFloat(String(v == null ? '' : v).replace(/,/g, ''));
     if (isNaN(n)) return '—';
-    return '\u20B9' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return '\u20B9' + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function gpeItemHasAttachmentYes(item) {
@@ -1608,10 +1616,11 @@ function BuildGpeEntryCard(rawItem) {
         ?? rawItem['Entry Date'] ?? rawItem['PO Date'] ?? rawItem.PODate ?? rawItem.pODate ?? '';
     const attachEntryDate = gpaResolveAttachmentEntryDate(rawItem, edRaw);
     const entryDate = gpeFmtDateDisplay(edRaw);
-    const amount = gpeFmtCurrency(
-        rawItem.Amount ?? rawItem.amount ?? rawItem.HeaderAmount ?? rawItem.headerAmount
-        ?? rawItem['Total Amount'] ?? rawItem.TotalAmount ?? rawItem.totalAmount ?? ''
-    );
+    const rawCardAmt = rawItem.Amount ?? rawItem.amount ?? rawItem.HeaderAmount ?? rawItem.headerAmount
+        ?? rawItem['Total Amount'] ?? rawItem.TotalAmount ?? rawItem.totalAmount ?? '';
+    const cardAmtNum = rawCardAmt !== undefined && rawCardAmt !== null && rawCardAmt !== ''
+        ? Number(rawCardAmt) : NaN;
+    const amount = gpeFmtCurrency(!isNaN(cardAmtNum) ? Math.abs(cardAmtNum) : rawCardAmt);
     const totalLvl = parseInt(rawItem.TotalLevels ?? rawItem.MaxLevel ?? 0, 10) || 0;
     const curLvlNo = parseInt(rawItem.CurrentLevelNo ?? rawItem.CurrentLevel ?? 1, 10) || 1;
     const enNum = parseInt(entryPlain, 10) || 0;
@@ -1739,9 +1748,12 @@ function gpaListEmptyTabPlaceholderRow() {
         'Entry No': '',
         'Entry Date': '',
         'Party Name': 'No payment entries in this status.',
+        Type: '',
         'Bank Name':'',
          Employee: '',
         'Work Type': '',
+        'Payment For': '',
+        Description: '',
         'Amount': '',
         'Ref No': '',
         Action: '',
@@ -1751,7 +1763,7 @@ function gpaListEmptyTabPlaceholderRow() {
 }
 
 function renderGpaListGrid() {
-    const StringFilterColumn = ['Party Name', 'Employee',"Bank Name", 'Work Type', 'Ref No'];
+    const StringFilterColumn = ['Party Name', 'Type', 'Employee', 'Bank Name', 'Work Type', 'Payment For', 'Description', 'Ref No'];
     const NumericFilterColumn = ['Entry No', 'Amount'];
     const DateFilterColumn = ['Entry Date'];
     const Button = false;
@@ -1790,7 +1802,7 @@ function renderGpaListGrid() {
         totalColumns,
         null,
         commaColumns,
-        'Search by Entry No, Party, Bank, Employee, Work Type...'
+        'Search by Entry No, Party, Type, Bank, Employee, Work Type, Payment For, Description...'
     );
 }
 
@@ -2094,6 +2106,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         loadGpaProjectListForGrid(),
         loadGpaProjectCategoryLists(),
         loadGpaWorkTypeList(),
+        loadGpaItemDescriptionList(),
     ]);
     syncGpaPartyEmployeeUI();
     setTodayDates();
@@ -2468,6 +2481,71 @@ function syncRefNoRequiredUI() {
         if (req) inp.setAttribute('required', 'required');
         else inp.removeAttribute('required');
     }
+}
+
+/** TY_GRNPaymentMaster.Type — General (default), Journal Debit, Journal Credit. */
+function gpaNormalizePaymentType(raw) {
+    const s = String(raw ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (s === 'journal debit' || s === 'journaldebit' || s === 'general debit' || s === 'generaldebit') return 'Journal Debit';
+    if (s === 'journal credit' || s === 'journalcredit' || s === 'general credit' || s === 'generalcredit') return 'Journal Credit';
+    if (!s || s === 'general') return 'General';
+    return String(raw).trim();
+}
+
+function gpaPaymentTypeValue() {
+    return gpaNormalizePaymentType(document.getElementById('ddlGpaPaymentType')?.value);
+}
+
+/** Maps normalized Type to `#ddlGpaPaymentType` option values (JournalDebit / JournalCredit). */
+function gpaPaymentTypeToDdlValue(typeOrNormalized) {
+    const n = gpaNormalizePaymentType(typeOrNormalized);
+    if (n === 'Journal Debit') return 'JournalDebit';
+    if (n === 'Journal Credit') return 'JournalCredit';
+    return 'General';
+}
+
+/** Journal Debit / Journal Credit hide bank fields. Only Journal Debit is stored as a negative Amount. */
+function gpaIsNegativeAmountPaymentType(type) {
+    const t = type || gpaPaymentTypeValue();
+    return t === 'Journal Debit' || t === 'Journal Credit';
+}
+
+function syncGpaPaymentTypeFields() {
+    const hide = gpaIsNegativeAmountPaymentType();
+    ['wrapGpaBankName', 'wrapGpaPaymentMode', 'wrapGpaRefNo'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.style.display = hide ? 'none' : '';
+    });
+}
+
+function onGpaPaymentTypeChange() {
+    syncGpaPaymentTypeFields();
+    if (gpaIsNegativeAmountPaymentType()) {
+        const inp = document.getElementById('txtRefNo');
+        if (inp) inp.removeAttribute('required');
+        const mark = document.getElementById('refNoReqMark');
+        if (mark) {
+            mark.style.display = 'none';
+            mark.setAttribute('aria-hidden', 'true');
+        }
+    } else {
+        syncRefNoRequiredUI();
+    }
+}
+
+function gpaBindPaymentTypeOnMaster(master) {
+    const ddl = document.getElementById('ddlGpaPaymentType');
+    if (!ddl) return;
+    const raw = master?.Type ?? master?.type ?? master?.PaymentType ?? master?.paymentType ?? '';
+    const ddlVal = gpaPaymentTypeToDdlValue(raw);
+    ddl.value = [...ddl.options].some(o => o.value === ddlVal) ? ddlVal : 'General';
+    syncGpaPaymentTypeFields();
+    if (!gpaIsNegativeAmountPaymentType()) syncRefNoRequiredUI();
+}
+
+function gpaPaymentTypeFromListItem(item) {
+    const raw = item?.Type ?? item?.type ?? item?.PaymentType ?? item?.paymentType ?? '';
+    return gpaNormalizePaymentType(raw);
 }
 
 function gpaWorkTypeNameFromRow(w) {
@@ -3022,8 +3100,22 @@ function gpaApplyPoListToAllDropdowns(resetSelection) {
 }
 
 /** Category display — flat CategoryName (USP) then CategoryMaster / CategoryDesc (GetPOWISELIST). */
+function gpaRowExpenseGroupCode(r) {
+    if (!r || typeof r !== 'object') return 0;
+    const eg = r.ExpenseGroupMaster_Code ?? r.expenseGroupMaster_Code
+        ?? r.ExpenseGroup_Code ?? r.expenseGroup_Code;
+    const n = parseInt(String(eg ?? '0'), 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 function gpaCategoryNameFromRecord(r) {
     if (!r || typeof r !== 'object') return '';
+    const egName = r.ExpenseGroupDesp ?? r.expenseGroupDesp
+        ?? r.ExpenseGroupName ?? r.expenseGroupName ?? '';
+    if ((gpaRowExpenseGroupCode(r) > 0 || !isGpaPartyMode())
+        && egName !== undefined && egName !== null && String(egName).trim() !== '') {
+        return String(egName).trim();
+    }
     const flat = r.CategoryName ?? r.categoryName
         ?? r.CategoryDesc ?? r.categoryDesc
         ?? r.CategoryDescription ?? r.categoryDescription ?? '';
@@ -3053,6 +3145,8 @@ function gpaPoCodeFromRecord(r) {
 
 function gpaCategoryCodeFromRecord(r) {
     if (!r || typeof r !== 'object') return '';
+    const egCode = gpaRowExpenseGroupCode(r);
+    if (egCode > 0 && !isGpaPartyMode()) return String(egCode);
     const cm = r.CategoryMaster ?? r.categoryMaster;
     if (cm && typeof cm === 'object') {
         const v = cm.Code ?? cm.code ?? cm.CategoryMaster_Code ?? cm.categoryMaster_Code
@@ -3095,12 +3189,17 @@ function gpaResolveCategoryCodeFromRow(r) {
 }
 
 function gpaResolveCategoryNameFromRow(r) {
-    return gpaCategoryNameFromRecord(r);
+    const direct = gpaCategoryNameFromRecord(r);
+    if (isGpaPartyMode()) return direct;
+    if (direct && gpaExpenseGroupCodeFromDesp(direct)) return direct;
+    const fromCode = gpaLookupExpenseGroupDesp(gpaCategoryCodeFromRecord(r));
+    return fromCode || direct;
 }
 
 function gpaResolvePaymentForFromMaster(master) {
     if (!master || typeof master !== 'object') return '';
-    const v = master.PaymentFor ?? master.paymentFor ?? master.PaymentForName ?? master.paymentForName ?? '';
+    const v = master['Payment For'] ?? master.PaymentFor ?? master.paymentFor ?? master.paymentfor
+        ?? master.PaymentForName ?? master.paymentForName ?? '';
     return v !== undefined && v !== null ? String(v).trim().substring(0, 200) : '';
 }
 
@@ -3133,6 +3232,28 @@ function gpaResolveWorkTypeForPrint(master, listRow, listRows) {
         }
     }
     return name;
+}
+
+function gpaResolveDescriptionForPrint(master, listRow, listRows) {
+    const sources = [];
+    if (master && typeof master === 'object') sources.push(master);
+    if (listRow && typeof listRow === 'object') sources.push(listRow);
+    if (Array.isArray(listRows)) {
+        for (let i = 0; i < listRows.length; i++) sources.push(listRows[i]);
+    }
+    for (let j = 0; j < sources.length; j++) {
+        const d = String(
+            sources[j].Description ?? sources[j].description
+            ?? sources[j].ItemDescription ?? sources[j].itemDescription ?? ''
+        ).trim();
+        if (d) return d;
+    }
+    const el = document.getElementById('txtItemDescription');
+    if (el) {
+        const live = String(el.value || '').trim();
+        if (live) return live;
+    }
+    return '';
 }
 
 function gpaDdlCodeFromCacheItem(item, codeKeys, textKeys) {
@@ -3300,30 +3421,128 @@ function gpaRefreshAllBillRowBillDropdowns(keepSaved) {
     });
 }
 
+function gpaAllocationCategoryLabel() {
+    return isGpaPartyMode() ? 'Budget Category' : 'Expense Group';
+}
+
+function gpaExpenseGroupCodeFromRow(g) {
+    if (!g || typeof g !== 'object') return '';
+    const code = g.Code ?? g.code ?? '';
+    return code !== undefined && code !== null ? String(code).trim() : '';
+}
+
+function gpaExpenseGroupDespFromRow(g) {
+    if (!g || typeof g !== 'object') return '';
+    const desp = g.Desp ?? g.desp ?? g.Name ?? g.name ?? g.ExpenseGroupName ?? g.expenseGroupName ?? '';
+    return desp !== undefined && desp !== null ? String(desp).trim() : '';
+}
+
+function gpaLookupExpenseGroupDesp(code) {
+    if (code === undefined || code === null || `${code}`.trim() === '' || `${code}`.trim() === '0') return '';
+    const cs = String(code).trim();
+    for (let i = 0; i < (gpaExpenseGroupCache || []).length; i++) {
+        const g = gpaExpenseGroupCache[i];
+        if (gpaExpenseGroupCodeFromRow(g) === cs) return gpaExpenseGroupDespFromRow(g);
+    }
+    return '';
+}
+
+function gpaExpenseGroupCodeFromDesp(desp) {
+    const text = String(desp ?? '').trim();
+    if (!text) return 0;
+    for (let i = 0; i < (gpaExpenseGroupCache || []).length; i++) {
+        const g = gpaExpenseGroupCache[i];
+        if (gpaExpenseGroupDespFromRow(g) === text) return parseInt(gpaExpenseGroupCodeFromRow(g), 10) || 0;
+    }
+    return 0;
+}
+
+function gpaSelectCategoryOption(sel, savedName, savedCode) {
+    const name = String(savedName || '').trim();
+    const code = String(savedCode || '').trim();
+    if (code && code !== '0') {
+        const byCode = [...sel.options].find(function (o) {
+            return String(o.dataset.catCode || '') === code || o.value === code;
+        });
+        if (byCode) {
+            sel.value = byCode.value;
+            return;
+        }
+    }
+    if (!name) return;
+    const byName = [...sel.options].find(function (o) {
+        return o.value === name || o.text === name || String(o.dataset.catName || '') === name;
+    });
+    if (byName) {
+        sel.value = byName.value;
+        return;
+    }
+    /* Employee column is only ExpenseGroupMaster (Code, Desp). Do not inject a budget category name. */
+    if (!isGpaPartyMode()) return;
+    const opt = new Option(name, name);
+    if (code && code !== '0') opt.dataset.catCode = code;
+    opt.dataset.catName = name;
+    sel.add(opt);
+    sel.value = opt.value;
+}
+
 function gpaFillCategorySelectOptions(sel, selectedCategoryName, selectedCategoryCode) {
     if (!sel) return;
     const savedName = selectedCategoryName !== undefined && selectedCategoryName !== null
         ? String(selectedCategoryName).trim() : '';
     const savedCode = selectedCategoryCode !== undefined && selectedCategoryCode !== null
         ? String(selectedCategoryCode).trim() : '';
-    sel.innerHTML = '<option value="">-- Category --</option>';
-    (gpaProjectCategoryCache || []).forEach(cat => {
-        const opt = document.createElement('option');
-        const code = gpaCategoryCodeFromRecord(cat) || gpaDdlCodeFromCacheItem(cat, GPA_CAT_CODE_KEYS, GPA_CAT_TEXT_KEYS);
-        let catName = gpaCategoryNameFromRecord(cat);
-        if (!catName && code) catName = gpaLookupCategoryLabel(code) || String(code);
-        if (!catName) return;
-        opt.value = catName;
-        opt.text = catName;
-        if (code) opt.dataset.catCode = code;
-        sel.appendChild(opt);
-    });
-    if (savedName && ![...sel.options].some(o => o.value === savedName)) {
-        const opt = new Option(savedName, savedName);
-        if (savedCode) opt.dataset.catCode = savedCode;
-        sel.add(opt);
+    const expenseMode = !isGpaPartyMode();
+    sel.innerHTML = '<option value="">-- ' + (expenseMode ? 'Expense Group' : 'Budget Category') + ' --</option>';
+    if (expenseMode) {
+        (gpaExpenseGroupCache || []).forEach(function (g) {
+            const code = gpaExpenseGroupCodeFromRow(g);
+            const desp = gpaExpenseGroupDespFromRow(g);
+            if (!code && !desp) return;
+            const opt = document.createElement('option');
+            opt.value = code || desp;
+            opt.text = desp || code;
+            if (code) opt.dataset.catCode = code;
+            if (desp) opt.dataset.catName = desp;
+            sel.appendChild(opt);
+        });
+    } else {
+        (gpaProjectCategoryCache || []).forEach(cat => {
+            const opt = document.createElement('option');
+            const code = gpaCategoryCodeFromRecord(cat) || gpaDdlCodeFromCacheItem(cat, GPA_CAT_CODE_KEYS, GPA_CAT_TEXT_KEYS);
+            let catName = gpaCategoryNameFromRecord(cat);
+            if (!catName && code) catName = gpaLookupCategoryLabel(code) || String(code);
+            if (!catName) return;
+            opt.value = catName;
+            opt.text = catName;
+            opt.dataset.catName = catName;
+            if (code) opt.dataset.catCode = code;
+            sel.appendChild(opt);
+        });
     }
-    if (savedName) sel.value = savedName;
+    gpaSelectCategoryOption(sel, savedName, savedCode);
+}
+
+function gpaSyncAllocationCategoryLabels() {
+    const label = gpaAllocationCategoryLabel();
+    const th = document.getElementById('thGpaBudgetCategory');
+    if (th) th.innerHTML = label + ' <span class="req" aria-hidden="true">*</span>';
+    const modalLbl = document.getElementById('lblGpaAddBillCategory');
+    if (modalLbl) modalLbl.innerHTML = label + ' <span class="req">*</span>';
+}
+
+function gpaRefreshCategoryDropdowns(keepSaved) {
+    document.querySelectorAll('#billTbody tr.bill-row .inp-category-ddl').forEach(function (sel) {
+        const name = keepSaved === false ? '' : gpaCategoryNameFromSelect(sel);
+        const code = keepSaved === false ? '' : gpaCatCodeFromSelect(sel);
+        gpaFillCategorySelectOptions(sel, name, code);
+    });
+    const modalSel = document.getElementById('gpaAddBillModalCategory');
+    if (modalSel) {
+        const name = keepSaved === false ? '' : gpaCategoryNameFromSelect(modalSel);
+        const code = keepSaved === false ? '' : gpaCatCodeFromSelect(modalSel);
+        gpaFillCategorySelectOptions(modalSel, name, code);
+    }
 }
 
 function initBillRowPoCategorySelects(tr) {
@@ -3367,6 +3586,141 @@ function gpaPaymentForForSave() {
     return String(el.value ?? '').trim().substring(0, 200);
 }
 
+// ── Item Description: Select2 combo (search + clear + type-to-add), same control as PO "Bill To" ──
+// Values come from GetDescription; a typed new value is added to the dropdown and saved with the entry.
+let gpaItemDescriptionCache = [];
+let gpaItemDescLoading = false;
+
+function gpaDescriptionTextFromRow(r) {
+    if (r == null) return '';
+    if (typeof r === 'string') return r.trim();
+    const v = r.Description ?? r.description ?? r.Desp ?? r.desp ?? r.Name ?? r.name ?? '';
+    return String(v ?? '').trim();
+}
+
+function gpaItemDescNorm(v) {
+    return String(v ?? '').replace(/\s+/g, ' ').trim().substring(0, 200);
+}
+
+function gpaItemDescIsSelect2(el) {
+    return !!(el && window.jQuery && window.jQuery.fn && window.jQuery.fn.select2 && window.jQuery(el).data('select2'));
+}
+
+/** Server values (+ optional extra) — unique (case-insensitive) and sorted. */
+function gpaGetItemDescriptionItems(extra) {
+    const seen = new Set();
+    const items = [];
+    (gpaItemDescriptionCache || []).concat(extra ? [extra] : []).forEach(t => {
+        const s = gpaItemDescNorm(t);
+        if (!s) return;
+        const k = s.toLowerCase();
+        if (seen.has(k)) return;
+        seen.add(k);
+        items.push(s);
+    });
+    items.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    return items;
+}
+
+/** Rebuild <option>s = server list + the value currently chosen (unsaved typed values drop out once replaced). */
+function gpaRefreshItemDescriptionOptions(selectedValue) {
+    const el = document.getElementById('txtItemDescription');
+    if (!el) return;
+    const cur = gpaItemDescNorm(selectedValue !== undefined ? selectedValue : el.value);
+    const items = gpaGetItemDescriptionItems(cur);
+    el.innerHTML = '';
+    el.appendChild(new Option('', ''));
+    items.forEach(s => el.appendChild(new Option(s, s)));
+    el.value = cur;
+    if (gpaItemDescIsSelect2(el)) window.jQuery(el).trigger('change.select2');
+}
+
+/** Select a value (adds it to the dropdown if it is new). Empty string clears. */
+function gpaSetItemDescriptionValue(text) {
+    const el = document.getElementById('txtItemDescription');
+    if (!el) return;
+    const s = gpaItemDescNorm(text);
+    const existing = gpaGetItemDescriptionItems().find(x => x.toLowerCase() === s.toLowerCase());
+    gpaRefreshItemDescriptionOptions(existing || s);
+}
+
+function gpaInitItemDescriptionCombo() {
+    const el = document.getElementById('txtItemDescription');
+    if (!el || gpaItemDescIsSelect2(el)) return;
+    const $ = window.jQuery;
+    if (!$ || !$.fn || !$.fn.select2) return; /* plain <select> still works with the "+" button */
+    $(el).select2({
+        placeholder: 'Type or select item description',
+        allowClear: true,
+        width: '100%',
+        tags: true,
+        selectOnClose: true,
+        dropdownParent: $('body'),
+        createTag: function (params) {
+            const t = gpaItemDescNorm(params.term);
+            if (!t) return null;
+            const exists = gpaGetItemDescriptionItems().some(x => x.toLowerCase() === t.toLowerCase());
+            return exists ? null : { id: t, text: t, newTag: true };
+        },
+        templateResult: function (d) {
+            if (d && d.newTag) return $('<span></span>').text('Add "' + d.text + '"');
+            return d.text;
+        }
+    });
+    /* After a pick / clear: keep only server values + the current one in the list */
+    $(el).on('select2:select select2:clear', function () {
+        setTimeout(function () { gpaRefreshItemDescriptionOptions(); }, 0);
+    });
+    /* List still empty (first load failed / pending) — fetch when the user opens it */
+    $(el).on('select2:opening', function () {
+        if (!(gpaItemDescriptionCache || []).length && !gpaItemDescLoading) {
+            loadGpaItemDescriptionList();
+        }
+    });
+}
+
+async function loadGpaItemDescriptionList() {
+    if (!document.getElementById('txtItemDescription')) return;
+    gpaInitItemDescriptionCombo();
+    gpaItemDescLoading = true;
+    try {
+        /* Direct call is the fallback when a cached older service file has no GetDescription yet. */
+        const result = typeof GRNPaymentApprovalService.GetDescription === 'function'
+            ? await GRNPaymentApprovalService.GetDescription()
+            : await promiseAjaxCallApi.CallAPI('GET', UrlService.API_ENDPOINT_GRNPaymentEntry + '/GetDescription', null);
+        gpaItemDescriptionCache = normalizeApiRows(result).map(gpaDescriptionTextFromRow).filter(Boolean);
+    } catch (e) {
+        console.error('loadGpaItemDescriptionList', e);
+    } finally {
+        gpaItemDescLoading = false;
+    }
+    gpaRefreshItemDescriptionOptions();
+}
+
+/** Remember a (saved) value in the dropdown list. */
+function gpaAddItemDescriptionToCache(text) {
+    const s = gpaItemDescNorm(text);
+    if (!s) return;
+    if (!(gpaItemDescriptionCache || []).some(x => String(x).toLowerCase() === s.toLowerCase())) {
+        gpaItemDescriptionCache.push(s);
+    }
+}
+
+function gpaItemDescriptionForSave() {
+    const el = document.getElementById('txtItemDescription');
+    if (!el) return '';
+    return gpaItemDescNorm(el.value);
+}
+
+function gpaBindItemDescriptionOnMaster(master) {
+    const el = document.getElementById('txtItemDescription');
+    if (!el) return;
+    const v = master?.Description ?? master?.description ?? master?.ItemDescription ?? master?.itemDescription ?? '';
+    const s = gpaItemDescNorm(v);
+    gpaAddItemDescriptionToCache(s);
+    gpaSetItemDescriptionValue(s);
+}
+
 /** PONo text from selected option — no cross-call to gpaPoCodeFromSelect (avoids stack overflow). */
 function gpaPoNoTextFromSelectOption(sel) {
     if (!sel) return '';
@@ -3391,6 +3745,11 @@ function gpaPoNoFromSelect(sel) {
 
 function gpaCategoryNameFromSelect(sel) {
     if (!sel) return '';
+    const opt = sel.selectedOptions?.[0];
+    const fromDs = opt?.dataset?.catName;
+    if (fromDs !== undefined && fromDs !== null && String(fromDs).trim() !== '') return String(fromDs).trim();
+    const text = String(opt?.text ?? '').trim();
+    if (text && text.indexOf('--') !== 0) return text;
     return String(sel.value ?? '').trim();
 }
 
@@ -3411,6 +3770,10 @@ function gpaPoCodeFromPoNo(poNo) {
 function gpaCatCodeFromCategoryName(catName) {
     const text = String(catName ?? '').trim();
     if (!text) return 0;
+    if (!isGpaPartyMode()) {
+        const eg = gpaExpenseGroupCodeFromDesp(text);
+        if (eg) return eg;
+    }
     for (let i = 0; i < (gpaProjectCategoryCache || []).length; i++) {
         const cat = gpaProjectCategoryCache[i];
         const name = gpaCategoryNameFromRecord(cat);
@@ -3441,6 +3804,10 @@ function gpaCatCodeFromSelect(sel) {
     if (fromDs !== undefined && fromDs !== null && `${fromDs}`.trim() !== '') {
         return parseInt(fromDs, 10) || 0;
     }
+    if (!isGpaPartyMode()) {
+        const fromVal = parseInt(String(sel.value ?? '').trim(), 10);
+        if (Number.isFinite(fromVal) && fromVal > 0 && gpaLookupExpenseGroupDesp(fromVal)) return fromVal;
+    }
     return gpaCatCodeFromCategoryName(gpaCategoryNameFromSelect(sel));
 }
 
@@ -3458,6 +3825,10 @@ function gpaLookupPoNoLabel(code) {
 function gpaLookupCategoryLabel(code) {
     if (code === undefined || code === null || `${code}`.trim() === '') return '';
     const cs = String(code).trim();
+    if (!isGpaPartyMode()) {
+        const eg = gpaLookupExpenseGroupDesp(cs);
+        if (eg) return eg;
+    }
     for (let i = 0; i < (gpaProjectCategoryCache || []).length; i++) {
         const cat = gpaProjectCategoryCache[i];
         const c = gpaCategoryCodeFromRecord(cat) || gpaDdlCodeFromCacheItem(cat, GPA_CAT_CODE_KEYS, GPA_CAT_TEXT_KEYS);
@@ -3512,6 +3883,16 @@ async function reloadGpaPoListForCurrentParty(resetSelection, partyCode) {
     gpaApplyPoListToAllDropdowns(resetSelection === true);
 }
 
+async function loadGpaExpenseGroupList() {
+    try {
+        const result = await GRNPaymentApprovalService.GetExpenseGroupList();
+        gpaExpenseGroupCache = normalizeApiRows(result);
+    } catch (e) {
+        console.error('loadGpaExpenseGroupList', e);
+        gpaExpenseGroupCache = [];
+    }
+}
+
 async function loadGpaProjectCategoryLists() {
     try {
         const result = await GRNPaymentApprovalService.GetProjectCategory();
@@ -3520,6 +3901,7 @@ async function loadGpaProjectCategoryLists() {
         console.error('loadGpaProjectCategoryLists', e);
         gpaProjectCategoryCache = [];
     }
+    await loadGpaExpenseGroupList();
 }
 
 function isGpaPartyMode() {
@@ -3570,6 +3952,8 @@ function syncGpaPartyEmployeeUI() {
         payAmtMark.style.display = 'inline';
         payAmtMark.setAttribute('aria-hidden', 'false');
     }
+    gpaSyncAllocationCategoryLabels();
+    gpaRefreshCategoryDropdowns(true);
     gpaRefreshAllBillRowsPayableEditable();
 }
 
@@ -3726,7 +4110,7 @@ function billRowTemplate() {
         <select class="form-control form-control-sm inp-bill-ddl" style="min-width:100px;"><option value="">-- Bill No --</option></select>
     </td>
     <td><select class="form-control form-control-sm inp-po-ddl" style="min-width:100px;"><option value="">-- PO No --</option></select></td>
-    <td><select class="form-control form-control-sm inp-category-ddl" style="min-width:100px;"><option value="">-- Category --</option></select></td>
+    <td><select class="form-control form-control-sm inp-category-ddl" style="min-width:100px;"><option value="">-- Select --</option></select></td>
     <td><select class="form-control form-control-sm inp-project-ddl" style="min-width:140px;"><option value="">-- Project --</option></select></td>
     <td><select class="form-control form-control-sm inp-subproject-ddl" style="min-width:140px;"><option value="">-- Sub project --</option></select></td>
     <td><input type="date" class="form-control form-control-sm inp-bill-date" autocomplete="off"></td>
@@ -3784,10 +4168,12 @@ function initBillRowProjectSelects(tr) {
     sp.innerHTML = '<option value="">-- Sub project --</option>';
 }
 
-async function fillSubProjectOptionsForRow(tr, projectCode) {
+async function fillSubProjectOptionsForRow(tr, projectCode, opts) {
+    opts = opts || {};
     const sp = tr.querySelector('.inp-subproject-ddl');
     if (!sp) return;
-    const prev = sp.value;
+    const preserveSelection = opts.preserveSelection === true;
+    const prev = preserveSelection ? sp.value : '';
     sp.innerHTML = '<option value="">-- Sub project --</option>';
     const pc = projectCode !== undefined && projectCode !== null ? String(projectCode).trim() : '';
     if (!pc) return;
@@ -3802,7 +4188,16 @@ async function fillSubProjectOptionsForRow(tr, projectCode) {
             opt.text = s.SubProjectName ?? s.subProjectName ?? s.SubProjectDesp ?? s.subProjectDesp ?? s.Name ?? s.name ?? opt.value;
             sp.appendChild(opt);
         });
-        if (prev && [...sp.options].some(o => o.value === prev)) sp.value = prev;
+        if (preserveSelection && prev && [...sp.options].some(o => o.value === prev)) {
+            sp.value = prev;
+        } else if (opts.autoSelectSingle !== false && subs.length === 1) {
+            const only = subs[0];
+            const onlyCode = only.SubProjectMaster_Code ?? only.subProjectMaster_Code ?? only.Code ?? only.code
+                ?? only.SubProject_Code ?? only.subProject_Code ?? only.F_SubProjectMaster_Code ?? only.f_SubProjectMaster_Code ?? '';
+            if (onlyCode !== undefined && onlyCode !== null && String(onlyCode).trim() !== '') {
+                sp.value = String(onlyCode);
+            }
+        }
     } catch (e) {
         console.error('fillSubProjectOptionsForRow', e);
     }
@@ -3835,7 +4230,7 @@ async function fillBillRowProjectFromSubProject(tr, subProjectMasterCode) {
         const sp = tr.querySelector('.inp-subproject-ddl');
         const prevSub = sp?.value ?? code;
         if (pj.value) {
-            await fillSubProjectOptionsForRow(tr, pj.value);
+            await fillSubProjectOptionsForRow(tr, pj.value, { preserveSelection: true });
             if (sp) {
                 if (prevSub && [...sp.options].some(o => o.value === String(prevSub))) {
                     sp.value = String(prevSub);
@@ -4036,7 +4431,7 @@ function bindBillRowProjectSubAsync(tr, r) {
             if (opt) pj.value = opt.value;
         }
 
-        await fillSubProjectOptionsForRow(tr, pj.value);
+        await fillSubProjectOptionsForRow(tr, pj.value, { preserveSelection: true });
 
         if (sCode !== '' && ![...sp.options].some(o => o.value === String(sCode))) {
             const o = document.createElement('option');
@@ -4126,17 +4521,17 @@ function clearBillRowBillFields(tr) {
 
 /** Project change: refresh Sub project list only — Bill No / amounts / PO stay blank. */
 async function onBillRowProjectChange(tr) {
-    if (!tr || editMode) return;
+    if (!tr) return;
     clearBillRowBillFields(tr);
     const pj = tr.querySelector('.inp-project-ddl');
-    await fillSubProjectOptionsForRow(tr, pj?.value ?? '');
+    await fillSubProjectOptionsForRow(tr, pj?.value ?? '', { preserveSelection: false, autoSelectSingle: true });
     gpaRefreshRowPayableEditable(tr);
     recalcFooter();
 }
 
 /** Sub project change: bind Project only — Bill No / amounts stay manual until user picks a bill. */
 async function onBillRowSubProjectChange(tr) {
-    if (!tr || editMode) return;
+    if (!tr) return;
     const sp = tr.querySelector('.inp-subproject-ddl');
     const sub = sp?.value?.trim() ?? '';
     if (!sub) return;
@@ -4270,6 +4665,52 @@ function formatMoney(n) {
 function gpaNumOrZero(v) {
     const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(/,/g, ''));
     return Number.isFinite(n) ? n : 0;
+}
+
+/** Save payload strings — never null/undefined (maps to empty TVP / C# string). */
+function gpaStrOrEmpty(v) {
+    if (v === undefined || v === null) return '';
+    return String(v).trim();
+}
+
+/** TY_GRNPaymentMaster row for SaveGRNPaymentApproval — explicit 0 / "" only, no null. */
+function gpaCoerceTyGrnPaymentMasterRow(row) {
+    const r = row || {};
+    const entryDateRaw = gpaStrOrEmpty(r.EntryDate ?? r.entryDate)
+        || gpaStrOrEmpty(document.getElementById('dtPaymentDate')?.value);
+    return {
+        Code: gpaNumOrZero(r.Code ?? r.code),
+        EntryNo: gpaNumOrZero(r.EntryNo ?? r.entryNo),
+        RefNo: gpaStrOrEmpty(r.RefNo ?? r.refNo),
+        EntryDate: entryDateRaw,
+        AccountMaster_Code: gpaNumOrZero(r.AccountMaster_Code ?? r.accountMaster_Code),
+        F_BankPaymentTypeMaster_Code: gpaNumOrZero(r.F_BankPaymentTypeMaster_Code ?? r.f_BankPaymentTypeMaster_Code),
+        Amount: gpaNumOrZero(r.Amount ?? r.amount),
+        AdvanceAmount: gpaNumOrZero(r.AdvanceAmount ?? r.advanceAmount),
+        Narration: gpaStrOrEmpty(r.Narration ?? r.narration),
+        MarketingManMaster_Code: gpaNumOrZero(r.MarketingManMaster_Code ?? r.marketingManMaster_Code),
+        BankMaster_Code: gpaNumOrZero(r.BankMaster_Code ?? r.bankMaster_Code),
+        PaymentFor: gpaStrOrEmpty(r.PaymentFor ?? r.paymentFor),
+        WorkTypeMaster_Code: gpaNumOrZero(r.WorkTypeMaster_Code ?? r.workTypeMaster_Code),
+        Description: gpaStrOrEmpty(r.Description ?? r.description),
+        Type: gpaStrOrEmpty(gpaNormalizePaymentType(r.Type ?? r.type ?? 'General')) || 'General',
+    };
+}
+
+/** TY_GRNPaymentDetails row — explicit 0 for all numeric columns. */
+function gpaCoerceTyGrnPaymentDetailRow(row) {
+    const r = row || {};
+    return {
+        Code: gpaNumOrZero(r.Code ?? r.code),
+        GRNPaymentMaster_Code: gpaNumOrZero(r.GRNPaymentMaster_Code ?? r.gRNPaymentMaster_Code),
+        MRNMaster_Code: gpaNumOrZero(r.MRNMaster_Code ?? r.mRNMaster_Code),
+        PaymentAmount: gpaNumOrZero(r.PaymentAmount ?? r.paymentAmount),
+        ProjectMaster_Code: gpaNumOrZero(r.ProjectMaster_Code ?? r.projectMaster_Code),
+        SubProjectMaster_Code: gpaNumOrZero(r.SubProjectMaster_Code ?? r.subProjectMaster_Code),
+        ProjectCategory_Code: gpaNumOrZero(r.ProjectCategory_Code ?? r.projectCategory_Code),
+        PurchaseOrderMaster_Code: gpaNumOrZero(r.PurchaseOrderMaster_Code ?? r.purchaseOrderMaster_Code),
+        ExpenseGroupMaster_Code: gpaNumOrZero(r.ExpenseGroupMaster_Code ?? r.expenseGroupMaster_Code),
+    };
 }
 
 /**
@@ -4657,7 +5098,7 @@ async function gpaBindAddBillModalProjectSubFromRecord(r) {
         if (opt) pSel.value = opt.value;
     }
 
-    await fillGpaAddBillModalSubProjects(pSel.value);
+    await fillGpaAddBillModalSubProjects(pSel.value, { preserveSelection: true });
 
     if (sCode && ![...sSel.options].some(o => o.value === String(sCode))) {
         const o = document.createElement('option');
@@ -4694,10 +5135,12 @@ async function onGpaAddBillModalPoChange() {
     await gpaBindAddBillModalProjectSubFromRecord(r);
 }
 
-async function fillGpaAddBillModalSubProjects(projectCode) {
+async function fillGpaAddBillModalSubProjects(projectCode, opts) {
+    opts = opts || {};
     const sSel = document.getElementById('gpaAddBillModalSubProject');
     if (!sSel) return;
-    const prev = sSel.value;
+    const preserveSelection = opts.preserveSelection === true;
+    const prev = preserveSelection ? sSel.value : '';
     sSel.innerHTML = '<option value="">-- Sub project --</option>';
     const pc = projectCode !== undefined && projectCode !== null ? String(projectCode).trim() : '';
     if (!pc) return;
@@ -4712,7 +5155,16 @@ async function fillGpaAddBillModalSubProjects(projectCode) {
             opt.text = s.SubProjectName ?? s.subProjectName ?? s.SubProjectDesp ?? s.subProjectDesp ?? s.Name ?? s.name ?? opt.value;
             sSel.appendChild(opt);
         });
-        if (prev && [...sSel.options].some(o => o.value === prev)) sSel.value = prev;
+        if (preserveSelection && prev && [...sSel.options].some(o => o.value === prev)) {
+            sSel.value = prev;
+        } else if (opts.autoSelectSingle !== false && subs.length === 1) {
+            const only = subs[0];
+            const onlyCode = only.SubProjectMaster_Code ?? only.subProjectMaster_Code ?? only.Code ?? only.code
+                ?? only.SubProject_Code ?? only.subProject_Code ?? only.F_SubProjectMaster_Code ?? only.f_SubProjectMaster_Code ?? '';
+            if (onlyCode !== undefined && onlyCode !== null && String(onlyCode).trim() !== '') {
+                sSel.value = String(onlyCode);
+            }
+        }
     } catch (e) {
         console.error('fillGpaAddBillModalSubProjects', e);
     }
@@ -4957,7 +5409,7 @@ async function onGpaAddBillModalProjectPick() {
     const catSel = document.getElementById('gpaAddBillModalCategory');
     if (catSel) catSel.value = '';
     const pSel = document.getElementById('gpaAddBillModalProject');
-    await fillGpaAddBillModalSubProjects(pSel?.value ?? '');
+    await fillGpaAddBillModalSubProjects(pSel?.value ?? '', { preserveSelection: false, autoSelectSingle: true });
 }
 
 async function onGpaAddBillModalSubPick() {
@@ -5029,6 +5481,12 @@ function saveGpaAddBillModalToGrid() {
         return;
     }
 
+    if (!String(modalCatName || '').trim()) {
+        showToast('Please select ' + gpaAllocationCategoryLabel() + '.', 'warning');
+        modalCatSel?.focus();
+        return;
+    }
+
     const hasBill = mrn > 0 || billNo.length > 0;
     const hasProjSub = Boolean(modalProj && modalSub);
     const partialProj = Boolean(modalProj || modalSub) && !hasProjSub;
@@ -5083,7 +5541,8 @@ function saveGpaAddBillModalToGrid() {
         PONo: modalPoNo || undefined,
         CategoryName: modalCatName || undefined,
         PurchaseOrderMaster_Code: gpaPoCodeFromSelect(modalPoSel) || undefined,
-        ProjectCategory_Code: gpaCatCodeFromSelect(modalCatSel) || undefined,
+        ProjectCategory_Code: isGpaPartyMode() ? (gpaCatCodeFromSelect(modalCatSel) || undefined) : 0,
+        ExpenseGroupMaster_Code: isGpaPartyMode() ? 0 : (gpaCatCodeFromSelect(modalCatSel) || 0),
         Dedution: modalDeduction || undefined,
         Deduction: modalDeduction || undefined,
     };
@@ -5308,29 +5767,50 @@ function onGpaPartyEmployeeModeChange() {
     recalcFooter();
 }
 
+/**
+ * Header amount magnitude for save (always >= 0 in JSON).
+ * USP stores Journal Debit as negative. Journal Credit stays positive.
+ * Negative values in TVP can become NULL on insert.
+ */
+function gpaMasterAmountMagnitudeForSave() {
+    let n = Math.abs(gpaNumOrZero(parseNum(document.getElementById('txtHeaderAmount'))));
+    if (gpaBsEmbedLockedAmount != null && gpaBsEmbedLockedAmount > 0) {
+        n = Math.abs(gpaNumOrZero(gpaBsEmbedLockedAmount));
+    }
+    if (!(n > 0)) {
+        n = Math.abs(gpaNumOrZero(sumGpaGridPaymentAmounts()));
+    }
+    return n;
+}
+
 function collectPayload() {
     const masterCode = parseInt(document.getElementById('hdnGRNPaymentMasterCode')?.value ?? '0', 10) || 0;
     const entryNoRaw = document.getElementById('txtEntryNo')?.value?.trim() ?? '';
     const entryNo = parseInt(entryNoRaw, 10) || 0;
     const entryDateStr = document.getElementById('dtPaymentDate')?.value ?? '';
-    const bankType = parseInt(document.getElementById('ddlPaymentMode')?.value ?? '0', 10) || 0;
+    const paymentType = gpaPaymentTypeValue();
+    const negativeType = gpaIsNegativeAmountPaymentType(paymentType);
+    const bankType = negativeType
+        ? 0
+        : (parseInt(document.getElementById('ddlPaymentMode')?.value ?? '0', 10) || 0);
 
-    const bankMasterCode = gpaBsEmbedLockedBankCode > 0
-        ? gpaBsEmbedLockedBankCode
-        : (parseInt(document.getElementById('ddlBankName')?.value ?? '0', 10) || 0);
-    let headerAmountNum = gpaNumOrZero(parseNum(document.getElementById('txtHeaderAmount')));
-    if (gpaBsEmbedLockedAmount != null && gpaBsEmbedLockedAmount > 0) {
-        headerAmountNum = gpaNumOrZero(gpaBsEmbedLockedAmount);
-    }
-    const bankNameForSave = (gpaBsEmbedLockedBankCode > 0 && gpaBsEmbedLockedBankName)
-        ? gpaBsEmbedLockedBankName.trim()
-        : gpaGetSelectedBankNameForSave();
+    const bankMasterCode = negativeType
+        ? 0
+        : (gpaBsEmbedLockedBankCode > 0
+            ? gpaBsEmbedLockedBankCode
+            : (parseInt(document.getElementById('ddlBankName')?.value ?? '0', 10) || 0));
+    const headerAmountNum = gpaMasterAmountMagnitudeForSave();
+    const bankNameForSave = negativeType
+        ? ''
+        : ((gpaBsEmbedLockedBankCode > 0 && gpaBsEmbedLockedBankName)
+            ? gpaBsEmbedLockedBankName.trim()
+            : gpaGetSelectedBankNameForSave());
     /* TY_GRNPaymentMaster — must match API (no VendorMaster / F_Marketing / string MarketingMan / master Project). */
     const GRNPaymentMaster = [{
         Code: masterCode,
         EntryNo: entryNo,
-        RefNo: document.getElementById('txtRefNo')?.value?.trim() ?? '',
-        EntryDate: entryDateStr ? entryDateStr : null,
+        RefNo: negativeType ? '' : (document.getElementById('txtRefNo')?.value?.trim() ?? ''),
+        EntryDate: entryDateStr ? entryDateStr : '',
         AccountMaster_Code: gpaNumOrZero(gpaTyGrnPaymentMasterAccountMasterCode()),
         F_BankPaymentTypeMaster_Code: gpaNumOrZero(bankType),
         BankMaster_Code: gpaNumOrZero(bankMasterCode),
@@ -5340,7 +5820,9 @@ function collectPayload() {
         Narration: document.getElementById('txtNarration')?.value?.trim() ?? '',
         MarketingManMaster_Code: gpaNumOrZero(gpaTyGrnPaymentMasterMarketingManMasterCode()),
         PaymentFor: gpaPaymentForForSave(),
+        Description: gpaItemDescriptionForSave(),
         WorkTypeMaster_Code: gpaNumOrZero(gpaDdlIntCode(document.getElementById('ddlWorkType'))),
+        Type: paymentType,
     }];
 
     const GRNPaymentDetails = [];
@@ -5359,16 +5841,15 @@ function collectPayload() {
         const catCode = gpaCatCodeFromSelect(catSel);
         const pushDetail = (mrnCode, amt) => {
             GRNPaymentDetails.push({
-                Code: dCode,
-                GRNPaymentMaster_Code: masterCode,
-                MRNMaster_Code: mrnCode,
+                Code: gpaNumOrZero(dCode),
+                GRNPaymentMaster_Code: gpaNumOrZero(masterCode),
+                MRNMaster_Code: gpaNumOrZero(mrnCode),
                 PaymentAmount: gpaNumOrZero(amt),
-                ProjectMaster_Code: projCode,
-                SubProjectMaster_Code: subCode,
-                PONo: poNo,
-                CategoryName: catName,
-                PurchaseOrderMaster_Code: poCode,
-                ProjectCategory_Code: catCode,
+                ProjectMaster_Code: gpaNumOrZero(projCode),
+                SubProjectMaster_Code: gpaNumOrZero(subCode),
+                PurchaseOrderMaster_Code: gpaNumOrZero(poCode),
+                ProjectCategory_Code: employeeMode ? 0 : gpaNumOrZero(catCode),
+                ExpenseGroupMaster_Code: employeeMode ? gpaNumOrZero(catCode) : 0,
             });
         };
         if (mrn > 0) {
@@ -5392,6 +5873,42 @@ function collectPayload() {
 
     /* TY_GRNPaymentMaster[] + TY_GRNPaymentDetails[] — Project/SubProject on details only. */
     return { GRNPaymentMaster, GRNPaymentDetails };
+}
+
+/** TY_GRNPaymentDetails — TVP columns only; skip lines with no payment. */
+function gpaNormalizeGrnPaymentDetailRow(d) {
+    if (!d || typeof d !== 'object') return null;
+    const coerced = gpaCoerceTyGrnPaymentDetailRow(d);
+    if (!(coerced.PaymentAmount > 0)) return null;
+    return coerced;
+}
+
+/**
+ * Save body aligned to C# TY_GRNPaymentMaster (no extra props). Amount always > 0 magnitude for TVP mapping.
+ */
+function gpaBuildSaveGrnPaymentApiBody(collectResult) {
+    const rawMaster = (collectResult.GRNPaymentMaster && collectResult.GRNPaymentMaster[0]) || {};
+    const rawDetails = collectResult.GRNPaymentDetails || [];
+    const details = [];
+    rawDetails.forEach(function (d) {
+        const row = gpaNormalizeGrnPaymentDetailRow(d);
+        if (row) details.push(row);
+    });
+    let amt = gpaNumOrZero(rawMaster.Amount ?? rawMaster.amount);
+    if (!(amt > 0)) {
+        let sumDet = 0;
+        details.forEach(function (d) {
+            sumDet += gpaNumOrZero(d.PaymentAmount ?? d.paymentAmount);
+        });
+        amt = Math.abs(sumDet);
+    } else {
+        amt = Math.abs(amt);
+    }
+    const masterRow = gpaCoerceTyGrnPaymentMasterRow(Object.assign({}, rawMaster, { Amount: amt }));
+    return {
+        GRNPaymentMaster: [masterRow],
+        GRNPaymentDetails: details,
+    };
 }
 
 function firstMasterFromApi(root) {
@@ -5452,6 +5969,8 @@ async function loadGRNPaymentApprovalByCode(Code) {
         const ed = master?.EntryDate ?? master?.entryDate ?? master?.PaymentDate ?? master?.paymentDate;
         const dt = document.getElementById('dtPaymentDate');
         if (dt) dt.value = ed ? formatDateInput(ed) : '';
+
+        gpaBindPaymentTypeOnMaster(master);
 
         const isEmpPayment = gpaMasterIsEmployeePayment(master);
         const chkPayToParty = document.getElementById('chkGpaPayToParty');
@@ -5519,7 +6038,7 @@ async function loadGRNPaymentApprovalByCode(Code) {
         const bank = master?.F_BankPaymentTypeMaster_Code ?? master?.f_BankPaymentTypeMaster_Code;
         const ddlBank = document.getElementById('ddlPaymentMode');
         if (ddlBank && bank !== undefined && bank !== null) ddlBank.value = String(bank);
-        syncRefNoRequiredUI();
+        if (!gpaIsNegativeAmountPaymentType()) syncRefNoRequiredUI();
 
         const ddlBankName = document.getElementById('ddlBankName');
         if (ddlBankName) {
@@ -5542,12 +6061,14 @@ async function loadGRNPaymentApprovalByCode(Code) {
         const ha = document.getElementById('txtHeaderAmount');
         if (ha) {
             const amt = master?.Amount ?? master?.amount;
-            ha.value = amt !== undefined && amt !== null ? String(amt) : '';
+            const n = parseFloat(String(amt ?? '').replace(/,/g, ''));
+            ha.value = Number.isFinite(n) ? String(Math.abs(n)) : '';
         }
 
         const nar = document.getElementById('txtNarration');
         if (nar) nar.value = master?.Narration ?? master?.narration ?? '';
         gpaBindPaymentForOnMaster(master);
+        gpaBindItemDescriptionOnMaster(master);
         gpaBindWorkTypeOnMaster(master);
 
         hideGpaAddBillModalAndReset();
@@ -5604,15 +6125,18 @@ function validateGRNPaymentApproval() {
         showToast('Please enter Date.', 'warning');
         return false;
     }
-    const bankMasterCode = gpaBsEmbedLockedBankCode > 0
-        ? gpaBsEmbedLockedBankCode
-        : (parseInt(document.getElementById('ddlBankName')?.value ?? '0', 10) || 0);
-    if (!(bankMasterCode > 0)) {
-        showToast('Please select Bank name.', 'warning');
-        document.getElementById('ddlBankName')?.focus();
-        return false;
+    const negativeType = gpaIsNegativeAmountPaymentType();
+    if (!negativeType) {
+        const bankMasterCode = gpaBsEmbedLockedBankCode > 0
+            ? gpaBsEmbedLockedBankCode
+            : (parseInt(document.getElementById('ddlBankName')?.value ?? '0', 10) || 0);
+        if (!(bankMasterCode > 0)) {
+            showToast('Please select Bank name.', 'warning');
+            document.getElementById('ddlBankName')?.focus();
+            return false;
+        }
     }
-    const headerAmtRequired = parseNum(document.getElementById('txtHeaderAmount'));
+    const headerAmtRequired = Math.abs(parseNum(document.getElementById('txtHeaderAmount')));
     if (!(headerAmtRequired > 0)) {
         showToast('Please enter Amount.', 'warning');
         return false;
@@ -5623,7 +6147,7 @@ function validateGRNPaymentApproval() {
         document.getElementById('ddlWorkType')?.focus();
         return false;
     }
-    if (refNoIsRequiredForCurrentMode()) {
+    if (!negativeType && refNoIsRequiredForCurrentMode()) {
         const ref = document.getElementById('txtRefNo')?.value?.trim() ?? '';
         if (!ref) {
             showToast('Please enter Ref No / CH No for the selected payment mode.', 'warning');
@@ -5732,6 +6256,20 @@ function validateGRNPaymentApproval() {
             return false;
         }
     }
+    /* Budget Category is mandatory on every bill allocation row that is being saved. */
+    let missingBudgetCategory = null;
+    document.querySelectorAll('#billTbody tr.bill-row').forEach(tr => {
+        if (missingBudgetCategory) return;
+        const mrn = parseInt(tr.querySelector('.inp-mrn-code')?.value ?? '0', 10) || 0;
+        if (!(mrn > 0) && !(gpaLineEffectivePayment(tr) > 0)) return;
+        const catSel = tr.querySelector('.inp-category-ddl');
+        if (!catSel || !String(gpaCategoryNameFromSelect(catSel) || '').trim()) missingBudgetCategory = catSel || tr;
+    });
+    if (missingBudgetCategory) {
+        showToast('Please select ' + gpaAllocationCategoryLabel() + ' on each bill allocation row.', 'warning');
+        if (missingBudgetCategory.focus) missingBudgetCategory.focus();
+        return false;
+    }
     const dupIssue = findDuplicateBillAllocationIssue();
     if (dupIssue) {
         showGpaDuplicateBillToast(dupIssue);
@@ -5799,7 +6337,41 @@ function saveGRNPaymentApproval() {
             }
         }
         if (!validateGRNPaymentApproval()) return;
-        const payload = collectPayload();
+        const payload = gpaBuildSaveGrnPaymentApiBody(collectPayload());
+        const m0 = payload.GRNPaymentMaster?.[0];
+        if (!(gpaNumOrZero(m0?.Amount) > 0)) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Please enter Amount and payment on at least one bill / location line.');
+            } else {
+                showToast('Please enter Amount and payment on at least one bill / location line.', 'warning');
+            }
+            return;
+        }
+        if (isGpaPartyMode()) {
+            if (!(gpaNumOrZero(m0?.AccountMaster_Code) > 0)) {
+                if (typeof toastr !== 'undefined') {
+                    toastr.warning('Please select Party Name. Vendor account is not mapped for save.');
+                } else {
+                    showToast('Please select Party Name. Vendor account is not mapped for save.', 'warning');
+                }
+                return;
+            }
+        } else if (!(gpaNumOrZero(m0?.MarketingManMaster_Code) > 0)) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Please select Employee.');
+            } else {
+                showToast('Please select Employee.', 'warning');
+            }
+            return;
+        }
+        if (!payload.GRNPaymentDetails?.length) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning('Add at least one line with Payment amount before save.');
+            } else {
+                showToast('Add at least one line with Payment amount before save.', 'warning');
+            }
+            return;
+        }
         try {
             const data = await GRNPaymentApprovalService.SaveGRNPaymentApproval(payload);
             const ok = data && (
@@ -5811,6 +6383,8 @@ function saveGRNPaymentApproval() {
                 (parseInt(data.Code ?? data.code ?? 0, 10) || 0) > 0
             );
             if (ok) {
+                gpaAddItemDescriptionToCache(payload?.GRNPaymentMaster?.[0]?.Description);
+                loadGpaItemDescriptionList();
                 applyEntryNoFromResponse(data);
                 const newMasterCode = parseInt(data.Code ?? data.code ?? 0, 10) || 0;
                 const entryDate = document.getElementById('dtPaymentDate')?.value ?? '';
@@ -5906,8 +6480,12 @@ function resetGRNPaymentApprovalForm() {
     if (nar) nar.value = '';
     const txtPf = document.getElementById('txtPaymentFor');
     if (txtPf) txtPf.value = '';
+    gpaSetItemDescriptionValue('');
     const ddlWorkType = document.getElementById('ddlWorkType');
     if (ddlWorkType) ddlWorkType.value = '';
+    const ddlPayType = document.getElementById('ddlGpaPaymentType');
+    if (ddlPayType) ddlPayType.value = 'General';
+    syncGpaPaymentTypeFields();
     syncGpaProjectRequiredUI();
     const d1 = document.getElementById('dtPaymentDate');
     if (d1) d1.value = '';
@@ -6449,6 +7027,8 @@ function gpaMergePrintDetailWithListRow(detail, listRow) {
     }
     gpaSetDetailIfBlank(out, 'CategoryDesc', pick('CategoryDesc', 'categoryDesc'));
     gpaSetDetailIfBlank(out, 'CategoryName', pick('CategoryName', 'categoryName', 'CategoryDesc', 'categoryDesc'));
+    gpaSetDetailIfBlank(out, 'ExpenseGroupDesp', pick('ExpenseGroupDesp', 'expenseGroupDesp', 'ExpenseGroupName', 'expenseGroupName'));
+    gpaSetDetailIfBlank(out, 'ExpenseGroupMaster_Code', pick('ExpenseGroupMaster_Code', 'expenseGroupMaster_Code'));
     gpaSetDetailIfBlank(out, 'ProjectDesp', pick('ProjectDesp', 'projectDesp', 'ProjectName', 'projectName', 'Project', 'project'));
     gpaSetDetailIfBlank(out, 'SubProjectDesp', pick('SubProjectDesp', 'subProjectDesp', 'SubProjectName', 'subProjectName', 'SubProject', 'subProject'));
     gpaSetDetailIfBlank(out, 'SiteType', pick('SiteType', 'siteType'));
@@ -6464,7 +7044,7 @@ function gpaMergePrintDetailWithListRow(detail, listRow) {
     return gpaEnrichDetailRowPoCategory(out);
 }
 
-function gpaBuildPrintDetailLineHtml(row, idx, listRows, siteFallback) {
+function gpaBuildPrintDetailLineHtml(row, idx, listRows, siteFallback, categoryLabel) {
     const listRowForLine = gpaFindListRowForDetailLine(listRows, row, idx);
     const mergedRow = gpaMergePrintDetailWithListRow(row, listRowForLine);
     const sb = gpaMergeSiteBundlesForPrint(
@@ -6479,11 +7059,12 @@ function gpaBuildPrintDetailLineHtml(row, idx, listRows, siteFallback) {
     const pay = hasPo ? gpaResolvePrintPoAmountFromRow(row, listRowForLine) : '';
     const catLine = gpaResolveCategoryNameFromRow(mergedRow);
     const catDesc = String(mergedRow.CategoryDesc ?? mergedRow.categoryDesc ?? '').trim();
+    const catLbl = categoryLabel || 'Budget Category';
 
     let catPart = '';
-    if (catLine) catPart += ' &mdash; Category: ' + gpaEscapeHtml(String(catLine));
-    if (catDesc && catDesc !== catLine) catPart += ' &mdash; Category Desc: ' + gpaEscapeHtml(catDesc);
-    else if (!catLine && catDesc) catPart += ' &mdash; Category Desc: ' + gpaEscapeHtml(catDesc);
+    if (catLine) catPart += ' &mdash; ' + catLbl + ': ' + gpaEscapeHtml(String(catLine));
+    if (catDesc && catDesc !== catLine) catPart += ' &mdash; ' + catLbl + ' Desc: ' + gpaEscapeHtml(catDesc);
+    else if (!catLine && catDesc) catPart += ' &mdash; ' + catLbl + ' Desc: ' + gpaEscapeHtml(catDesc);
 
     let poPart = '';
     if (hasPo) {
@@ -6834,6 +7415,7 @@ function PrintGRNPaymentVoucher(code, mode, approvalListRow) {
         }
         const paymentForDisp = gpaResolvePaymentForFromMaster(master);
         const workTypeDisp = gpaResolveWorkTypeForPrint(master, listRow, listRows);
+        const itemDescDisp = gpaResolveDescriptionForPrint(master, listRow, listRows);
 
         const isComplete = gpaIsPrintVoucherComplete(master, listRow, listRows);
         const poPair = gpaPickPoFromMergedRows(mergedDetails, master, listRow);
@@ -6852,6 +7434,7 @@ function PrintGRNPaymentVoucher(code, mode, approvalListRow) {
         }
 
         const isEmpPrint = gpaMasterIsEmployeePayment(master) || gpaMasterIsEmployeePayment(listRow);
+        const printCatLabel = isEmpPrint ? 'Expense Group' : 'Budget Category';
         if (isEmpPrint) {
             try {
                 await loadEmployeeList();
@@ -6863,9 +7446,20 @@ function PrintGRNPaymentVoucher(code, mode, approvalListRow) {
         const creditTo = printParty.creditTo;
         if (printParty.vendorType) site0.vendorType = printParty.vendorType;
 
+        /* Budget Category (header row, below Site Type) — unique values across all detail lines. */
+        const budgetCatSeen = {};
+        const budgetCatList = [];
+        mergedDetails.concat(listRow ? [listRow] : [], master ? [master] : []).forEach(function (src) {
+            const c = String(gpaResolveCategoryNameFromRow(src) || '').trim();
+            if (!c || gpaIsBlankPrintValue(c) || budgetCatSeen[c.toLowerCase()]) return;
+            budgetCatSeen[c.toLowerCase()] = true;
+            budgetCatList.push(c);
+        });
+        const budgetCategoryDisp = budgetCatList.join(', ');
+
         let detailsLines = '';
         printDetails.forEach(function (row, idx) {
-            detailsLines += gpaBuildPrintDetailLineHtml(row, idx, listRows, site0);
+            detailsLines += gpaBuildPrintDetailLineHtml(row, idx, listRows, site0, printCatLabel);
         });
         const detailsBlock = gpaBuildPrintDetailsBlock(narration, detailsLines, amt, advance);
 
@@ -6940,10 +7534,11 @@ function PrintGRNPaymentVoucher(code, mode, approvalListRow) {
             + '<tr><td class="lbl">Project Name</td><td colspan="3">' + gpaEscapeHtml(String(site0.project || '')) + '</td></tr>'
             + '<tr><td class="lbl">Site Name</td><td colspan="3">' + gpaEscapeHtml(String(site0.site || '')) + '</td></tr>'
             + '<tr><td class="lbl">Site Type</td><td colspan="3">' + gpaEscapeHtml(String(site0.siteType || '')) + '</td></tr>'
-            + '<tr><td class="lbl">Industry Type</td><td colspan="3">' + gpaEscapeHtml(String(site0.vendorType || 'Party')) + '</td></tr>'
+            + '<tr><td class="lbl">' + printCatLabel + '</td><td colspan="3">' + gpaEscapeHtml(budgetCategoryDisp) + '</td></tr>'
             + '<tr><td class="lbl">Contact No</td><td colspan="3">' + gpaEscapeHtml(String(site0.contact || '')) + '</td></tr>'
             + '<tr><td class="lbl">Payment for</td><td colspan="3">' + gpaEscapeHtml(paymentForDisp || '—') + '</td></tr>'
             + '<tr><td class="lbl">Work Type</td><td colspan="3">' + gpaEscapeHtml(workTypeDisp || '—') + '</td></tr>'
+            + '<tr><td class="lbl">Description</td><td colspan="3">' + gpaEscapeHtml(itemDescDisp || '—') + '</td></tr>'
             + '</table>'
             + '<div style="border:1px solid #000;border-top:none;padding:4px 8px;font-weight:700;font-size:9.5pt;">Details</div>'
             + '<div class="pv-details">' + detailsBlock + '</div>'
@@ -7010,6 +7605,8 @@ window.onGpaAddBillModalProjectPick = onGpaAddBillModalProjectPick;
 window.onGpaAddBillModalSubPick = onGpaAddBillModalSubPick;
 window.onGpaAddBillModalPoChange = onGpaAddBillModalPoChange;
 window.syncRefNoRequiredUI = syncRefNoRequiredUI;
+window.onGpaPaymentTypeChange = onGpaPaymentTypeChange;
+window.syncGpaPaymentTypeFields = syncGpaPaymentTypeFields;
 window.onGpaWorkTypeChange = onGpaWorkTypeChange;
 window.syncGpaProjectRequiredUI = syncGpaProjectRequiredUI;
 window.onGpaFillGridChange = onGpaFillGridChange;

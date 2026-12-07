@@ -1,13 +1,7 @@
-// Helper function to escape special characters in IDs for jQuery selectors
 window.escapeId = function escapeId(id) {
     return id.replace(/([\/.:\[\]#@$%^&*()+=,!~`{}'"<>?|\\])/g, '\\$1');
 }
 
-/**
- * Keep column filter panels visible when the grid scrolls or the page is zoomed.
- * Uses fixed positioning relative to the header cell so panels are not clipped
- * by overflow on .table-wrapper / .sa-table-wrapper.
- */
 window.bizsolGetFilterAnchor = function bizsolGetFilterAnchor($panel) {
     if (!$panel || !$panel.length) {
         return $();
@@ -72,7 +66,7 @@ window.bizsolFloatFilterPanel = function bizsolFloatFilterPanel($panel) {
         top: Math.round(rect.bottom + 2) + 'px',
         left: Math.round(rect.left) + 'px',
         right: 'auto',
-        zIndex: 10050
+        zIndex: 100060
     });
 
     var panelWidth = $panel.outerWidth() || 200;
@@ -128,6 +122,443 @@ window.bizsolBindFilterFloatListeners = function bizsolBindFilterFloatListeners(
 };
 
 bizsolBindFilterFloatListeners();
+
+/**
+ * Manual column expand for every BizsolCustomFilterGrid table.
+ * Drag the header edge to set a width. Double-click or double-tap that edge to fit the text.
+ * On iOS and Android the edge is a finger target, and the drag does not scroll the grid.
+ * Widths stay in place across sort, filter, and paging.
+ */
+window.bizsolTagHeaderColumns = function bizsolTagHeaderColumns($header, columns, hasAction) {
+    const $ths = $header.find('tr:first').children('th');
+    $ths.each(function (i) {
+        if (hasAction && i === $ths.length - 1) {
+            $(this).attr('data-bizsol-col', '__bizsol_action__');
+            return;
+        }
+        if (columns[i] != null) {
+            $(this).attr('data-bizsol-col', columns[i]);
+        }
+    });
+};
+
+window.bizsolBindManualColumnExpand = function bizsolBindManualColumnExpand(tableId) {
+    const $table = $('#' + tableId);
+    if (!$table.length) return;
+    $table.find('thead tr:first th').each(function () {
+        const $th = $(this);
+        if (this.style.display === 'none' || $th.find('.bizsol-col-resize').length) return;
+        if (window.getComputedStyle(this).position === 'static') {
+            this.style.position = 'relative';
+        }
+        $th.append('<span class="bizsol-col-resize" title="Drag to resize. Double-tap to fit the text."></span>');
+    });
+};
+
+/**
+ * Turn on manual column expand for a table that is not built by CreateDataTable.
+ * Safe to call again after the page redraws the header or the rows.
+ * The table needs an id, and its first header row should be one th per column.
+ */
+window.bizsolHeaderColumnKey = function bizsolHeaderColumnKey(th) {
+    const heading = th.querySelector('.filter-table-heading');
+    if (heading && heading.textContent.trim()) return heading.textContent.trim();
+    const clone = th.cloneNode(true);
+    clone.querySelectorAll('.bizsol-col-resize, .filter-dropdown, .filter-dropdown-double, .filter-division').forEach(function (node) {
+        node.remove();
+    });
+    return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
+window.bizsolEnableManualColumnExpand = function bizsolEnableManualColumnExpand(tableId) {
+    const $table = $('#' + tableId);
+    if (!$table.length) return;
+    const used = {};
+    $table.find('thead tr:first').children('th').each(function (i) {
+        if (this.style.display === 'none' || $(this).attr('data-bizsol-col')) return;
+        let key = window.bizsolHeaderColumnKey(this) || ('col-' + i);
+        if (used[key]) key = key + '-' + i;
+        used[key] = true;
+        $(this).attr('data-bizsol-col', key);
+    });
+    window.bizsolBindManualColumnExpand(tableId);
+    window.bizsolApplyManualColumnWidths(tableId);
+};
+
+window.bizsolScanManualColumnTables = function bizsolScanManualColumnTables() {
+    document.querySelectorAll('table.bizsol-col-expand, table[data-col-expand]').forEach(function (table) {
+        if (!table.id) {
+            window._bizsolColExpandSeq = (window._bizsolColExpandSeq || 0) + 1;
+            table.id = 'bizsolColExpand' + window._bizsolColExpandSeq;
+        }
+        if (!table.tHead || !table.tHead.rows.length) return;
+        window.bizsolEnableManualColumnExpand(table.id);
+    });
+};
+
+window.bizsolWatchManualColumnTables = function bizsolWatchManualColumnTables() {
+    if (window._bizsolColExpandWatch || !document.body) return;
+    window._bizsolColExpandWatch = true;
+    window.bizsolScanManualColumnTables();
+
+    var queued = false;
+    var observer = new MutationObserver(function (mutations) {
+        var hit = false;
+        for (var i = 0; i < mutations.length; i++) {
+            var mutation = mutations[i];
+            if (mutation.type !== 'childList') continue;
+            var target = mutation.target;
+            if (target && target.nodeType === 1 && target.closest && target.closest('table.bizsol-col-expand, table[data-col-expand]')) {
+                var added = mutation.addedNodes;
+                if (added.length === 1 && added[0].nodeType === 1 && added[0].classList && added[0].classList.contains('bizsol-col-resize')) {
+                    continue;
+                }
+                hit = true;
+                break;
+            }
+            for (var n = 0; n < mutation.addedNodes.length; n++) {
+                var node = mutation.addedNodes[n];
+                if (node.nodeType !== 1) continue;
+                if ((node.matches && node.matches('table.bizsol-col-expand, table[data-col-expand]'))
+                    || (node.querySelector && node.querySelector('table.bizsol-col-expand, table[data-col-expand]'))) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) break;
+        }
+        if (!hit || queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+            queued = false;
+            window.bizsolScanManualColumnTables();
+        });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+};
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.bizsolWatchManualColumnTables);
+} else {
+    window.bizsolWatchManualColumnTables();
+}
+
+window.bizsolEnsureColumnWidthSnapshot = function bizsolEnsureColumnWidthSnapshot(tableId) {
+    if (window[`columnWidthsReady_${tableId}`]) return;
+    const widths = {};
+    $('#' + tableId).find('thead tr:first th').each(function () {
+        const col = $(this).attr('data-bizsol-col');
+        if (!col || this.style.display === 'none') return;
+        widths[col] = Math.max(48, Math.round(this.getBoundingClientRect().width));
+    });
+    window[`columnWidths_${tableId}`] = widths;
+    window[`columnWidthsReady_${tableId}`] = true;
+};
+
+window.bizsolMeasureColumnContent = function bizsolMeasureColumnContent(table, colIndex) {
+    const th = table.querySelectorAll('thead tr:first-child > th')[colIndex];
+    if (!th) return 120;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;width:auto;height:auto;';
+    document.body.appendChild(probe);
+    let max = 60;
+
+    const heading = th.querySelector('.filter-table-heading');
+    const label = heading
+        ? heading.textContent.trim()
+        : (th.childNodes[0] && th.childNodes[0].nodeType === 3 ? th.childNodes[0].textContent.trim() : 'Action');
+    const labelStyle = window.getComputedStyle(heading || th);
+    probe.style.font = labelStyle.font;
+    probe.textContent = label;
+    max = Math.max(max, probe.scrollWidth + (th.querySelector('.table-filter-arrow') ? 40 : 20));
+
+    table.querySelectorAll('tbody > tr, tfoot > tr').forEach(function (tr) {
+        const cell = tr.children[colIndex];
+        if (!cell || cell.style.display === 'none') return;
+        const cs = window.getComputedStyle(cell);
+        probe.style.font = cs.font;
+        probe.style.padding = cs.padding;
+        probe.innerHTML = cell.innerHTML;
+        max = Math.max(max, probe.scrollWidth + 8);
+    });
+
+    probe.remove();
+    return Math.min(Math.max(48, Math.ceil(max)), 720);
+};
+
+window.bizsolApplyManualColumnWidths = function bizsolApplyManualColumnWidths(tableId) {
+    const widths = window[`columnWidths_${tableId}`];
+    const $table = $('#' + tableId);
+    if (!$table.length || !window[`columnWidthsReady_${tableId}`] || !widths) return;
+
+    const $ths = $table.find('thead tr:first').children('th');
+    let sum = 0;
+    const sizeByIndex = [];
+
+    $ths.each(function (i) {
+        if (this.style.display === 'none') {
+            sizeByIndex[i] = 0;
+            return;
+        }
+        const col = $(this).attr('data-bizsol-col');
+        let w = widths[col];
+        if (!w) {
+            w = Math.max(48, Math.round(this.getBoundingClientRect().width) || 120);
+            if (col) widths[col] = w;
+        }
+        sizeByIndex[i] = w;
+        sum += w;
+        this.style.boxSizing = 'border-box';
+        this.style.width = w + 'px';
+        this.style.minWidth = w + 'px';
+        this.style.maxWidth = w + 'px';
+    });
+
+    $table.find('tbody > tr, tfoot > tr').each(function () {
+        const cells = this.children;
+        for (let i = 0; i < sizeByIndex.length; i++) {
+            const cell = cells[i];
+            const w = sizeByIndex[i];
+            if (!cell || !w || cell.style.display === 'none') continue;
+            cell.style.boxSizing = 'border-box';
+            cell.style.width = w + 'px';
+            cell.style.minWidth = w + 'px';
+            cell.style.maxWidth = w + 'px';
+            if (cell.classList.contains('bizsol-action-cell')) {
+                cell.style.overflow = 'visible';
+                cell.style.textOverflow = 'clip';
+            } else {
+                cell.style.overflow = 'hidden';
+                cell.style.textOverflow = 'ellipsis';
+            }
+        }
+    });
+
+    $table.addClass('bizsol-manual-cols');
+    $table.css('width', sum + 'px');
+};
+
+window.bizsolCaptureScrollChain = function bizsolCaptureScrollChain(el) {
+    const locks = [];
+    let node = el && el.parentElement;
+    while (node) {
+        const canX = node.scrollWidth > node.clientWidth + 1;
+        const canY = node.scrollHeight > node.clientHeight + 1;
+        if (canX || canY || node.scrollLeft || node.scrollTop) {
+            locks.push({ el: node, left: node.scrollLeft, top: node.scrollTop });
+        }
+        node = node.parentElement;
+    }
+    return locks;
+};
+
+window.bizsolRestoreScrollChain = function bizsolRestoreScrollChain(locks) {
+    (locks || []).forEach(function (lock) {
+        if (lock.el.scrollLeft !== lock.left) lock.el.scrollLeft = lock.left;
+        if (lock.el.scrollTop !== lock.top) lock.el.scrollTop = lock.top;
+    });
+};
+
+window.bizsolBindManualColumnExpandEvents = function bizsolBindManualColumnExpandEvents() {
+    if (window._bizsolManualColResizeBound) return;
+    window._bizsolManualColResizeBound = true;
+
+    /* iOS and Android start a scroll on touchmove unless it is cancelled.
+       pointerdown preventDefault is not enough inside an overflow-x grid. */
+    document.addEventListener('touchmove', function (e) {
+        if (!document.body.classList.contains('bizsol-col-resizing')) return;
+        if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    $(document).on('pointerdown', '.bizsol-col-resize', function (e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (document.body.classList.contains('bizsol-col-resizing')) return;
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+
+        const handle = this;
+        const $th = $(handle).closest('th');
+        const $table = $th.closest('table');
+        const tableId = $table.attr('id');
+        const colKey = $th.attr('data-bizsol-col');
+        if (!tableId || !colKey) return;
+
+        try { handle.setPointerCapture(e.pointerId); } catch (err) { /* pointer capture is optional */ }
+
+        window.bizsolEnsureColumnWidthSnapshot(tableId);
+
+        const now = Date.now();
+        if (window._bizsolColLastTap
+            && now - window._bizsolColLastTap < 450
+            && window._bizsolColLastKey === colKey
+            && window._bizsolColLastTable === tableId) {
+            window._bizsolColLastTap = 0;
+            try { handle.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
+            window[`columnWidths_${tableId}`][colKey] = window.bizsolMeasureColumnContent($table[0], $th.index());
+            window.bizsolApplyManualColumnWidths(tableId);
+            return;
+        }
+        window._bizsolColLastTap = now;
+        window._bizsolColLastKey = colKey;
+        window._bizsolColLastTable = tableId;
+
+        const startX = e.clientX;
+        const startW = window[`columnWidths_${tableId}`][colKey] || $th.outerWidth();
+        const pointerId = e.pointerId;
+        const scrollLocks = window.bizsolCaptureScrollChain(handle);
+        let moved = false;
+        let pending = startW;
+        let frame = 0;
+        let ended = false;
+
+        $('body').addClass('bizsol-col-resizing');
+        $th.addClass('bizsol-col-active');
+
+        function paint() {
+            frame = 0;
+            window[`columnWidths_${tableId}`][colKey] = pending;
+            window.bizsolApplyManualColumnWidths(tableId);
+            window.bizsolRestoreScrollChain(scrollLocks);
+        }
+        function onMove(ev) {
+            if (ended || ev.pointerId !== pointerId) return;
+            if (ev.cancelable) ev.preventDefault();
+            const delta = ev.clientX - startX;
+            if (Math.abs(delta) < 4) return;
+            moved = true;
+            pending = Math.max(48, Math.round(startW + delta));
+            if (!frame) frame = requestAnimationFrame(paint);
+        }
+        function onUp(ev) {
+            if (ended || (ev && ev.pointerId !== pointerId)) return;
+            ended = true;
+            if (frame) cancelAnimationFrame(frame);
+            $(document).off('pointermove.bizsolColResize pointerup.bizsolColResize pointercancel.bizsolColResize');
+            $('body').removeClass('bizsol-col-resizing');
+            $th.removeClass('bizsol-col-active');
+            if (moved) {
+                window[`columnWidths_${tableId}`][colKey] = pending;
+                window.bizsolApplyManualColumnWidths(tableId);
+            } else {
+                window[`columnWidths_${tableId}`][colKey] = startW;
+            }
+            window.bizsolRestoreScrollChain(scrollLocks);
+            try { handle.releasePointerCapture(pointerId); } catch (err) { /* already released */ }
+        }
+
+        $(document).on('pointermove.bizsolColResize', onMove);
+        $(document).on('pointerup.bizsolColResize pointercancel.bizsolColResize', onUp);
+    });
+
+    $(document).on('dblclick', '.bizsol-col-resize', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        const $th = $(this).closest('th');
+        const table = $th.closest('table')[0];
+        const tableId = table && table.id;
+        const colKey = $th.attr('data-bizsol-col');
+        if (!tableId || !colKey) return;
+        window.bizsolEnsureColumnWidthSnapshot(tableId);
+        window[`columnWidths_${tableId}`][colKey] = window.bizsolMeasureColumnContent(table, $th.index());
+        window.bizsolApplyManualColumnWidths(tableId);
+    });
+
+    $(document).on('click', '.bizsol-col-resize', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+    });
+};
+
+window.bizsolBindManualColumnExpandEvents();
+
+window.getBizsolHelperForFilter = function getBizsolHelperForFilter() {
+    return window.BizSolHelperFunction || null;
+};
+
+window.getBizsolPerPageConfig = function getBizsolPerPageConfig() {
+    var helper = window.getBizsolHelperForFilter();
+    if (helper && typeof helper.getWebUserPerPageConfig === 'function') {
+        return helper.getWebUserPerPageConfig();
+    }
+    return { options: [10, 20, 30, 50, 100, 200], value: 10 };
+};
+
+window.buildPageSizeOptionsHtml = function buildPageSizeOptionsHtml(options, selectedValue) {
+    var list = (options || []).slice();
+    var selected = parseInt(selectedValue, 10);
+    if (isNaN(selected) || selected <= 0) {
+        selected = list[0] || window.getBizsolPerPageConfig().value;
+    }
+    if (list.indexOf(selected) === -1) {
+        list.push(selected);
+    }
+    list.sort(function (a, b) { return a - b; });
+    return list.map(function (n) {
+        var sel = n === selected ? ' selected' : '';
+        return '<option value="' + n + '"' + sel + '>' + n + '</option>';
+    }).join('');
+};
+
+window.applyBizsolPerPageConfigToGrids = function applyBizsolPerPageConfigToGrids() {
+    var cfg = window.getBizsolPerPageConfig();
+    $('select.pageSize[id^="pageSize-"]').each(function () {
+        var $sel = $(this);
+        var tableId = ($sel.attr('id') || '').replace(/^pageSize-/, '');
+        if (!tableId) {
+            return;
+        }
+        var prev = parseInt($sel.val(), 10);
+        $sel.html(window.buildPageSizeOptionsHtml(cfg.options, cfg.value));
+        if (!isNaN(prev) && cfg.options.indexOf(prev) !== -1) {
+            $sel.val(String(prev));
+        } else {
+            $sel.val(String(cfg.value));
+        }
+        window['itemsPerPage_' + tableId] = parseInt($sel.val(), 10) || cfg.value;
+        window['currentPage_' + tableId] = 1;
+        var bodyId = $('#' + tableId).find('tbody').attr('id');
+        if (bodyId && window['Paginator_' + tableId]) {
+            renderTableWithPagination(tableId, bodyId);
+        }
+    });
+};
+
+window.ensureBizsolWebUserConfiguration = function ensureBizsolWebUserConfiguration() {
+    if (window._bizsolWebUserConfigPromise) {
+        return window._bizsolWebUserConfigPromise;
+    }
+    window._bizsolWebUserConfigPromise = new Promise(function (resolve) {
+        function runWithHelper(helper) {
+            if (helper && typeof helper.ensureWebUserPerPageConfiguration === 'function') {
+                helper.ensureWebUserPerPageConfiguration(window.applyBizsolPerPageConfigToGrids)
+                    .then(resolve)
+                    .catch(function () { resolve(window.getBizsolPerPageConfig()); });
+                return;
+            }
+            resolve(window.getBizsolPerPageConfig());
+        }
+        var helper = window.getBizsolHelperForFilter();
+        if (helper) {
+            runWithHelper(helper);
+            return;
+        }
+        import('/_content/Bizsol.WebERP.UI.Shared/js/HelperFunction.js')
+            .then(function (module) {
+                if (module && module.BizSolHelperFunction) {
+                    window.BizSolHelperFunction = module.BizSolHelperFunction;
+                }
+                runWithHelper(window.getBizsolHelperForFilter());
+            })
+            .catch(function () {
+                resolve(window.getBizsolPerPageConfig());
+            });
+    });
+    return window._bizsolWebUserConfigPromise;
+};
+
+$(function () {
+    window.ensureBizsolWebUserConfiguration();
+});
 
 /**
  * Format a number with Indian comma grouping  e.g. 2,00,000.00
@@ -282,9 +713,11 @@ const BizsolCustomFilterGrid = {
         window[`ShowButtons_${bodyId}`] = ShowButtons;
         window[`filteredData_${tableId}`] = data;
         window[`filteredDataTemp_${tableId}`] = data;
+        window.bizsolClearColumnFilterStore(tableId);
+        delete window[`bizsolSort_${tableId}`];
         bodyId = bodyId;
         window[`currentPage_${tableId}`] = 1;
-        window[`itemsPerPage_${tableId}`] = 10;
+        window[`itemsPerPage_${tableId}`] = window.getBizsolPerPageConfig().value;
         window[`Paginator_${tableId}`] = Paginator;
         window[`globalSearch_${tableId}`] = !!GlobalSearch;
 
@@ -310,6 +743,7 @@ const BizsolCustomFilterGrid = {
         }
 
         if (Paginator) {
+            window.ensureBizsolWebUserConfiguration();
             createPaginator(tableId, bodyId);
             renderTableWithPagination(tableId, bodyId);
         }
@@ -318,27 +752,464 @@ const BizsolCustomFilterGrid = {
 }
 
 window.BizsolCustomFilterGrid = BizsolCustomFilterGrid;
-window.populateFilterOptions = function populateFilterOptions(columnName, bodyId) {
 
-    var uniqueValues = new Set();
+window.bizsolGetColumnFilterStore = function bizsolGetColumnFilterStore(tableId) {
+    if (!window.bizsolColumnFilterState) {
+        window.bizsolColumnFilterState = {};
+    }
+    if (!window.bizsolColumnFilterState[tableId]) {
+        window.bizsolColumnFilterState[tableId] = { string: {}, date: {}, numeric: {}, double: {} };
+    }
+    return window.bizsolColumnFilterState[tableId];
+};
 
-    const tableId = $('#' + bodyId).closest('table').attr('id');
-    window[`filteredData_${tableId}`].forEach(function (row) {
-        if (row.hasOwnProperty(columnName)) {
-            uniqueValues.add(row[columnName]);
+window.bizsolClearColumnFilterStore = function bizsolClearColumnFilterStore(tableId) {
+    if (window.bizsolColumnFilterState) {
+        delete window.bizsolColumnFilterState[tableId];
+    }
+};
+
+window.bizsolEscapeFilterHtml = function bizsolEscapeFilterHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+};
+
+window.bizsolNormalizeFilterValue = function bizsolNormalizeFilterValue(value) {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    return String(value);
+};
+
+window.bizsolCompareFilterOptionValues = function bizsolCompareFilterOptionValues(a, b) {
+    var aText = window.bizsolNormalizeFilterValue(a);
+    var bText = window.bizsolNormalizeFilterValue(b);
+    if (aText === '' && bText === '') {
+        return 0;
+    }
+    if (aText === '') {
+        return 1;
+    }
+    if (bText === '') {
+        return -1;
+    }
+    var aNumeric = /^-?\d+(\.\d+)?$/.test(aText);
+    var bNumeric = /^-?\d+(\.\d+)?$/.test(bText);
+    if (aNumeric && bNumeric) {
+        var diff = parseFloat(aText) - parseFloat(bText);
+        if (diff !== 0) {
+            return diff;
+        }
+    }
+    var primary = aText.localeCompare(bText, undefined, { numeric: true, sensitivity: 'base' });
+    if (primary !== 0) {
+        return primary;
+    }
+    return aText.localeCompare(bText, undefined, { numeric: true });
+};
+
+window.bizsolGetGridBodyId = function bizsolGetGridBodyId(tableId) {
+    if (!tableId || typeof $ !== 'function') {
+        return '';
+    }
+    var $table = $('#' + window.escapeId(tableId));
+    var $tbody = $table.children('tbody').first();
+    if (!$tbody.length) {
+        $tbody = $table.find('tbody').first();
+    }
+    return ($tbody.attr('id')) || '';
+};
+
+window.bizsolRowMatchesGlobalSearch = function bizsolRowMatchesGlobalSearch(row, term, hiddenColumns) {
+    if (!term) {
+        return true;
+    }
+    var hidden = hiddenColumns || [];
+    var keys = Object.keys(row);
+    for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (hidden.indexOf(key) !== -1) {
+            continue;
+        }
+        var cell = row[key];
+        if (cell === null || cell === undefined) {
+            continue;
+        }
+        if (String(cell).toLowerCase().indexOf(term) !== -1) {
+            return true;
+        }
+    }
+    return false;
+};
+
+window.bizsolRowMatchesOtherFilters = function bizsolRowMatchesOtherFilters(row, store, excludeColumn) {
+    if (!store) {
+        return true;
+    }
+    var column;
+    var stringFilters = store.string || {};
+    for (column in stringFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(stringFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesSelected(row[column], stringFilters[column])) {
+            return false;
+        }
+    }
+    var dateFilters = store.date || {};
+    for (column in dateFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(dateFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesDateFilter(row[column], dateFilters[column])) {
+            return false;
+        }
+    }
+    var numericFilters = store.numeric || {};
+    for (column in numericFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(numericFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesNumeric(row[column], numericFilters[column])) {
+            return false;
+        }
+    }
+    var doubleFilters = store.double || {};
+    for (column in doubleFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(doubleFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesDouble(row[column], doubleFilters[column])) {
+            return false;
+        }
+    }
+    return true;
+};
+
+window.bizsolRowPassesGridFilters = function bizsolRowPassesGridFilters(row, store, term, hiddenColumns, excludeColumn) {
+    if (!window.bizsolRowMatchesGlobalSearch(row, term, hiddenColumns)) {
+        return false;
+    }
+    return window.bizsolRowMatchesOtherFilters(row, store, excludeColumn);
+};
+
+window.bizsolStoreHasOtherFilters = function bizsolStoreHasOtherFilters(store, excludeColumn) {
+    if (!store) {
+        return false;
+    }
+    var kinds = ['string', 'date', 'numeric', 'double'];
+    for (var k = 0; k < kinds.length; k++) {
+        var bag = store[kinds[k]];
+        if (!bag) {
+            continue;
+        }
+        for (var column in bag) {
+            if (Object.prototype.hasOwnProperty.call(bag, column) && column !== excludeColumn) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+
+/**
+ * Rows used to build one column's dropdown.
+ * Starts from the original dataset and applies every active filter except this column,
+ * so the list stays Excel-style: other columns use AND, and this column's own selection is ignored.
+ */
+window.bizsolRowsMatchingOtherFilters = function bizsolRowsMatchingOtherFilters(tableId, excludeColumn) {
+    var source = window[`filteredDataTemp_${tableId}`] || window[`filteredData_${tableId}`] || [];
+    if (!source.length) {
+        return source;
+    }
+    var store = window.bizsolColumnFilterState && window.bizsolColumnFilterState[tableId];
+    var term = (window[`globalSearchTerm_${tableId}`] || '').toLowerCase().trim();
+    if (!window.bizsolStoreHasOtherFilters(store, excludeColumn) && !term) {
+        return source;
+    }
+    var bodyId = window.bizsolGetGridBodyId(tableId);
+    var hidden = bodyId ? (window[`hiddenColumns_${bodyId}`] || []) : [];
+    var matched = [];
+    for (var i = 0; i < source.length; i++) {
+        var row = source[i];
+        if (!row) {
+            continue;
+        }
+        if (window.bizsolRowPassesGridFilters(row, store, term, hidden, excludeColumn)) {
+            matched.push(row);
+        }
+    }
+    return matched;
+};
+
+window.bizsolCollectColumnValues = function bizsolCollectColumnValues(tableId, columnName) {
+    var uniqueValues = [];
+    var seen = Object.create(null);
+    var source = window.bizsolRowsMatchingOtherFilters(tableId, columnName);
+    for (var i = 0; i < source.length; i++) {
+        var row = source[i];
+        if (!row || !Object.prototype.hasOwnProperty.call(row, columnName)) {
+            continue;
+        }
+        var value = row[columnName];
+        var key = window.bizsolNormalizeFilterValue(value);
+        if (Object.prototype.hasOwnProperty.call(seen, key)) {
+            continue;
+        }
+        seen[key] = true;
+        uniqueValues.push(value == null ? '' : value);
+    }
+    uniqueValues.sort(window.bizsolCompareFilterOptionValues);
+    return uniqueValues;
+};
+
+window.bizsolIsSelectedValue = function bizsolIsSelectedValue(value, selectedValues) {
+    if (!selectedValues || !selectedValues.length) {
+        return false;
+    }
+    var current = window.bizsolNormalizeFilterValue(value);
+    for (var i = 0; i < selectedValues.length; i++) {
+        if (window.bizsolNormalizeFilterValue(selectedValues[i]) === current) {
+            return true;
+        }
+    }
+    return false;
+};
+
+window.bizsolGetSavedFilterValues = function bizsolGetSavedFilterValues(tableId, kind, columnName) {
+    var state = window.bizsolColumnFilterState && window.bizsolColumnFilterState[tableId];
+    if (!state || !state[kind]) {
+        return null;
+    }
+    var saved = state[kind][columnName];
+    if (saved == null) {
+        return null;
+    }
+    if (kind === 'double') {
+        return saved.selectedValues || null;
+    }
+    return saved;
+};
+
+window.bizsolRestoreCheckboxSelection = function bizsolRestoreCheckboxSelection($container, selectedValues) {
+    if (!$container || !selectedValues || !selectedValues.length) {
+        return;
+    }
+    $container.find('input[type="checkbox"]').each(function () {
+        if ($(this).val() === 'All') {
+            return;
+        }
+        if (window.bizsolIsSelectedValue($(this).val(), selectedValues)) {
+            $(this).prop('checked', true);
         }
     });
+    var $boxes = $container.find('input[type="checkbox"]').not('[value="All"]');
+    var allChecked = $boxes.length > 0 && $boxes.length === $boxes.filter(':checked').length;
+    $container.find('input[value="All"]').prop('checked', allChecked);
+};
+
+window.bizsolMoveCheckedLabelsToTop = function bizsolMoveCheckedLabelsToTop($container, $prefer) {
+    if (!$container || !$container.length) {
+        return;
+    }
+    var $all = $container.children('label').filter(function () {
+        return $(this).find('input[type="checkbox"]').first().val() === 'All';
+    }).first();
+    var checked = [];
+    var unchecked = [];
+    $container.children('label').each(function () {
+        var $label = $(this);
+        if ($label.find('input[type="checkbox"]').first().val() === 'All') {
+            return;
+        }
+        if ($label.find('input[type="checkbox"]').first().is(':checked')) {
+            checked.push(this);
+        } else {
+            unchecked.push(this);
+        }
+    });
+    if ($prefer && $prefer.length) {
+        var preferEl = $prefer.get(0);
+        checked = checked.filter(function (el) { return el !== preferEl; });
+        if ($prefer.find('input[type="checkbox"]').first().is(':checked')) {
+            checked.unshift(preferEl);
+        }
+    }
+    var $anchor = $all;
+    checked.concat(unchecked).forEach(function (el) {
+        if ($anchor && $anchor.length) {
+            $(el).insertAfter($anchor);
+            $anchor = $(el);
+        } else {
+            $container.append(el);
+        }
+    });
+};
+
+window.bizsolCellMatchesSelected = function bizsolCellMatchesSelected(cellValue, selectedValues) {
+    if (!selectedValues || selectedValues.indexOf('All') !== -1) {
+        return true;
+    }
+    return window.bizsolIsSelectedValue(cellValue, selectedValues);
+};
+
+window.bizsolCellMatchesDateFilter = function bizsolCellMatchesDateFilter(cellValue, selectedValues) {
+    if (!selectedValues) {
+        return true;
+    }
+    if (selectedValues.indexOf('All') !== -1) {
+        return true;
+    }
+    if (!selectedValues.length) {
+        return false;
+    }
+    var dateObj = new Date(cellValue);
+    if (!isNaN(dateObj.getTime())) {
+        var year = dateObj.getFullYear().toString();
+        var month = dateObj.toLocaleString('default', { month: 'long' });
+        var day = dateObj.getDate().toString();
+        return selectedValues.indexOf(year) !== -1 &&
+            selectedValues.indexOf(month) !== -1 &&
+            selectedValues.indexOf(day) !== -1;
+    }
+    return window.bizsolIsSelectedValue(cellValue, selectedValues);
+};
+
+window.bizsolCellMatchesNumeric = function bizsolCellMatchesNumeric(cellValue, spec) {
+    if (!spec) {
+        return true;
+    }
+    var numericValue = parseFloat(cellValue);
+    if (isNaN(numericValue)) {
+        return false;
+    }
+    switch (spec.selectedOption) {
+        case 'equals':
+            return numericValue === spec.filterValue;
+        case 'greater':
+            return numericValue > spec.filterValue;
+        case 'less':
+            return numericValue < spec.filterValue;
+        case 'between':
+            return numericValue >= spec.minValue && numericValue <= spec.maxValue;
+        default:
+            return true;
+    }
+};
+
+window.bizsolCellMatchesDouble = function bizsolCellMatchesDouble(cellValue, spec) {
+    if (!spec) {
+        return true;
+    }
+    var text = cellValue == null ? '' : String(cellValue).toLowerCase();
+    if (spec.useTextFilter) {
+        if (spec.filterType === 'startsWith') {
+            return text.startsWith(spec.searchValue);
+        }
+        if (spec.filterType === 'endsWith') {
+            return text.endsWith(spec.searchValue);
+        }
+        if (spec.filterType === 'like') {
+            return text.includes(spec.searchValue);
+        }
+        return false;
+    }
+    if (spec.useCheckboxFilter) {
+        var selected = spec.selectedValues || [];
+        for (var i = 0; i < selected.length; i++) {
+            if (String(selected[i]).toLowerCase() === text) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return true;
+};
+
+window.bizsolApplyStoredSort = function bizsolApplyStoredSort(tableId, rows) {
+    var spec = window[`bizsolSort_${tableId}`];
+    if (!spec || !spec.column || !Array.isArray(rows)) {
+        return rows;
+    }
+    var column = spec.column;
+    var order = spec.order;
+    var copy = rows.slice();
+    copy.sort(function (a, b) {
+        var keyA = a[column] !== undefined && a[column] !== null ? String(a[column]).trim() : '';
+        var keyB = b[column] !== undefined && b[column] !== null ? String(b[column]).trim() : '';
+        if ($.isNumeric(keyA) && $.isNumeric(keyB)) {
+            return (order === 'asc') ? parseFloat(keyA) - parseFloat(keyB) : parseFloat(keyB) - parseFloat(keyA);
+        }
+        return (order === 'asc') ? keyA.localeCompare(keyB) : keyB.localeCompare(keyA);
+    });
+    return copy;
+};
+
+window.bizsolSyncFilterIcons = function bizsolSyncFilterIcons(tableId) {
+    var $table = $('#' + tableId);
+    $table.find('span.filter-table-heading .fa-filter').remove();
+    var store = window.bizsolColumnFilterState && window.bizsolColumnFilterState[tableId];
+    if (!store) {
+        return;
+    }
+    var active = {};
+    ['string', 'date', 'numeric', 'double'].forEach(function (kind) {
+        Object.keys(store[kind] || {}).forEach(function (column) {
+            active[column] = true;
+        });
+    });
+    Object.keys(active).forEach(function (column) {
+        $table.find('span.filter-table-heading').each(function () {
+            var heading = $(this).clone().children().remove().end().text().trim();
+            if (heading === column) {
+                $(this).append('<i class="fa-solid fa-filter" style="color: white; margin-left: 5px;"></i>');
+            }
+        });
+    });
+};
+
+window.bizsolReapplyGridFilters = function bizsolReapplyGridFilters(tableId, bodyId) {
+    var source = window[`filteredDataTemp_${tableId}`] || [];
+    var term = (window[`globalSearchTerm_${tableId}`] || '').toLowerCase().trim();
+    var hidden = window[`hiddenColumns_${bodyId}`] || [];
+    var store = window.bizsolGetColumnFilterStore(tableId);
+
+    var result = source.filter(function (row) {
+        return window.bizsolRowPassesGridFilters(row, store, term, hidden, null);
+    });
+
+    window[`filteredData_${tableId}`] = window.bizsolApplyStoredSort(tableId, result);
+
+    if (window[`Paginator_${tableId}`]) {
+        createPaginator(tableId, bodyId);
+        renderTableWithPagination(tableId, bodyId);
+    } else {
+        renderTable(window[`filteredData_${tableId}`], bodyId);
+    }
+    window.bizsolSyncFilterIcons(tableId);
+};
+
+window.populateFilterOptions = function populateFilterOptions(columnName, bodyId) {
+    const tableId = $('#' + bodyId).closest('table').attr('id');
+    var uniqueValues = window.bizsolCollectColumnValues(tableId, columnName);
 
     const colId = columnName.replace(/\s+/g, '');
     const uniqueId = `${tableId}-${colId}`;
     const escapedId = escapeId(uniqueId);
     var checkboxContainer = $('#checkbox-container-' + escapedId);
+    var saved = window.bizsolGetSavedFilterValues(tableId, 'string', columnName);
     checkboxContainer.empty();
     checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="All"> All</label>');
 
     uniqueValues.forEach(function (value) {
-        checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="' + value + '"> ' + value + '</label>');
+        var safe = window.bizsolEscapeFilterHtml(value);
+        checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="' + safe + '"> ' + safe + '</label>');
     });
+    window.bizsolRestoreCheckboxSelection(checkboxContainer, saved);
+    window.bizsolMoveCheckedLabelsToTop(checkboxContainer);
 
     checkboxContainer.find('input[value="All"]').change(function () {
         var isChecked = $(this).is(':checked');
@@ -419,6 +1290,13 @@ window.toggleFilterDouble = function (columnName, bodyId) {
     $('#filterDropdown-' + escapedId).toggle();
     var $filterPanel = $('#filter-double-' + escapedId);
     if ($filterPanel.is(':visible')) {
+        var doubleSpec = window.bizsolGetColumnFilterStore(tableId).double[columnName];
+        if (doubleSpec) {
+            if (doubleSpec.filterType) {
+                $('#filter-type-' + escapedId).val(doubleSpec.filterType);
+            }
+            $filterPanel.find('.filter-input-double').val(doubleSpec.searchValue || '');
+        }
         bizsolFloatFilterPanel($filterPanel);
     }
 };
@@ -434,7 +1312,14 @@ var columnFilters = {};
 // Helper function to check if any filters are active and manage the filtered class
 window.updateFilteredClass = function(bodyId) {
     const tableId = $('#' + bodyId).closest('table').attr('id');
-    const hasActiveFilters = Object.keys(columnFilters).length > 0 || 
+    var storedFilters = window.bizsolColumnFilterState && window.bizsolColumnFilterState[tableId];
+    var hasStoredFilters = false;
+    if (storedFilters) {
+        hasStoredFilters = ['string', 'date', 'numeric', 'double'].some(function (kind) {
+            return Object.keys(storedFilters[kind] || {}).length > 0;
+        });
+    }
+    const hasActiveFilters = hasStoredFilters || Object.keys(columnFilters).length > 0 ||
                             $('.fa-filter[style*="color: white"]').length > 0;
 
     if (hasActiveFilters) {
@@ -460,14 +1345,23 @@ if ($filterPanel.is(':visible')) {
     bizsolFloatFilterPanel($filterPanel);
 }
 var uniqueDates = new Set();
-window[`filteredData_${tableId}`].forEach(function (row) {
-    if (row.hasOwnProperty(columnName)) {
-        uniqueDates.add(row[columnName]);
+var dateSource = window.bizsolRowsMatchingOtherFilters(tableId, columnName);
+dateSource.forEach(function (row) {
+    if (!row || !Object.prototype.hasOwnProperty.call(row, columnName)) {
+        return;
     }
+    var value = row[columnName];
+    if (value === null || value === undefined || value === '') {
+        return;
+    }
+    uniqueDates.add(value);
 });
 var dateStructure = {};
 uniqueDates.forEach(function (dateStr) {
     var dateObj = new Date(dateStr);
+    if (isNaN(dateObj.getTime())) {
+        return;
+    }
     var year = dateObj.getFullYear();
     var month = dateObj.toLocaleString('default', { month: 'long' });
     var day = dateObj.getDate();
@@ -478,7 +1372,9 @@ uniqueDates.forEach(function (dateStr) {
     if (!dateStructure[year][month]) {
         dateStructure[year][month] = [];
     }
-    dateStructure[year][month].push(day);
+    if (dateStructure[year][month].indexOf(day) === -1) {
+        dateStructure[year][month].push(day);
+    }
 });
 var checkboxContainer1 = $('#checkbox-container-' + escapedId);
 checkboxContainer1.empty();
@@ -493,6 +1389,7 @@ for (var year in dateStructure) {
     for (var month in dateStructure[year]) {
         var monthCheckbox = `<label><i class="fa-solid fa-plus toggle-icon" data-target="month-${uniqueId}-${year}-${month}"></i><input type="checkbox" class="month-checkbox" value="${month}"> ${month}</label>`;
         var dayCheckboxes = `<div class="nested-checkbox" id="month-${uniqueId}-${year}-${month}">`;
+        dateStructure[year][month].sort(function (a, b) { return a - b; });
         dateStructure[year][month].forEach(function (day) {
             dayCheckboxes += `<label><input type="checkbox" class="day-checkbox" value="${day}"> ${day}</label>`;
         });
@@ -544,57 +1441,22 @@ checkboxContainer1.find('.month-checkbox').change(function () {
         $('#' + escapedTargetId).toggle();
         $(this).toggleClass('fa-plus fa-minus');
     });
+    window.bizsolRestoreCheckboxSelection(
+        checkboxContainer1,
+        window.bizsolGetSavedFilterValues(tableId, 'date', columnName)
+    );
+    window.bizsolMoveCheckedDateBlocksToTop(checkboxContainer1);
     if ($filterPanel.is(':visible')) {
         bizsolFloatFilterPanel($filterPanel);
     }
 }
 window.applyFilters = function applyFilters(bodyId) {
-    var column1 = "";
-    var column1 = "";
     const tableId = $('#' + bodyId).closest('table').attr('id');
-
-    var filteredArray = window[`filteredData_${tableId}`].filter(item => {
-        return Object.keys(columnFilters).every(column => {
-            column1 = column;
-            var selectedValues = columnFilters[column];
-            var cellValue = item[column];
-
-            if (selectedValues.includes("All")) {
-                return true;
-            }
-
-            var dateObj = new Date(cellValue);
-            console.log(dateObj);
-
-            if (!isNaN(dateObj.getTime())) {
-                var year = dateObj.getFullYear().toString();
-                var month = dateObj.toLocaleString("default", { month: "long" });
-                var day = dateObj.getDate().toString();
-                return (
-                    selectedValues.includes(year) &&
-                    selectedValues.includes(month) &&
-                    selectedValues.includes(day)
-                );
-            }
-
-            return selectedValues.includes(cellValue);
-        });
+    var store = window.bizsolGetColumnFilterStore(tableId);
+    Object.keys(columnFilters || {}).forEach(function (column) {
+        store.date[column] = columnFilters[column];
     });
-
-    window[`filteredData_${tableId}`] = filteredArray;
-    renderTable(filteredArray, bodyId);
-    if (window[`Paginator_${tableId}`]) {
-        createPaginator(tableId, bodyId);
-        renderTableWithPagination(tableId, bodyId);
-    }
-
-    const uniqueId = tableId + '-' + column1.replace(/\s+/g, '');
-    const escapedId = escapeId(uniqueId);
-    const th = $('#filterDropdown-' + escapedId).closest('th');
-    const span = th.find('span.filter-table-heading');
-    span.find('.fa-filter').remove();
-    span.append('<i class="fa-solid fa-filter" style="color: white; margin-left: 5px;"></i>');
-
+    window.bizsolReapplyGridFilters(tableId, bodyId);
 }
 window.toggleFilterNumeric = function (filterId, ColumnName, bodyId) {
     closeAllFilters();
@@ -606,6 +1468,13 @@ window.toggleFilterNumeric = function (filterId, ColumnName, bodyId) {
     const escapedFilterId = escapeId(filterId);
     $('#filterDropdown-' + escapedId).toggle();
     $('#' + escapedFilterId).toggle();
+    var numericSpec = window.bizsolGetColumnFilterStore(tableId).numeric[ColumnName];
+    if (numericSpec) {
+        $('#numeric-filter-select-' + escapedId).val(numericSpec.selectedOption);
+        $('#filter-value-' + escapedId).val(isNaN(numericSpec.filterValue) ? '' : numericSpec.filterValue);
+        $('#min-value-' + escapedId).val(isNaN(numericSpec.minValue) ? '' : numericSpec.minValue);
+        $('#max-value-' + escapedId).val(isNaN(numericSpec.maxValue) ? '' : numericSpec.maxValue);
+    }
     toggleNumericInputs(ColumnName, tableId);
     var $filterPanel = $('#' + escapedFilterId);
     if ($filterPanel.is(':visible')) {
@@ -639,44 +1508,83 @@ const minValue = parseFloat($('#min-value-' + escapedId).val());
 const maxValue = parseFloat($('#max-value-' + escapedId).val());
 
     if (!isNaN(filterValue) || (!isNaN(minValue) && !isNaN(maxValue))) {
-        const tableId = $('#' + bodyId).closest('table').attr('id');
-        var filteredArray = window[`filteredData_${tableId}`].filter(item => {
-            const cellValue = parseFloat(item[columnName]);
-            let shouldShow = false;
-
-            switch (selectedOption) {
-                case "equals":
-                    shouldShow = cellValue === filterValue;
-                    break;
-                case "greater":
-                    shouldShow = cellValue > filterValue;
-                    break;
-                case "less":
-                    shouldShow = cellValue < filterValue;
-                    break;
-                case "between":
-                    shouldShow = cellValue >= minValue && cellValue <= maxValue;
-                    break;
-            }
-
-            return shouldShow;
-        });
-
-        window[`filteredData_${tableId}`] = filteredArray;
-        renderTable(filteredArray, bodyId);
-        if (window[`Paginator_${tableId}`]) {
-            createPaginator(tableId, bodyId);
-            renderTableWithPagination(tableId, bodyId);
-        }
-
-        const th = $('#filterDropdown-' + escapedId).closest('th');
-        const span = th.find('span.filter-table-heading');
-        span.find('.fa-filter').remove();
-        span.append('<i class="fa-solid fa-filter" style="color: white; margin-left: 5px;"></i>');
+        window.bizsolGetColumnFilterStore(tableId).numeric[columnName] = {
+            selectedOption: selectedOption,
+            filterValue: filterValue,
+            minValue: minValue,
+            maxValue: maxValue
+        };
+        window.bizsolReapplyGridFilters(tableId, bodyId);
     }
 
     closeAllFilters();
 };
+window.bizsolMoveCheckedDateBlocksToTop = function bizsolMoveCheckedDateBlocksToTop($container) {
+    if (!$container || !$container.length) {
+        return;
+    }
+    var $all = $container.children('label').filter(function () {
+        return $(this).find('input[type="checkbox"]').first().val() === 'All';
+    }).first();
+    var checked = [];
+    var unchecked = [];
+    $container.children('label').each(function () {
+        var $label = $(this);
+        if ($label.find('input[type="checkbox"]').first().val() === 'All') {
+            return;
+        }
+        var $nested = $label.next('.nested-checkbox');
+        var isChecked = $label.find('input[type="checkbox"]').first().is(':checked') ||
+            ($nested.length > 0 && $nested.find('input[type="checkbox"]:checked').length > 0);
+        (isChecked ? checked : unchecked).push({ label: this, nested: $nested.get(0) || null });
+    });
+    var $anchor = $all;
+    checked.concat(unchecked).forEach(function (block) {
+        if ($anchor && $anchor.length) {
+            $(block.label).insertAfter($anchor);
+            $anchor = $(block.label);
+        } else {
+            $container.append(block.label);
+            $anchor = $(block.label);
+        }
+        if (block.nested) {
+            $(block.nested).insertAfter($anchor);
+            $anchor = $(block.nested);
+        }
+    });
+};
+
+window.bizsolResetColumnFilterInputs = function bizsolResetColumnFilterInputs(tableId, columnName) {
+    var colId = String(columnName || '').replace(/\s+/g, '');
+    var escapedId = escapeId(tableId + '-' + colId);
+    var $stringPanel = $('#filter-' + escapedId);
+    $stringPanel.find('.filter-input').val('');
+    $stringPanel.find('input[type="checkbox"]').prop('checked', false);
+    var $numericPanel = $('#filter-dropdown-numeric-' + escapedId);
+    $numericPanel.find('input').val('');
+    $('#numeric-filter-select-' + escapedId).val('equals');
+    var $doublePanel = $('#filter-double-' + escapedId);
+    $doublePanel.find('.filter-input-double').val('');
+    $doublePanel.find('input[type="checkbox"]').prop('checked', false);
+};
+
+window.ClearColumnFilter = function ClearColumnFilter(columnName, bodyId) {
+    var tableId = $('#' + bodyId).closest('table').attr('id');
+    var store = window.bizsolGetColumnFilterStore(tableId);
+    ['string', 'date', 'numeric', 'double'].forEach(function (kind) {
+        if (store[kind] && Object.prototype.hasOwnProperty.call(store[kind], columnName)) {
+            delete store[kind][columnName];
+        }
+    });
+    if (columnFilters && Object.prototype.hasOwnProperty.call(columnFilters, columnName)) {
+        delete columnFilters[columnName];
+    }
+    window.bizsolResetColumnFilterInputs(tableId, columnName);
+    window.bizsolReapplyGridFilters(tableId, bodyId);
+    closeAllFilters();
+    closeAllFiltersDouble();
+};
+
 window.ClearFilter = function ClearFilter(bodyId) {
     $('.filter-dropdown, .filter-dropdown-double, .filter-division').each(function () {
         bizsolResetFloatFilterPanel($(this));
@@ -684,28 +1592,15 @@ window.ClearFilter = function ClearFilter(bodyId) {
     $('.filter-dropdown').hide();
     $('.filter-input').val('');
     $('.filter-input-double').val('');
+    $('.filter-dropdown input[type="number"]').val('');
+    $('.filter-dropdown select[id^="numeric-filter-select-"]').val('equals');
+    $('.filter-dropdown, .filter-dropdown-double').find('input[type="checkbox"]').prop('checked', false);
     $('.filter-dropdown-double').hide();
-    // Clear stored column filters (used by date filters)
     columnFilters = {};
     const tableId = $('#' + bodyId).closest('table').attr('id');
-    // Remove filtered class from table-wrapper
-    //$('#' + bodyId).closest('.table-wrapper').removeClass('filtered');
-
-    // Also clear and hide the global search box if it exists
-    const $gsInput = $('#global-search-input-' + tableId);
-    if ($gsInput.length) {
-        $gsInput.val('');
-        $('#global-search-clear-' + tableId).hide();
-    }
-
-    window[`filteredData_${tableId}`] = window[`filteredDataTemp_${tableId}`];
-    renderTable(window[`filteredData_${tableId}`], bodyId);
-    if (window[`Paginator_${tableId}`]) {
-        createPaginator(tableId, bodyId);
-        renderTableWithPagination(tableId, bodyId);
-    }
-    $("#" + tableId + " th span.filter-table-heading .fa-filter").remove();
-}
+    window.bizsolClearColumnFilterStore(tableId);
+    window.bizsolReapplyGridFilters(tableId, bodyId);
+};
 // ─── GLOBAL SEARCH ──────────────────────────────────────────────────────────
 
 /**
@@ -759,32 +1654,30 @@ window.createGlobalSearchBox = function createGlobalSearchBox(tableId, bodyId, p
  */
 window.applyGlobalSearch = function applyGlobalSearch(tableId, bodyId) {
     const term = ($('#global-search-input-' + tableId).val() || '').toLowerCase().trim();
-    const fullData = window[`filteredDataTemp_${tableId}`] || [];
-    const hidden  = window[`hiddenColumns_${bodyId}`] || [];
-
-    let result;
-    if (!term) {
-        result = fullData;
-    } else {
-        result = fullData.filter(function (row) {
-            return Object.keys(row).some(function (key) {
-                if (hidden.includes(key)) return false;
-                const cell = row[key];
-                if (cell === null || cell === undefined) return false;
-                return String(cell).toLowerCase().includes(term);
-            });
-        });
-    }
-
-    window[`filteredData_${tableId}`] = result;
+    window[`globalSearchTerm_${tableId}`] = term;
     window[`currentPage_${tableId}`] = 1;
+    window.bizsolReapplyGridFilters(tableId, bodyId);
+};
 
-    if (window[`Paginator_${tableId}`]) {
-        createPaginator(tableId, bodyId);
-        renderTableWithPagination(tableId, bodyId);
-    } else {
-        renderTable(result, bodyId);
-    }
+/**
+ * Wraps each visible occurrence of the search term in a highlight mark.
+ * HTML tags in the cell are left untouched so existing markup stays valid.
+ */
+window.highlightGridSearchTerm = function highlightGridSearchTerm(value, term) {
+    if (value === null || value === undefined) return value;
+    const text = String(value);
+    const needle = (term || '').trim();
+    if (!needle || !text) return text;
+
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(/(<[^>]*>)/g);
+    const re = new RegExp(escaped, 'gi');
+    return parts.map(function (part) {
+        if (part.charAt(0) === '<' && part.charAt(part.length - 1) === '>') return part;
+        return part.replace(re, function (match) {
+            return '<mark class="bizsol-search-highlight">' + match + '</mark>';
+        });
+    }).join('');
 };
 
 window.applyStringFilters = function applyStringFilters(columnName, bodyId) {
@@ -800,50 +1693,34 @@ window.applyStringFilters = function applyStringFilters(columnName, bodyId) {
     });
 
     if (selectedValues.length > 0) {
-
-        var filteredArray = window[`filteredData_${tableId}`].filter(item =>
-            selectedValues.includes(item[column]) || selectedValues.includes("All")
-        );
-
-        window[`filteredData_${tableId}`] = filteredArray;
-        renderTable(filteredArray, bodyId);
-        if (window[`Paginator_${tableId}`]) {
-            createPaginator(tableId, bodyId);
-            renderTableWithPagination(tableId, bodyId);
-        }
-
-        const uniqueId = tableId + '-' + column.replace(/\s+/g, '');
-        const escapedId = escapeId(uniqueId);
-        const th = $('#filterDropdown-' + escapedId).closest('th');
-        const span = th.find('span.filter-table-heading');
-        span.find('.fa-filter').remove();
-        span.append('<i class="fa-solid fa-filter" style="color: white; margin-left: 5px;"></i>');
+        window.bizsolGetColumnFilterStore(tableId).string[column] = selectedValues.slice();
+        window.bizsolReapplyGridFilters(tableId, bodyId);
     }
     closeAllFilters();
 }
 window.ShowEntry = function ShowEntry(columnName, bodyId) {
-    var column = columnName;
-    populateFilterOptionsDouble(column, bodyId);
-    $('#checkbox-container-double-' + column.replace(/\s+/g, '')).toggle();
+    populateFilterOptionsDouble(columnName, bodyId);
+    const tableId = $('#' + bodyId).closest('table').attr('id');
+    const uniqueId = tableId + '-' + columnName.replace(/\s+/g, '');
+    $('#checkbox-container-double-' + escapeId(uniqueId)).toggle();
 }
 window.populateFilterOptionsDouble = function populateFilterOptionsDouble(columnName, bodyId) {
-    var uniqueValues = new Set();
     const tableId = $('#' + bodyId).closest('table').attr('id');
     const colId = columnName.replace(/\s+/g, '');
     const uniqueId = `${tableId}-${colId}`;
     const escapedId = escapeId(uniqueId);
-    
-    window[`filteredData_${tableId}`].forEach(function (row) {
-        if (row.hasOwnProperty(columnName)) {
-            uniqueValues.add(row[columnName]);
-        }
-    });
+    var uniqueValues = window.bizsolCollectColumnValues(tableId, columnName);
+    var saved = window.bizsolGetSavedFilterValues(tableId, 'double', columnName);
+
     var checkboxContainer = $('#checkbox-container-double-' + escapedId);
     checkboxContainer.empty();
     checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="All"> All</label>');
     uniqueValues.forEach(function (value) {
-        checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="' + value + '"> ' + value + '</label>');
+        var safe = window.bizsolEscapeFilterHtml(value);
+        checkboxContainer.append('<label><input type="checkbox" class="filter-checkbox" value="' + safe + '"> ' + safe + '</label>');
     });
+    window.bizsolRestoreCheckboxSelection(checkboxContainer, saved);
+    window.bizsolMoveCheckedLabelsToTop(checkboxContainer);
     checkboxContainer.find('input[value="All"]').change(function () {
         var isChecked = $(this).is(':checked');
         checkboxContainer.find('input[type="checkbox"]').not(this).prop('checked', isChecked);
@@ -862,49 +1739,27 @@ const uniqueId = `${tableId}-${colId}`;
 const escapedId = escapeId(uniqueId);
 
 var filterType = $('#filter-type-' + escapedId).val();
-var searchValue = $('.filter-input-double[data-column="' + column + '"]').val().trim().toLowerCase();
+var searchValue = ($('#filter-double-' + escapedId).find('.filter-input-double').val() || '').trim().toLowerCase();
 var selectedValues = [];
 
 $('#checkbox-container-double-' + escapedId + ' input:checked').each(function () {
     if ($(this).val() !== "All") {
-        selectedValues.push($(this).val().toLowerCase());
+        selectedValues.push($(this).val());
     }
 });
 var useCheckboxFilter = selectedValues.length > 0;
 var useTextFilter = searchValue.length > 0;
 if (useCheckboxFilter || useTextFilter) {
-    var filteredArray = window[`filteredData_${tableId}`].filter(item => {
-        var cellValue = item[columnName].toLowerCase();
-        var showRow = false;
-
-        if (useTextFilter) {
-            if (filterType === "startsWith" && cellValue.startsWith(searchValue)) {
-                showRow = true;
-            } else if (filterType === "endsWith" && cellValue.endsWith(searchValue)) {
-                showRow = true;
-            } else if (filterType === "like" && cellValue.includes(searchValue)) {
-                showRow = true;
-            }
-        } else if (useCheckboxFilter) {
-            showRow = selectedValues.includes(cellValue);
-        }
-
-        return showRow;
-    });
-
-    window[`filteredData_${tableId}`] = filteredArray;
-    renderTable(filteredArray, bodyId);
-    if (window[`Paginator_${tableId}`]) {
-        createPaginator(tableId, bodyId);
-            renderTableWithPagination(tableId, bodyId);
-        }
-
-        const th = $('#filterDropdown-' + escapedId).closest('th');
-        const span = th.find('span.filter-table-heading');
-        span.find('.fa-filter').remove();
-        span.append('<i class="fa-solid fa-filter" style="color: white; margin-left: 5px;"></i>');
-    }
-    closeAllFiltersDouble();
+    window.bizsolGetColumnFilterStore(tableId).double[column] = {
+        filterType: filterType,
+        searchValue: searchValue,
+        selectedValues: selectedValues.slice(),
+        useCheckboxFilter: useCheckboxFilter,
+        useTextFilter: useTextFilter
+    };
+    window.bizsolReapplyGridFilters(tableId, bodyId);
+}
+closeAllFiltersDouble();
 };
 window.closeAllFiltersDouble = function closeAllFiltersDouble() {
     $('.filter-dropdown-double').each(function () {
@@ -958,10 +1813,10 @@ columns.forEach(col => {
                                         </span>
                                           <div class="filter-division" id="filterDropdown-${uniqueId}" style="display:none;">
                                             <div class="dropdown-content">
-                                              <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc">
+                                              <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc" data-tbody-id="${bodyId}">
                                                 <i class="fa-solid fa-arrow-up-a-z sort-indicator sort-indicator-color"></i> Ascending
                                               </div>
-                                              <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc">
+                                              <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc" data-tbody-id="${bodyId}">
                                                 <i class="fa-solid fa-arrow-down-z-a sort-indicator sort-indicator-color"></i> Descending
                                               </div>
                                               <div class="dropdown-item fafilter" onclick="toggleFilter('${col}','${bodyId}')">
@@ -974,8 +1829,11 @@ columns.forEach(col => {
                                         <input type="text" placeholder="Search..." class="filter-input form-control form-control-sm" data-column="${col}" />
                                         <div class="checkbox-container" id="checkbox-container-${uniqueId}"></div>
                                         <hr>
+                                        <div class="filter-actions">
                                         <button class="btn btn-success btn-height" onclick="applyStringFilters('${col}','${bodyId}')" data-column="${col}">Apply</button>
-                                        <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear</button>
+                                        <button class="btn btn-success btn-height" onclick="ClearColumnFilter('${col}','${bodyId}')">Clear</button>
+                                        <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear All</button>
+                                        </div>
                                         </div>
                                        </div>
                                  </th>`;
@@ -988,10 +1846,10 @@ columns.forEach(col => {
                                                 </span>
                                                   <div class="filter-division" id="filterDropdown-${uniqueId}" style="display:none;">
                                                     <div class="dropdown-content">
-                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc">
+                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc" data-tbody-id="${bodyId}">
                                                         <i class="fa-solid fa-arrow-up-a-z sort-indicator  sort-indicator-color"></i> Ascending
                                                       </div>
-                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc">
+                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc" data-tbody-id="${bodyId}">
                                                         <i class="fa-solid fa-arrow-down-z-a sort-indicator  sort-indicator-color"></i> Descending
                                                       </div>
                                                       <div class="dropdown-item fafilter" onclick="toggleFilterNumeric('filter-dropdown-numeric-${uniqueId}','${col}','${bodyId}');">
@@ -1012,8 +1870,11 @@ columns.forEach(col => {
                                                  <input type="number" id="min-value-${uniqueId}" class="filter-input form-control form-control-sm" placeholder="Min value" style="display:none" />
                                                 <input type="number" id="max-value-${uniqueId}" class="filter-input form-control form-control-sm" placeholder="Max value" style="display:none" />
                                             </div>
+                                            <div class="filter-actions">
                                             <button class="btn btn-success btn-height" onclick="applyNumericFilter('${col}','${bodyId}')">Apply</button>
-                                            <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear</button>
+                                            <button class="btn btn-success btn-height" onclick="ClearColumnFilter('${col}','${bodyId}')">Clear</button>
+                                            <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear All</button>
+                                            </div>
                                          </div>
                                          </th>`;
         } else if (DateFilterColumn.includes(col)) {
@@ -1025,10 +1886,10 @@ columns.forEach(col => {
                                                 </span>
                                                   <div class="filter-division" id="filterDropdown-${uniqueId}" style="display:none;">
                                                     <div class="dropdown-content">
-                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc">
+                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc" data-tbody-id="${bodyId}">
                                                         <i class="fa-solid fa-arrow-up-a-z sort-indicator  sort-indicator-color"></i> Ascending
                                                       </div>
-                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc">
+                                                      <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc" data-tbody-id="${bodyId}">
                                                         <i class="fa-solid fa-arrow-down-z-a sort-indicator  sort-indicator-color"></i> Descending
                                                       </div>
                                                       <div class="dropdown-item fafilter" onclick="populateDateFilter('${col}','${bodyId}')">
@@ -1039,8 +1900,11 @@ columns.forEach(col => {
                                                </div>
                                             <div class="filter-dropdown" id="filter-${uniqueId}">
                                             <div class="checkbox-container" id="checkbox-container-${uniqueId}"></div>
+                                            <div class="filter-actions">
                                             <button class="btn btn-success btn-height" onclick="applyfilterdate('${col}','${bodyId}')" data-column="${col}">Apply</button>
-                                            <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear</button>
+                                            <button class="btn btn-success btn-height" onclick="ClearColumnFilter('${col}','${bodyId}')">Clear</button>
+                                            <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear All</button>
+                                            </div>
                                             </div>
                                        </th>`;
         } else if (StringdoubleFilterColumn.includes(col)) {
@@ -1052,10 +1916,10 @@ columns.forEach(col => {
                                            </span>
                                              <div class="filter-division" onclick="stopPropagationdouble(event)" id="filterDropdown-${uniqueId}" style="display:none;">
                                                <div class="dropdown-content">
-                                                 <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc">
+                                                 <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="asc" data-tbody-id="${bodyId}">
                                                    <i class="fa-solid fa-arrow-up-a-z sort-indicator  sort-indicator-color"></i> Ascending
                                                  </div>
-                                                 <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc">
+                                                 <div class="dropdown-item" onclick="sortable(this)" data-column="${col}" data-order="desc" data-tbody-id="${bodyId}">
                                                    <i class="fa-solid fa-arrow-down-z-a sort-indicator  sort-indicator-color"></i> Descending
                                                  </div>
                                                  <div class="dropdown-item fafilter" onclick="toggleFilterDouble('${col}','${bodyId}')">
@@ -1072,9 +1936,12 @@ columns.forEach(col => {
                                         </select>
                                         <input type="text" placeholder="Search..." class="filter-input-double form-control form-control-sm" data-column="${col}" />
                                         <div class="checkbox-container-double" id="checkbox-container-double-${uniqueId}"></div>
+                                        <div class="filter-actions">
                                         <button class="btn btn-success btn-height" onclick="applyfilterdouble('${col}','${bodyId}')" data-column="${col}">Apply</button>
                                         <button class="btn btn-primary btn-height" onclick="ShowEntry('${col}','${bodyId}')" data-column="${col}">Show Entries</button>
-                                        <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear</button>
+                                        <button class="btn btn-success btn-height" onclick="ClearColumnFilter('${col}','${bodyId}')">Clear</button>
+                                        <button class="btn btn-success btn-height" onclick="ClearFilter('${bodyId}')">Clear All</button>
+                                        </div>
                                         </div>
                                     </th>`;
         } else if (hiddenColumns.includes(col)) {
@@ -1091,16 +1958,32 @@ columns.forEach(col => {
         headerRow += '</tr>';
     }
     $header.append(headerRow);
+    window.bizsolTagHeaderColumns($header, columns, !!button);
+    window.bizsolBindManualColumnExpand(tableId);
+    window.bizsolApplyManualColumnWidths(tableId);
 }
 window.sortable = function sortable(element) {
     var column = $(element).data('column');
     var order = $(element).data('order');
-    var tbodyId = $(element).closest('table').find('tbody').attr('id');
+    // Use data-tbody-id stored on the button at render time, because the filter
+    // panel is moved to <body> by bizsolMoveFilterPanelToBody and is no longer
+    // a descendant of the table when the user clicks Ascending/Descending.
+    var tbodyId = $(element).data('tbody-id');
+    if (!tbodyId) {
+        // Fallback for older markup that may not have the attribute
+        tbodyId = $(element).closest('table').find('tbody').attr('id');
+    }
     sortTable(column, order, tbodyId);
 };
 window.sortTable = function sortTable(column, order, tbodyId) {
     const tableId = $('#' + tbodyId).closest('table').attr('id');
+    window[`bizsolSort_${tableId}`] = { column: column, order: order };
     var data = window[`filteredData_${tableId}`];
+
+    if (!Array.isArray(data)) {
+        console.warn('sortTable: no data found for tableId:', tableId, 'tbodyId:', tbodyId);
+        return;
+    }
 
     data.sort(function (a, b) {
         var keyA = a[column] !== undefined && a[column] !== null ? String(a[column]).trim() : '';
@@ -1160,10 +2043,15 @@ window.renderTable = function renderTable(items, bodyId, skipTotalRow = false) {
         window.applyLastValueColumnTotals(columnTotals, items, totalColumns, lastValueColumns);
     }
 
+    const searchTerm = window[`globalSearch_${tableId}`]
+        ? (window[`globalSearchTerm_${tableId}`] || '')
+        : '';
+
     let rows = items.map((item, index) => {
         const row = Object.keys(item).map((key) => {
             const alignment = window[`columnAlignment_${bodyId}`][key] || 'left';
-            const style = window[`hiddenColumns_${bodyId}`].includes(key)
+            const isHiddenColumn = window[`hiddenColumns_${bodyId}`].includes(key);
+            const style = isHiddenColumn
                 ? 'display:none'
                 : `text-align:${alignment}`;
 
@@ -1191,13 +2079,23 @@ window.renderTable = function renderTable(items, bodyId, skipTotalRow = false) {
                 cellValue = window.formatGridNumericDisplay(cellValue);
             }
 
+            if (searchTerm && !isHiddenColumn && cellValue !== null && cellValue !== undefined) {
+                const rawText = item[key] === null || item[key] === undefined ? '' : String(item[key]);
+                const displayText = String(cellValue);
+                if (displayText.toLowerCase().includes(searchTerm)) {
+                    cellValue = window.highlightGridSearchTerm(cellValue, searchTerm);
+                } else if (rawText.toLowerCase().includes(searchTerm)) {
+                    cellValue = '<mark class="bizsol-search-highlight">' + cellValue + '</mark>';
+                }
+            }
+
             return `<td style="${style}">${cellValue}</td>`;
         }).join('');
 
         let buttons = '';
 
         if (button == true && Array.isArray(showButtons) && showButtons.length > 0) {
-            buttons = '<td>';
+            buttons = '<td class="bizsol-action-cell">';
             if (showButtons.includes('E')) {
                 buttons += ` <button class="btn btn-primary icon-height mb-1" title="Edit"><i aria-hidden="true" class="fa fa-pencil" type="button" onclick="EditData('${item.Code}')" /></i></button> `;
             }
@@ -1266,7 +2164,7 @@ window.renderTable = function renderTable(items, bodyId, skipTotalRow = false) {
 
         let totalButtons = '';
         if (button == true && Array.isArray(showButtons) && showButtons.length > 0) {
-            totalButtons = '<td style="background-color: #ffffff; border-top: 2px solid #333;"></td>';
+            totalButtons = '<td class="bizsol-action-cell" style="background-color: #ffffff; border-top: 2px solid #333;"></td>';
         }
 
         const _isFloatingTotal = window[`floatingTotalRow_${bodyId}`];
@@ -1293,6 +2191,10 @@ window.renderTable = function renderTable(items, bodyId, skipTotalRow = false) {
     if (tableId === "OrderList" && typeof window.applyOrderListTransferredRowColors === "function") {
         window.applyOrderListTransferredRowColors();
     }
+    if (tableId === "RMReport" && typeof window.applyRMReportRemarkColors === "function") {
+        window.applyRMReportRemarkColors();
+    }
+    window.bizsolApplyManualColumnWidths(tableId);
 }
 window.renderGrandTotalRow = function renderGrandTotalRow(tableId, bodyId) {
     const totalColumns = window[`totalColumns_${bodyId}`];
@@ -1372,7 +2274,7 @@ window.renderGrandTotalRow = function renderGrandTotalRow(tableId, bodyId) {
 
     let totalButtons = '';
     if (button == true && Array.isArray(showButtons) && showButtons.length > 0) {
-        totalButtons = '<td style="background-color: #d4edda; border-top: 3px solid #28a745;"></td>';
+        totalButtons = '<td class="bizsol-action-cell" style="background-color: #d4edda; border-top: 3px solid #28a745;"></td>';
     }
 
     const grandTotalRowHtml = `<tr class="grand-total-row">${grandTotalRow}${totalButtons}</tr>`;
@@ -1385,6 +2287,7 @@ window.renderGrandTotalRow = function renderGrandTotalRow(tableId, bodyId) {
         // Append grand total row to tbody (default behaviour)
         $(`#${bodyId}`).append(grandTotalRowHtml);
     }
+    window.bizsolApplyManualColumnWidths(tableId);
 }
 window.updatePageInfo = function updatePageInfo(tableId) {
     var filteredData = window[`filteredData_${tableId}`];
@@ -1465,16 +2368,13 @@ window.pageSize = function pageSize(tableId, bodyId) {
 };
 window.createPaginator = function createPaginator(tableId, bodyId) {
     $('#paginator-' + tableId).empty();
+    var perPageCfg = window.getBizsolPerPageConfig();
+    var pageSizeOptionsHtml = window.buildPageSizeOptionsHtml(perPageCfg.options, perPageCfg.value);
     var filterHtml = `
         <div class="page-size-select">
             <label for="pageSize-${tableId}">Lines Per Page:</label>
             <select onchange="pageSize('${tableId}','${bodyId}')" class="pageSize" id="pageSize-${tableId}">
-                <option value="10">10</option>
-                <option value="20">20</option>
-                <option value="30">30</option>
-                <option value="50">50</option>   
-                <option value="100">100</option>   
-                <option value="200">200</option>   
+                ${pageSizeOptionsHtml}
             </select>
         </div>
         <button id="firstBtn-${tableId}" onclick="firstBtn('${tableId}','${bodyId}')" class="btn btn-primary paginator-btn icon-height">
@@ -1500,7 +2400,9 @@ window.createPaginator = function createPaginator(tableId, bodyId) {
         </button>
     `;
 
-    $('#paginator-' + tableId).append(filterHtml);
+    var $pag = $('#paginator-' + tableId);
+    $pag.append(filterHtml);
+    $pag.css('display', 'flex').show();
 }
 window.OpenFilter = function OpenFilter(columnName, event) {
     // Prevent event from bubbling to document click handler

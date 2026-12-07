@@ -70,14 +70,26 @@ th {
     z-index: 1;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     border-radius: 4px;
-    width: 200px;
+    width: 240px;
+}
+
+.filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.filter-actions .btn-height {
+    white-space: nowrap;
 }
 
 /* Floated above scroll/zoom containers — position set in Filter.js */
 .filter-dropdown.bizsol-filter-floating,
 .filter-dropdown-double.bizsol-filter-floating,
 .filter-division.bizsol-filter-floating {
-    z-index: 10050 !important;
+    /* Above ERP modals (.modal is z-index 100013) so a filter card is not covered by a dialog */
+    z-index: 100060 !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
 }
 
@@ -141,7 +153,7 @@ i:hover {
     border: 1px solid #ccc;
     z-index: 1;
     padding: 8px;
-    width: 215px;
+    width: 250px;
     top: 26px;
 /*    top: 58px;*/
 }
@@ -210,6 +222,99 @@ i:hover {
 /*    min-width: 100px;*/
 }
 
+/* Manual column expand: drag the header edge, or double-click it to fit the text */
+table.bizsol-col-expand th,
+table[data-col-expand] th {
+    position: relative;
+}
+
+.bizsol-col-resize {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 10px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 6;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bizsol-col-resize:hover,
+body.bizsol-col-resizing .bizsol-col-resize,
+th.bizsol-col-active .bizsol-col-resize {
+    background: rgba(53, 86, 119, 0.35);
+}
+
+/* Phones and tablets: a finger cannot hit an 8px mouse edge, and the grid must not scroll instead. */
+@media (pointer: coarse) {
+    .bizsol-col-resize {
+        width: 28px;
+        right: -8px;
+        z-index: 8;
+    }
+
+    .bizsol-col-resize::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 8px;
+        width: 3px;
+        height: 22px;
+        margin-top: -11px;
+        border-radius: 2px;
+        background: rgba(53, 86, 119, 0.55);
+        pointer-events: none;
+    }
+
+    thead th:has(.bizsol-col-resize) .filter-table-heading-div {
+        padding-right: 18px;
+    }
+}
+
+body.bizsol-col-resizing {
+    cursor: col-resize !important;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+table.bizsol-manual-cols {
+    table-layout: fixed;
+}
+
+table.fixed-width-table.bizsol-manual-cols {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+}
+
+table.bizsol-manual-cols th,
+table.bizsol-manual-cols td {
+    box-sizing: border-box;
+}
+
+table.bizsol-manual-cols td.bizsol-action-cell {
+    overflow: visible;
+    text-overflow: clip;
+}
+
+table.bizsol-manual-cols thead th .filter-table-heading-div {
+    min-width: 0;
+    padding-right: 6px;
+}
+
+table.bizsol-manual-cols thead th .filter-table-heading {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
 /*.table th, .table td {
     padding: 4px 5px;
     border: 1px solid #ddd;
@@ -223,11 +328,38 @@ i:hover {
     z-index: 1;
 }*/
 
-.paginator {
+/* Filter grid shells (div#tblVendorMaster, div#tblItemMaster, …) — not <table id="tbl*"> */
+div[id^="tbl"] {
     display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+div[id^="tbl"] .bizsol-global-search-wrap {
+    flex-shrink: 0;
+}
+
+div[id^="tbl"] > .table-wrapper,
+div[id^="tbl"] > [class*="-table-wrapper"] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.paginator {
+    display: flex !important;
+    flex-wrap: wrap;
     align-items: center;
-    margin-top: 10px;
+    flex-shrink: 0 !important;
+    margin-top: auto;
+    padding: 8px 4px 4px;
     font-size: 8pt;
+    background: #fff;
+    border-top: 1px solid #e8ecf1;
+    position: relative;
+    z-index: 2;
 }
 
 .paginator button {
@@ -339,6 +471,15 @@ right: -84px;
     color: #ef4444;
 }
 
+/* Matched text inside grid cells while global search is active */
+mark.bizsol-search-highlight {
+    background-color: #ffe066;
+    color: #1a1a1a;
+    padding: 0 2px;
+    border-radius: 2px;
+    font-weight: inherit;
+}
+
 /* ── Floating / Sticky Total Row ─────────────────────────────────────────── */
 /*
  * When FloatingTotalRow = true is passed to CreateDataTable the total row
@@ -367,4 +508,66 @@ tfoot.bizsol-floating-tfoot tr td {
 tr.total-row td,
 tr.grand-total-row td {
     background-color: #ffffff !important;
+}
+
+/* Select2 attachBody portal on document.body — must sit above ERP modals (z-index 100013) */
+body > span.select2-container--open:not(.select2),
+body.modal-open > span:has(> .select2-dropdown),
+body.spm-modal-open > span:has(> .select2-dropdown),
+body.modal-open .select2-dropdown,
+body.spm-modal-open .select2-dropdown {
+    z-index: 100060 !important;
+}
+
+/* Purchase Order summary on a phone: Other Charges / Freight stay inside the card */
+@media (max-width: 576px) {
+    .po-summary-line { min-width: 0; max-width: 100%; }
+    .po-summary-line--charge,
+    .po-summary-line:has(.charge-inline-group) {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+    .po-summary-line--charge .lbl,
+    .po-summary-line:has(.charge-inline-group) .lbl {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    .po-summary-line--charge .other-charge-lbl-input,
+    .po-summary-line:has(.charge-inline-group) .other-charge-lbl-input {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .po-summary-line--charge .charge-inline-group,
+    .po-summary-line:has(.charge-inline-group) .charge-inline-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.75fr) minmax(0, 1fr);
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    .po-summary-line--charge .charge-gst-lbl,
+    .po-summary-line:has(.charge-inline-group) .charge-gst-lbl {
+        white-space: normal;
+        line-height: 1.15;
+        min-width: 0;
+    }
+    .po-summary-line--charge .other-charge-gst-input,
+    .po-summary-line--charge .other-charge-amt-input,
+    .po-summary-line:has(.charge-inline-group) .other-charge-gst-input,
+    .po-summary-line:has(.charge-inline-group) .other-charge-amt-input {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        box-sizing: border-box !important;
+    }
+    .po-summary-line .val { min-width: 0; }
+    .po-summary-total { gap: 8px; min-width: 0; }
+    .po-summary-total span { min-width: 0; }
 }

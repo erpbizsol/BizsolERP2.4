@@ -65,6 +65,44 @@
         min-height: 38px;
     }
 
+    .summary-kpi-header.has-action {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        position: relative;
+        padding-right: 36px;
+    }
+
+    .summary-kpi-nav-btn {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 24px;
+        height: 24px;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.16);
+        color: #fff;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        line-height: 1;
+        cursor: pointer;
+        font-size: 11px;
+    }
+
+    .summary-kpi-nav-btn:hover {
+        background: #fff;
+        color: #1e3a6e;
+    }
+
+    #summaryDreamClientTableBody tr.dream-client-closed-in-range td {
+        background-color: #d1fae5 !important;
+    }
+
     .summary-kpi-header small {
         display: block;
         font-size: 10px;
@@ -874,6 +912,16 @@
         table-layout: fixed;
     }
 
+    .gc-table.gc-table-wide {
+        table-layout: auto;
+        min-width: 720px;
+    }
+
+    .gc-table .filter-table-heading,
+    .gc-table .table-filter-arrow i {
+        color: #fff !important;
+    }
+
     .gc-table th {
         background: #1e54a4;
         color: #fff !important;
@@ -1422,7 +1470,7 @@
     .ca-dash .ca-summary-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .ca-out-kpis { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .ca-dash-mid { grid-template-columns: 1.1fr 1.2fr 1.3fr; }
-    .ca-dash-out { grid-template-columns: 1.1fr 1.1fr 1.1fr 0.9fr; }
+    .ca-dash-out { grid-template-columns: 1.25fr 1.25fr 1.25fr 0.7fr; }
     .ca-dash-card {
         background: #fff;
         border: 1px solid #e3e8ef;
@@ -1501,8 +1549,47 @@
     .ca-mini-table th, .ca-mini-table td { padding: 5px 6px; border-bottom: 1px solid #eef2f7; white-space: nowrap; }
     .ca-mini-table th { color: #4a5568; font-weight: 700; background: #f8fafc; }
     .ca-mini-table tfoot td { font-weight: 800; background: #f8fafc; }
-    .ca-product-wrap { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; }
-    .ca-product-chart { height: 150px; }
+    .ca-product-wrap { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: start; }
+    .ca-product-chart { height: 180px; position: sticky; top: 0; }
+    .ca-product-wrap > .table-responsive {
+        max-height: 360px;
+        overflow-y: auto;
+    }
+    .ca-dash-out .ca-dash-card > .table-responsive {
+        max-height: 360px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        padding: 8px;
+    }
+    .ca-dash-out .ca-mini-table {
+        table-layout: fixed;
+        width: 100%;
+        font-size: 10px;
+    }
+    .ca-dash-out .ca-mini-table th,
+    .ca-dash-out .ca-mini-table td {
+        padding: 4px 3px;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        vertical-align: middle;
+        line-height: 1.25;
+    }
+    .ca-dash-out .ca-mini-table th:nth-child(1),
+    .ca-dash-out .ca-mini-table td:nth-child(1) {
+        width: 22px;
+        white-space: nowrap;
+        padding-left: 2px;
+        padding-right: 2px;
+    }
+    .ca-dash-out .ca-mini-table th:nth-child(3),
+    .ca-dash-out .ca-mini-table td:nth-child(3) {
+        width: 96px;
+        white-space: nowrap;
+        font-size: 9px;
+        letter-spacing: -0.2px;
+        padding-left: 2px;
+    }
     .ca-out-total { text-align: center; padding-top: 8px; }
     .ca-out-label { font-size: 13px; font-weight: 800; color: #2b6cb0; margin-bottom: 6px; }
     .ca-out-value { font-size: 22px; font-weight: 800; color: #2b6cb0; }
@@ -2196,7 +2283,7 @@
             </li>
             <li class="nav-item" role="presentation">
                 <button class="nav-link" id="clientAnalysis-tab" data-bs-toggle="tab" data-bs-target="#clientAnalysis" type="button" role="tab" aria-controls="clientAnalysis" aria-selected="false">
-                    <i class="fas fa-users"></i>CLIENT ANALYSIS
+                    <i class="fas fa-users"></i>Client Analysis
                 </button>
             </li>
             <li class="nav-item" role="presentation">
@@ -2277,7 +2364,12 @@
                         </div>
                     </div>
                     <div class="summary-kpi-card">
-                        <div class="summary-kpi-header">Lost Client (Count)</div>
+                        <div class="summary-kpi-header has-action">
+                            Lost Client (Count)
+                            <button type="button" id="btnSummaryLostClientTab" class="summary-kpi-nav-btn" title="High GP Lost Client">
+                                <i class="fas fa-external-link-alt"></i>
+                            </button>
+                        </div>
                         <div class="summary-kpi-body">
                             <div class="summary-kpi-icon icon-red"><i class="fas fa-user-times"></i></div>
                             <div class="summary-kpi-value-wrap">
@@ -2286,7 +2378,12 @@
                         </div>
                     </div>
                     <div class="summary-kpi-card">
-                        <div class="summary-kpi-header">Close Dream Client</div>
+                        <div class="summary-kpi-header has-action">
+                            Close Dream Client
+                            <button type="button" id="btnSummaryDreamClientDetails" class="summary-kpi-nav-btn" title="Dream Client Details">
+                                <i class="fas fa-list"></i>
+                            </button>
+                        </div>
                         <div class="summary-kpi-body">
                             <div class="summary-kpi-icon icon-purple"><i class="fas fa-star"></i></div>
                             <div class="summary-kpi-value-wrap">
@@ -2609,17 +2706,32 @@
                             </div>
                         </div>
                         <div class="gc-scroll w-100">
-                            <table class="gc-table">
+                            <table class="gc-table gc-table-wide">
                                 <thead>
                                     <tr>
                                         <th>MARKETING PERSON</th>
+                                        <th class="text-end">SUPER HIGH</th>
+                                        <th class="text-end">HIGH</th>
+                                        <th class="text-end">MEDIUM</th>
+                                        <th class="text-end">LOW</th>
                                         <th class="text-end">SALE (MT)</th>
                                         <th class="text-end">SHARE %</th>
                                     </tr>
                                 </thead>
                                 <tbody id="gcMktShareBody">
-                                    <tr><td colspan="3" class="text-center text-muted">Loading...</td></tr>
+                                    <tr><td colspan="7" class="text-center text-muted">Loading...</td></tr>
                                 </tbody>
+                                <tfoot id="gcMktShareFooter">
+                                    <tr class="gc-total">
+                                        <td>Total</td>
+                                        <td class="text-end">0.00</td>
+                                        <td class="text-end">0.00</td>
+                                        <td class="text-end">0.00</td>
+                                        <td class="text-end">0.00</td>
+                                        <td class="text-end">0.00</td>
+                                        <td class="text-end">0.00%</td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
                     </div>
@@ -2697,35 +2809,17 @@
         </div>
 
         <div class="gc-card">
-            <div class="gc-head gc-head-green">GP / Sales</div>
+            <div class="gc-head gc-head-green">Party Wise GP / Sales</div>
             <div class="gc-body">
-                <div class="gc-scroll" style="max-height: 360px;">
-                    <table class="gc-table">
-                        <thead>
-                            <tr>
-                                <th rowspan="2">PARTY_CODE</th>
-                                <th colspan="4">GP / Sales</th>
-                            </tr>
-                            <tr>
-                                <th>Super High</th>
-                                <th>High</th>
-                                <th>Medium</th>
-                                <th>Low</th>
-                            </tr>
+                <div class="gc-scroll" style="max-height: 420px;">
+                    <table id="gcGpSalesTable" class="gc-table gc-table-wide table table-sm mb-0">
+                        <thead id="gcGpSalesTableHeader">
                         </thead>
-                        <tbody id="gcGpSalesBody">
+                        <tbody id="gcGpSalesTableBody">
                             <tr><td colspan="5" class="text-center text-muted">Loading...</td></tr>
                         </tbody>
-                        <tfoot id="gcGpSalesFooter">
-                            <tr class="gc-total">
-                                <td>Grand Total</td>
-                                <td>0.00</td>
-                                <td>0.00</td>
-                                <td>0.00</td>
-                                <td>0.00</td>
-                            </tr>
-                        </tfoot>
                     </table>
+                    <div class="paginator" id="paginator-gcGpSalesTable"></div>
                 </div>
             </div>
         </div>
@@ -3395,7 +3489,7 @@
                     </div>
                 </div>
                 <div class="ca-dash-card">
-                    <div class="ca-dash-title">Product Wise Sales (MT)</div>
+                    <div class="ca-dash-title">Top 10 Product Wise Sales (MT)</div>
                     <div class="ca-product-wrap">
                         <div class="ca-product-chart"><canvas id="caProductPieChart"></canvas></div>
                         <div class="table-responsive">
@@ -3417,14 +3511,14 @@
 
             <div class="ca-dash-row ca-dash-out">
                 <div class="ca-dash-card">
-                    <div class="ca-dash-title">Top 5 Party (Outstanding)</div>
+                    <div class="ca-dash-title">Top 10 Party (Outstanding)</div>
                     <div class="table-responsive">
                         <table class="ca-mini-table mb-0">
                             <thead>
                                 <tr>
                                     <th>No.</th>
                                     <th>Party Name</th>
-                                    <th class="text-end">Outstanding (INR)</th>
+                                    <th class="text-end">Outstanding</th>
                                 </tr>
                             </thead>
                             <tbody id="caTopOutstandingBody"></tbody>
@@ -3433,14 +3527,14 @@
                     </div>
                 </div>
                 <div class="ca-dash-card">
-                    <div class="ca-dash-title">Top 5 Party (Overdue)</div>
+                    <div class="ca-dash-title">Top 10 Party (Overdue)</div>
                     <div class="table-responsive">
                         <table class="ca-mini-table mb-0">
                             <thead>
                                 <tr>
                                     <th>No.</th>
                                     <th>Party Name</th>
-                                    <th class="text-end">Overdue (INR)</th>
+                                    <th class="text-end">Overdue</th>
                                 </tr>
                             </thead>
                             <tbody id="caTopOverdueBody"></tbody>
@@ -3449,7 +3543,7 @@
                     </div>
                 </div>
                 <div class="ca-dash-card">
-                    <div class="ca-dash-title">Top Party (This Month)</div>
+                    <div class="ca-dash-title">Top 10 Party (This Month)</div>
                     <div class="table-responsive">
                         <table class="ca-mini-table mb-0">
                             <thead>
@@ -3522,6 +3616,27 @@
                     </table>
                     <div class="paginator" id="paginator-highGPLostClientTable">
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="summaryDreamClientModal" tabindex="-1" aria-labelledby="summaryDreamClientModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="summaryDreamClientModalTitle">Dream Client Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="summaryDreamClientMatchInfo" class="mb-2 fw-semibold">Closed in filter range: 0 / 0</div>
+                <div class="table-responsive">
+                    <table id="summaryDreamClientTable" class="table table-sm table-striped table-bordered mb-0">
+                        <thead class="table-secondary" id="summaryDreamClientTableHeader"></thead>
+                        <tbody id="summaryDreamClientTableBody"></tbody>
+                    </table>
+                    <div class="paginator" id="paginator-summaryDreamClientTable"></div>
                 </div>
             </div>
         </div>

@@ -10,9 +10,199 @@
 <style>
     .pmr-page .pmr-filter-row {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
         gap: 0.75rem 2rem;
         align-items: end;
+    }
+    #tblPMR thead th.pmr-budget-col {
+        display: none;
+    }
+    @@media (min-width: 992px) {
+        .pmr-page.pmr-budget-mode .pmr-filter-row {
+            grid-template-columns: minmax(220px, 1fr) minmax(130px, 1fr) minmax(160px, 1fr) auto;
+        }
+        .pmr-page.pmr-pogr-mode .pmr-filter-row {
+            grid-template-columns: minmax(180px, 1fr) minmax(130px, 1fr) minmax(160px, 1fr) minmax(160px, 1fr) auto;
+        }
+        .pmr-page.pmr-pogr-mode.pmr-pogr-sub .pmr-filter-row {
+            grid-template-columns: minmax(160px, 1fr) minmax(120px, 1fr) minmax(150px, 1fr) minmax(150px, 1fr) minmax(150px, 1fr) auto;
+        }
+        .pmr-page.pmr-pogr-mode.pmr-pogr-detail .pmr-filter-row {
+            grid-template-columns: minmax(140px, 1fr) minmax(110px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(120px, 1fr) auto;
+        }
+    }
+    .pmr-page.pmr-budget-mode #tblPMR,
+    .pmr-page.pmr-pogr-mode #tblPOGRN {
+        table-layout: auto;
+    }
+    .pmr-page.pmr-budget-detail #tblPMR {
+        display: none !important;
+    }
+    #pmrBudgetDetail {
+        display: none;
+        padding: 0.85rem 1rem 1.1rem;
+    }
+    .pmr-page.pmr-budget-detail #pmrBudgetDetail {
+        display: block;
+    }
+    .pmr-budget-detail-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem 0.85rem;
+        margin: 0 0 0.85rem;
+        padding: 0.55rem 0.8rem;
+        background: #eef2ff;
+        border: 1px solid #c7d2fe;
+        border-radius: 10px;
+        font-size: 0.82rem;
+        color: #1e293b;
+    }
+    .pmr-budget-detail-summary strong {
+        font-weight: 800;
+    }
+    .pmr-budget-detail-summary .pmr-bal-neg {
+        color: #b91c1c;
+    }
+    .pmr-budget-detail-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 1.1rem;
+        align-items: start;
+    }
+    .pmr-budget-detail-card {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+        max-height: min(62vh, 38rem);
+    }
+    .pmr-budget-detail-table-wrap {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: auto;
+    }
+    .pmr-budget-detail-card h3 {
+        margin: 0;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.82rem;
+        font-weight: 800;
+        color: #1e293b;
+        background: #f4c430;
+        border-bottom: 1px solid #e0b000;
+    }
+    .pmr-budget-detail-card table {
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+    }
+    .pmr-budget-detail-card thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #f4c430 !important;
+        color: #1e293b !important;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-align: left;
+        padding: 0.45rem 0.6rem;
+        border: 1px solid #e0b000 !important;
+    }
+    .pmr-budget-detail-card thead th.num,
+    .pmr-budget-detail-card td.num {
+        text-align: right;
+    }
+    .pmr-budget-detail-card td {
+        font-size: 0.76rem;
+        padding: 0.4rem 0.6rem;
+        border: 1px solid #e2e8f0;
+        vertical-align: middle;
+    }
+    .pmr-budget-detail-card thead tr.row-total th {
+        top: 2.05rem;
+        z-index: 2;
+        background: #fff8d6 !important;
+        color: #1e293b !important;
+        font-weight: 800;
+        box-shadow: 0 1px 0 #e0b000;
+    }
+    .pmr-budget-detail-empty {
+        padding: 0.85rem 0.75rem;
+        color: #64748b;
+        font-size: 0.78rem;
+        text-align: center;
+    }
+    .pmr-page.pmr-pogr-mode #tblPMR,
+    .pmr-page:not(.pmr-pogr-mode) #tblPOGRN {
+        display: none;
+    }
+    #tblPMRBody a.pmr-budget-drill-link {
+        color: #4338ca;
+        font-weight: 600;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    #tblPMRBody a.pmr-budget-drill-link:hover {
+        color: #312e81;
+    }
+    #tblPMRBody tr.pmr-budget-drill {
+        cursor: pointer;
+    }
+    #tblPMRBody tr.pmr-budget-drill:hover {
+        background: #eef2ff;
+    }
+    #pogrTableBody a.pogr-drill-link {
+        color: #4338ca;
+        font-weight: 600;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    #pogrTableBody a.pogr-drill-link:hover {
+        color: #312e81;
+    }
+    #pogrTableBody tr.pogr-drill {
+        cursor: pointer;
+    }
+    #pogrTableBody tr.pogr-drill:hover {
+        background: #eef2ff;
+    }
+    .pmr-drill-crumb #pmrDrillPath {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.35rem 0.4rem;
+    }
+    .pmr-selected-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+    .pmr-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.28rem 0.7rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #c7d2fe;
+        font-size: 0.78rem;
+        color: #1e293b;
+        max-width: 100%;
+    }
+    .pmr-chip .lbl {
+        color: #64748b;
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 0.65rem;
+        letter-spacing: 0.03em;
+    }
+    .pmr-chip .val {
+        font-weight: 800;
+        color: #312e81;
+        word-break: break-word;
     }
     .pmr-page .pmr-filter-field {
         min-width: 0;
@@ -44,6 +234,16 @@
         line-height: 34px !important;
         font-size: 13px;
     }
+    .pmr-page .pmr-filter-field .select2-container {
+        width: 100% !important;
+        max-width: 100%;
+    }
+    .pmr-page .pmr-filter-actions {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        align-self: end;
+    }
     .pmr-page .pmr-filter-actions .pmr-btn-show {
         height: 38px;
         border: none !important;
@@ -57,8 +257,41 @@
         cursor: default;
         pointer-events: none;
     }
-    .pmr-page .expense-entry-table-wrapper {
-        overflow-x: hidden !important;
+    @@media (min-width: 769px) {
+        .pmr-page .expense-entry-table-wrapper {
+            overflow-x: hidden !important;
+        }
+    }
+    .pmr-page.pmr-pogr-mode,
+    .pmr-page.pmr-pogr-mode .expense-entry-card.ee-list-grid-wrap {
+        overflow: visible;
+        max-width: 100%;
+        min-width: 0;
+    }
+    .pmr-page.pmr-pogr-mode .expense-entry-table-wrapper.pmr-table-wrap {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        max-height: none !important;
+        overflow-x: auto !important;
+        overflow-y: visible !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: auto;
+        touch-action: pan-x pan-y;
+        scrollbar-width: thin;
+        scrollbar-color: #64748b #e2e8f0;
+    }
+    .pmr-page.pmr-pogr-mode .expense-entry-table-wrapper.pmr-table-wrap::-webkit-scrollbar {
+        height: 12px;
+        display: block;
+    }
+    .pmr-page.pmr-pogr-mode .expense-entry-table-wrapper.pmr-table-wrap::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 999px;
+    }
+    .pmr-page.pmr-pogr-mode .pmr-scroll-hint {
+        display: flex;
     }
     #tblPMR {
         table-layout: fixed;
@@ -117,21 +350,94 @@
         background: rgba(102, 126, 234, 0.12) !important;
         color: #4338ca !important;
     }
+    #tblPMR td.pmr-balance-negative,
+    #tblPMR tr.row-total td.pmr-balance-negative {
+        color: #dc2626 !important;
+    }
     .pmr-drill-crumb {
         display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 0.75rem 0.95rem;
+        margin: 0 0 0.65rem;
+        background: linear-gradient(135deg, #eef2ff, #e0e7ff);
+        border: 1px solid #c7d2fe;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(67, 56, 202, 0.1);
+    }
+    .pmr-drill-crumb-top {
+        display: flex;
         align-items: center;
-        gap: 0.5rem;
-        padding: 0.35rem 0.75rem;
-        margin-bottom: 0.35rem;
-        background: rgba(102, 126, 234, 0.08);
-        border-radius: 8px;
-        font-size: 0.82rem;
+        flex-wrap: wrap;
+        gap: 0.65rem 0.85rem;
     }
     .pmr-drill-crumb #btnDrillBack {
+        height: 38px !important;
+        min-height: 38px !important;
+        min-width: 118px;
+        padding: 0 16px !important;
+        border: none !important;
+        border-radius: 999px !important;
+        background: linear-gradient(135deg, #4f46e5, #667eea) !important;
+        color: #fff !important;
+        font-size: 13px !important;
+        font-weight: 700 !important;
+        line-height: 1 !important;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        box-shadow: 0 3px 10px rgba(79, 70, 229, 0.3);
+        cursor: pointer;
+        text-decoration: none !important;
+    }
+    .pmr-drill-crumb #btnDrillBack:hover {
+        background: linear-gradient(135deg, #4338ca, #5b4fd4) !important;
+        color: #fff !important;
+    }
+    .pmr-drill-crumb #btnDrillBack i {
+        font-size: 13px !important;
+    }
+    .pmr-drill-current-title {
+        font-size: 0.98rem;
+        font-weight: 800;
+        color: #312e81;
+    }
+    .pmr-drill-crumb .pmr-crumb-link {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid #c7d2fe;
+        background: #fff;
+        padding: 0.28rem 0.75rem;
+        border-radius: 999px;
         color: #4338ca;
         font-weight: 700;
         text-decoration: none;
-        padding: 0;
+        cursor: pointer;
+        min-height: 30px;
+        font-size: 12.5px;
+    }
+    .pmr-drill-crumb .pmr-crumb-link:hover {
+        background: #e0e7ff;
+        color: #312e81;
+        text-decoration: none;
+    }
+    .pmr-drill-crumb .pmr-crumb-current {
+        display: inline-flex;
+        align-items: center;
+        background: #4f46e5;
+        color: #fff;
+        padding: 0.28rem 0.75rem;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 12.5px;
+        min-height: 30px;
+    }
+    .pmr-drill-crumb .pmr-crumb-sep {
+        color: #4f46e5;
+        font-weight: 800;
+        padding: 0 0.15rem;
+        font-size: 1rem;
     }
     .pmr-project-drill {
         border: none;
@@ -359,61 +665,139 @@
     }
 
     @@media (max-width: 991px) {
-        .pmr-page .pmr-filter-row { grid-template-columns: 1fr; }
-        .pmr-page .pmr-filter-actions {
-            width: 100%;
+        .pmr-page .pmr-filter-row,
+        .pmr-page.pmr-budget-mode .pmr-filter-row,
+        .pmr-page.pmr-pogr-mode .pmr-filter-row {
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 0.65rem;
         }
-        .pmr-page .pmr-filter-actions .pmr-btn-show {
+        .pmr-page .pmr-filter-actions,
+        .pmr-page.pmr-budget-mode .pmr-filter-actions,
+        .pmr-page.pmr-pogr-mode .pmr-filter-actions {
             width: 100%;
+            align-self: stretch;
+        }
+        .pmr-page .pmr-filter-actions .pmr-btn-show,
+        .pmr-page.pmr-budget-mode .pmr-filter-actions .pmr-btn-show,
+        .pmr-page.pmr-pogr-mode .pmr-filter-actions .pmr-btn-show {
+            width: 100%;
+            min-height: 38px;
+            margin-bottom: 0 !important;
         }
     }
 
     @@media (max-width: 768px) {
-        .pmr-page {
+        body:has(.pmr-page) #modern-content.modern-content {
+            overflow-x: hidden !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+        }
+        body:has(.pmr-page) #modern-content.modern-content > main {
+            display: block !important;
+            height: auto !important;
+            max-height: none !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+        }
+        .pmr-page.ee-page {
+            height: auto !important;
+            max-height: none !important;
+            min-height: 0 !important;
+            overflow: visible !important;
             padding: 0 8px 16px;
         }
 
+        .pmr-page .ee-list-header {
+            padding: 12px 12px 10px;
+            border-radius: 12px 12px 0 0;
+        }
+
         .pmr-page .ee-list-header-top {
-            flex-direction: column;
-            align-items: stretch;
-            gap: 12px;
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .pmr-page .ee-list-header-title-block {
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+
+        .pmr-page .ee-list-header-title {
+            font-size: 0.88rem;
+            line-height: 1.25;
+        }
+
+        .pmr-page .ee-list-header-sub {
+            font-size: 0.68rem;
+            line-height: 1.35;
         }
 
         .pmr-page .ee-list-header-actions {
             justify-content: flex-end;
+            flex-shrink: 0;
+        }
+
+        .pmr-page .ee-list-header .pmr-header-toolbar {
+            gap: 6px;
         }
 
         .pmr-page .ee-list-header .pmr-header-icon-btn {
-            width: 42px;
-            min-width: 42px;
-            min-height: 42px !important;
+            width: 40px;
+            min-width: 40px;
+            min-height: 40px !important;
+            border-radius: 12px;
         }
 
         .pmr-page .ee-list-filter-bar {
-            padding: 12px;
+            padding: 12px 12px 10px;
+            margin-bottom: 10px;
         }
 
         .pmr-scroll-hint {
             display: flex;
         }
 
-        .pmr-page .expense-entry-card {
-            overflow: visible;
+        .pmr-page .expense-entry-card.ee-list-grid-wrap {
+            overflow: hidden;
             border-radius: 12px;
+            margin-bottom: 12px;
+            max-width: 100%;
         }
 
-        .pmr-page .expense-entry-table-wrapper {
+        .pmr-page .expense-entry-table-wrapper.pmr-table-wrap {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            max-height: calc(100dvh - 248px);
+            min-height: 12rem;
+            overflow: auto !important;
             overflow-x: auto !important;
-            overflow-y: auto;
+            overflow-y: auto !important;
             -webkit-overflow-scrolling: touch;
-            overscroll-behavior-x: contain;
-            max-height: calc(100dvh - 260px);
+            overscroll-behavior: contain;
+            touch-action: pan-x pan-y;
+            border-radius: 0 0 12px 12px;
+        }
+        .pmr-page.pmr-pogr-mode .expense-entry-table-wrapper.pmr-table-wrap {
+            max-height: none !important;
+            overflow-x: auto !important;
+            overflow-y: visible !important;
+            overscroll-behavior: auto;
         }
 
         #tblPMR {
             table-layout: auto !important;
             width: max-content !important;
             min-width: 1320px !important;
+        }
+
+        .pmr-page.pmr-budget-mode #tblPMR {
+            min-width: 680px !important;
+        }
+        .pmr-budget-detail-grid {
+            grid-template-columns: minmax(0, 1fr) !important;
         }
 
         #tblPMR thead th {
@@ -428,53 +812,34 @@
             display: none;
         }
 
+        /* No frozen columns on phone — scroll inside .pmr-table-wrap to see all columns */
+        #tblPMR th.pmr-th-dim,
+        #tblPMR td.pmr-particulars-cell,
+        #tblPMR thead th:first-child,
+        #tblPMR tbody td:first-child,
+        #tblPMR thead th:nth-child(2),
+        #tblPMR tbody td:nth-child(2) {
+            position: static !important;
+            left: auto !important;
+            z-index: auto !important;
+            box-shadow: none !important;
+        }
+
         #tblPMR th.pmr-th-dim,
         #tblPMR td.pmr-particulars-cell {
             min-width: 130px;
             width: auto;
             max-width: none;
-            position: sticky;
-            left: 0;
-            z-index: 3;
-            background: inherit;
-            box-shadow: 4px 0 8px rgba(15, 23, 42, .06);
-        }
-
-        #tblPMR thead th.pmr-th-dim {
-            z-index: 6;
-            background: linear-gradient(135deg, #4f46e5, #667eea) !important;
-        }
-
-        #tblPMR tbody tr:nth-child(even) td.pmr-particulars-cell {
-            background: var(--light-bg) !important;
-        }
-
-        #tblPMR tbody tr:nth-child(odd) td.pmr-particulars-cell {
-            background: #fff !important;
-        }
-
-        #tblPMR tr.row-total td.pmr-particulars-cell {
-            background: rgba(102, 126, 234, 0.12) !important;
         }
 
         #tblPMR thead th:first-child,
         #tblPMR tbody td:first-child {
-            position: sticky;
-            left: 0;
-            z-index: 4;
             min-width: 2.5rem;
-            background: inherit;
-            box-shadow: 4px 0 8px rgba(15, 23, 42, .06);
         }
 
-        #tblPMR thead th:first-child {
-            z-index: 7;
-            background: linear-gradient(135deg, #4f46e5, #667eea) !important;
-        }
-
-        #tblPMR thead th:nth-child(2),
-        #tblPMR tbody td:nth-child(2) {
-            left: 2.5rem;
+        .pmr-page .expense-entry-table-wrapper #tblPMR > thead {
+            position: static !important;
+            top: auto !important;
         }
 
         #tblPMR thead th.num,
@@ -486,17 +851,19 @@
         }
 
         #tblPMR .pmr-particulars-text {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 160px;
+            white-space: normal;
+            overflow: visible;
+            text-overflow: clip;
+            max-width: none;
         }
 
         .pmr-tree-child-panel {
-            overflow-x: auto;
+            overflow: auto;
             -webkit-overflow-scrolling: touch;
-            overscroll-behavior-x: contain;
+            overscroll-behavior: contain;
+            touch-action: pan-x pan-y;
             max-width: 100%;
+            max-height: min(70dvh, 480px);
         }
 
         .pmr-nested-table {
@@ -527,9 +894,124 @@
         }
 
         .pmr-drill-crumb {
-            flex-wrap: wrap;
-            font-size: 0.75rem;
+            padding: 0.7rem 0.8rem;
         }
+        .pmr-drill-crumb #btnDrillBack {
+            width: 100%;
+            min-width: 0;
+        }
+        .pmr-drill-current-title {
+            font-size: 0.88rem;
+            width: 100%;
+        }
+    }
+
+    #tblPOGRN {
+        table-layout: auto;
+        width: max-content !important;
+        min-width: 1480px;
+        max-width: none !important;
+        border-collapse: collapse;
+        border: 1px solid #94a3b8;
+    }
+    .pmr-page.pmr-pogr-detail #tblPOGRN {
+        min-width: 2100px;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th,
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > tbody td,
+    #tblPOGRN th,
+    #tblPOGRN td {
+        border: 1px solid #94a3b8 !important;
+    }
+    #tblPOGRN thead th {
+        white-space: normal;
+        word-break: normal;
+        overflow-wrap: break-word;
+        line-height: 1.2;
+        font-size: 0.68rem;
+        font-weight: 700;
+        padding: 0.4rem 0.4rem;
+        vertical-align: middle;
+        text-align: center;
+        min-width: 5.4rem;
+    }
+    #tblPOGRN thead th.col-po,
+    #tblPOGRN thead th.col-grn,
+    #tblPOGRN thead th.col-val,
+    #tblPOGRN thead th.col-qty {
+        min-width: 6.2rem;
+    }
+    #tblPOGRN thead th.pogr-col-balance,
+    #tblPOGRN td.pogr-col-balance,
+    #tblPOGRN thead th.col-grn:last-child,
+    #tblPOGRN td.col-grn:last-child {
+        min-width: 8.8rem;
+    }
+    #tblPOGRN td.num, #tblPOGRN th.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+    #tblPOGRN td.num {
+        white-space: nowrap;
+        font-size: 0.74rem;
+        padding: 0.3rem 0.25rem;
+    }
+    #tblPOGRN td.label-cell,
+    #tblPOGRN th.pmr-th-dim {
+        text-align: left;
+        min-width: 10rem;
+        font-weight: 600;
+    }
+    #tblPOGRN tr.pogr-row-total td {
+        font-weight: 700;
+        background: rgba(102, 126, 234, 0.12) !important;
+        color: #4338ca !important;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th {
+        color: #fff !important;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th.pmr-th-dim {
+        background: linear-gradient(135deg, #4f46e5, #667eea) !important;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th.col-po-group,
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th.col-po {
+        background: #2563eb !important;
+        background-color: #2563eb !important;
+    }
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th.col-grn-group,
+    .pmr-page .expense-entry-table-wrapper #tblPOGRN > thead th.col-grn {
+        background: #0d9488 !important;
+        background-color: #0d9488 !important;
+    }
+    #tblPOGRN td.col-po { background: #eff6ff; }
+    #tblPOGRN td.col-grn { background: #f0fdfa; }
+    #tblPOGRN tr.pogr-row-total td.col-po {
+        background: #dbeafe !important;
+        color: #1e40af !important;
+    }
+    #tblPOGRN tr.pogr-row-total td.col-grn {
+        background: #ccfbf1 !important;
+        color: #115e59 !important;
+    }
+    #tblPOGRN .col-qty.hidden-col,
+    #tblPOGRN .col-val.hidden-col {
+        display: none;
+    }
+    #tblPOGRN td.pogr-po-once {
+        vertical-align: middle;
+        font-weight: 700;
+        background: #eff6ff !important;
+    }
+    #tblPOGRN td.pogr-po-once.col-grn {
+        background: #f0fdfa !important;
+    }
+    #tblPOGRN tr.pogr-grn-row td.col-grn {
+        background: #f0fdfa;
     }
 
     @@media print {
@@ -543,7 +1025,7 @@
         <div class="ee-list-header-top">
             <div class="ee-list-header-title-block">
                 <h2 class="ee-list-header-title"><i class="fa fa-chart-bar me-2" aria-hidden="true"></i><span id="pmrPageTitleText">Management Report</span></h2>
-                <small class="ee-list-header-sub">BOM, PO, GRN and payment summary with balance columns for the selected project filters.</small>
+                <small class="ee-list-header-sub" id="pmrPageSubtitle">BOM, PO, GRN and payment summary with balance columns for the selected project filters.</small>
             </div>
             <div class="ee-list-header-actions no-print pmr-header-toolbar">
                 <button type="button" id="btnDownload" class="pmr-header-icon-btn pmr-header-icon-btn--excel" title="Export to Excel" aria-label="Export to Excel">
@@ -579,17 +1061,48 @@
 
     <div class="ee-list-filter-bar no-print">
         <div class="pmr-filter-row">
-            <div class="pmr-filter-field">
-                <label for="ddlReportType" class="form-label">Report type <span class="text-danger">*</span></label>
+            <div class="pmr-filter-field" id="pmrReportKindField">
+                <label for="ddlReportKind" class="form-label">Report type <span class="text-danger">*</span></label>
+                <select id="ddlReportKind" class="form-control form-control-sm box_border w-100">
+                    <option value="projectWise">Project Wise</option>
+                    <option value="projectBudget">Project Budget</option>
+                    <option value="poGrn">PO / GRN Report</option>
+                </select>
+            </div>
+            <div class="pmr-filter-field" id="pmrProjectOptionField">
+                <label for="ddlReportType" class="form-label">Project Option</label>
                 <select id="ddlReportType" class="form-control form-control-sm box_border w-100"></select>
             </div>
-            <div class="pmr-filter-field">
+            <div class="pmr-filter-field" id="pmrStatusField" style="display:none">
+                <label for="ddlStatus" class="form-label">Status <span class="text-danger">*</span></label>
+                <select id="ddlStatus" class="form-control form-control-sm box_border w-100">
+                    <option value="Pending">Pending</option>
+                    <option value="Closed">Closed</option>
+                </select>
+            </div>
+            <div class="pmr-filter-field" id="pmrProjectField">
                 <label for="ddlProject" class="form-label">Project</label>
                 <select id="ddlProject" class="form-control form-control-sm box_border w-100"></select>
             </div>
             <div class="pmr-filter-field" id="pmrSubProjectField">
                 <label for="ddlSubProject" class="form-label">Sub project</label>
                 <select id="ddlSubProject" class="form-control form-control-sm box_border w-100"></select>
+            </div>
+            <div class="pmr-filter-field" id="pmrPoGrnViewField" style="display:none">
+                <label for="ddlPoGrnView" class="form-label">Show</label>
+                <select id="ddlPoGrnView" class="form-control form-control-sm box_border w-100">
+                    <option value="all" selected>All</option>
+                    <option value="withPo">With PO</option>
+                    <option value="grnOnly">GRN without PO</option>
+                </select>
+            </div>
+            <div class="pmr-filter-field" id="pmrQtyValueField" style="display:none">
+                <label for="ddlQtyValue" class="form-label">QTY / Value</label>
+                <select id="ddlQtyValue" class="form-control form-control-sm box_border w-100">
+                    <option value="both" selected>Both</option>
+                    <option value="qty">Qty only</option>
+                    <option value="value">Value only</option>
+                </select>
             </div>
             <div class="pmr-filter-actions">
                 <button type="button" id="fetchReportButton" class="btn btn-sm pmr-btn-show">
@@ -600,9 +1113,16 @@
     </div>
 
     <div id="pmrDrillBreadcrumb" class="pmr-drill-crumb no-print" style="display:none" aria-live="polite">
-        <button type="button" id="btnDrillBack" class="btn btn-link btn-sm p-0">← Back to Project wise</button>
-        <span class="text-muted">|</span>
-        <span id="pmrDrillLabel"></span>
+        <div class="pmr-drill-crumb-top">
+            <button type="button" id="btnDrillBack" title="Back to previous report">
+                <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                <span id="pmrDrillBackText">Back</span>
+            </button>
+            <span class="pmr-drill-current-title" id="pmrDrillTitle"></span>
+        </div>
+        <div class="pmr-selected-chips" id="pmrSelectedChips" style="display:none"></div>
+        <div id="pmrDrillPath"></div>
+        <span id="pmrDrillLabel" style="display:none"></span>
     </div>
 
     <div class="expense-entry-card expense-entry-card-table ee-list-grid-wrap">
@@ -620,22 +1140,55 @@
                         <th id="thVendor" class="pmr-th-dim" style="display:none">Vendor</th>
                         <th id="thCategory" class="pmr-th-dim" style="display:none">Category</th>
                         <th id="thItem" class="pmr-th-dim" style="display:none">Item<br>name</th>
-                        <th class="num" data-metric="bomQty">BOM<br>QTY</th>
-                        <th class="num" data-metric="bomValue">BOM<br>Value</th>
-                        <th class="num" data-metric="poQty">PO<br>QTY</th>
-                        <th class="num" data-metric="poValue">PO<br>Value</th>
-                        <th class="num" data-metric="grnQty">GRN<br>QTY</th>
-                        <th class="num" data-metric="grnValue">GRN<br>Value</th>
-                        <th class="num" data-metric="payment">Pay-<br>ment</th>
-                        <th class="num" data-metric="bomPoQtyBal">BOM to<br>PO qty Bal</th>
-                        <th class="num" data-metric="bomPoValBal">BOM to<br>PO Val Bal</th>
-                        <th class="num" data-metric="poGrnQtyBal">PO to<br>GRN Qty Bal</th>
-                        <th class="num" data-metric="poGrnValBal">PO to<br>GRN Val Bal</th>
-                        <th class="num" data-metric="grnPayBal">GRN to<br>Pay Bal</th>
+                        <th class="num pmr-wise-col" data-metric="bomQty">BOM<br>QTY</th>
+                        <th class="num pmr-wise-col" data-metric="bomValue">BOM<br>Value</th>
+                        <th class="num pmr-wise-col" data-metric="poQty">PO<br>QTY</th>
+                        <th class="num pmr-wise-col" data-metric="poValue">PO<br>Value</th>
+                        <th class="num pmr-wise-col" data-metric="grnQty">GRN<br>QTY</th>
+                        <th class="num pmr-wise-col" data-metric="grnValue">GRN<br>Value</th>
+                        <th class="num pmr-wise-col" data-metric="payment">Pay-<br>ment</th>
+                        <th class="num pmr-wise-col" data-metric="bomPoQtyBal">BOM to<br>PO qty Bal</th>
+                        <th class="num pmr-wise-col" data-metric="bomPoValBal">BOM to<br>PO Val Bal</th>
+                        <th class="num pmr-wise-col" data-metric="poGrnQtyBal">PO to<br>GRN Qty Bal</th>
+                        <th class="num pmr-wise-col" data-metric="poGrnValBal">PO to<br>GRN Val Bal</th>
+                        <th class="num pmr-wise-col" data-metric="grnPayBal">GRN to<br>Pay Bal</th>
+                        <th class="num pmr-budget-col">Budget<br>amount</th>
+                        <th class="num pmr-budget-col">Budget GST<br>amount</th>
+                        <th class="num pmr-budget-col">Payment</th>
+                        <th class="num pmr-budget-col">Balance</th>
                     </tr>
                 </thead>
                 <tbody id="tblPMRBody"></tbody>
             </table>
+            <table id="tblPOGRN" class="table table-sm table-bordered mb-0" style="display:none">
+                <thead id="pogrTableHead"></thead>
+                <tbody id="pogrTableBody"></tbody>
+            </table>
+            <div id="pmrBudgetDetail">
+                <div id="pmrBudgetDetailSummary" class="pmr-budget-detail-summary"></div>
+                <div class="pmr-budget-detail-grid">
+                    <div class="pmr-budget-detail-card">
+                        <h3 id="pmrBudgetItemTitle">Items</h3>
+                        <div class="pmr-budget-detail-table-wrap">
+                            <table id="tblBudgetItems" class="table table-sm mb-0">
+                                <thead id="tblBudgetItemsHead"></thead>
+                                <tbody id="tblBudgetItemsBody"></tbody>
+                                <tfoot id="tblBudgetItemsFoot"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="pmr-budget-detail-card">
+                        <h3 id="pmrBudgetPayTitle">Payment</h3>
+                        <div class="pmr-budget-detail-table-wrap">
+                            <table id="tblBudgetPays" class="table table-sm mb-0">
+                                <thead id="tblBudgetPaysHead"></thead>
+                                <tbody id="tblBudgetPaysBody"></tbody>
+                                <tfoot id="tblBudgetPaysFoot"></tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

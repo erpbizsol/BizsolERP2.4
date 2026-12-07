@@ -7,11 +7,36 @@ let G_BCode = 0;
 let G_CheckCreditLimitAmountBase = 'Y';
 let G_CheckCreditLimitDaysBase = 'Y';
 let CreditLimitCheck_BuyerPO = 'Y';
+let G_ConditionalParameterApplicable = 'N';
 let SaleOrderApprovalFixedParaMeters = [];
 let G_SaleOrderListRaw = [];
 let G_SaleOrderCardPage = 1;
 let G_SaleOrderPageSize = 10;
 let G_CurrentSaleOrderCode = 0;
+// In-flight lock: prevents Verify / Check / OTP / Authentication being sent more than once
+// (double click, repeat click while the API is busy, etc.). Each send triggers e-mails on the server.
+let G_SaleOrderActionBusy = false;
+
+function setSaleOrderActionBusy() {
+    G_SaleOrderActionBusy = true;
+    $("#btnSaleOrderVerify, #OTPModalDisplay .modal-footer .btn-primary").prop("disabled", true);
+    if (typeof Showloader === "function") Showloader();
+}
+function releaseSaleOrderActionBusy() {
+    G_SaleOrderActionBusy = false;
+    $("#btnSaleOrderVerify, #OTPModalDisplay .modal-footer .btn-primary").prop("disabled", false);
+    if (typeof HideLoader === "function") HideLoader();
+}
+// Server answers "already verified/checked" when another user/request has already done the action.
+// Close the dialogs and refresh the list so the stale card disappears.
+function handleSaleOrderAlreadyDone(msg) {
+    if (/already/i.test(msg || "")) {
+        $('#OTPModalDisplay').modal('hide');
+        $('#myModal').modal('hide');
+        GetSaleOrderApproval();
+        GetWebNotificationList();
+    }
+}
 
 const SALE_ORDER_DETAIL_GRID_HIDDEN = [
     "BuyerPOMaster_OtherChargesDesp1",
@@ -82,12 +107,57 @@ function buildDeliveryTermsDisplayRows(termsRows, masterRow) {
         return out;
     });
 }
+function isConditionalParameterApplicable() {
+    return String(G_ConditionalParameterApplicable || "").trim().toUpperCase() === "Y";
+}
+
+function getFixedParameterValue(paramName) {
+    if (!SaleOrderApprovalFixedParaMeters || !SaleOrderApprovalFixedParaMeters.length) return "";
+    const param = SaleOrderApprovalFixedParaMeters.find(function (x) {
+        return x.PeramaterName === paramName || x.ParameterName === paramName;
+    });
+    if (!param) return "";
+    const val = param.PeramaterValue != null ? param.PeramaterValue : param.ParameterValue;
+    return val == null ? "" : String(val).trim();
+}
+
+function applySaleOrderRateColumnLabels(rows) {
+    if (!rows || !rows.length) return rows;
+    const showBasicRate = isConditionalParameterApplicable();
+    return rows.map(function (row) {
+        const o = {};
+        Object.keys(row).forEach(function (k) {
+            if (k === "PriceListBasicRate" || k === "Basic Rate") {
+                return;
+            }
+            if (k === "Rate" || k === "Gross Rate") {
+                if (showBasicRate) {
+                    o["Basic Rate"] = pickRowValue(row, ["PriceListBasicRate", "Basic Rate"]);
+                    o["Gross Rate"] = row[k];
+                } else {
+                    o["Rate"] = row[k];
+                }
+                return;
+            }
+            o[k] = row[k];
+        });
+        if (showBasicRate && !Object.prototype.hasOwnProperty.call(o, "Basic Rate")) {
+            o["Basic Rate"] = pickRowValue(row, ["PriceListBasicRate", "Basic Rate"]);
+        }
+        return o;
+    });
+}
+
 function getLineItemColumnKeys(rows) {
     if (!rows || !rows.length) return [];
     const hiddenKeys = new Set([
         "Code", "BuyerPOMaster_Code", "Party Name", "Order No", "Against Rolling", "Order Date", "OrderDate",
     ]);
     SALE_ORDER_DETAIL_GRID_HIDDEN.forEach(function (k) { hiddenKeys.add(k); });
+    if (!isConditionalParameterApplicable()) {
+        hiddenKeys.add("PriceListBasicRate");
+        hiddenKeys.add("Basic Rate");
+    }
     const keys = [];
     const seen = new Set();
     rows.forEach(function (row) {
@@ -720,7 +790,7 @@ const LINE_ITEM_MOBILE_SKIP = new Set([
     "SNO", "Sno", "SNo", "Sr No", "SrNo", "Item Name", "ItemName", "ITEM NAME", "Item",
     "SIZE DESP", "Size Desp", "SizeDesp", "Size Description", "Size",
 ]);
-const LINE_ITEM_NUMERIC = new Set(["Qty MT", "Qty PC", "Qty MR", "Qty KG", "Qty SQM", "Amount", "Freight/Unit"]);
+const LINE_ITEM_NUMERIC = new Set(["Qty MT", "Qty PC", "Qty MR", "Qty KG", "Qty SQM", "Amount", "Freight/Unit", "Rate", "Gross Rate", "Basic Rate", "PriceListBasicRate"]);
 function fmtMobileVal(val) {
     if (val == null || val === "") return "\u2014";
     return String(val);
@@ -840,6 +910,7 @@ function renderSaleOrderLineItems(rows) {
         return;
     }
 
+    rows = applySaleOrderRateColumnLabels(rows);
     const keys = getLineItemColumnKeys(rows);
 
     thead.innerHTML = "<tr>" + keys.map(function (k) { return "<th>" + escapeHtml(k) + "</th>"; }).join("") + "</tr>";
@@ -895,6 +966,7 @@ function setSaleOrderModalHeader(orderNo, party, orderDate) {
 }
 function ViewData(Code) {
     G_CurrentSaleOrderCode = Code;
+    releaseSaleOrderActionBusy();
 
     const current = G_SaleOrderListRaw.find(function (x) {
         return String(x.BuyerPOMaster_Code) === String(Code);
@@ -969,6 +1041,8 @@ function CloseModal() {
     $('#myModal').modal('hide');
 }
 function SaleOrderApprovedlist(BCode) {
+    if (G_SaleOrderActionBusy) return;
+    setSaleOrderActionBusy();
 
     G_BCode = BCode;
     SaleOrderApprovalService.SaleOrdersCreditLimitReports(BCode).then(function (response) {
@@ -1057,27 +1131,34 @@ function SaleOrderApprovedlist(BCode) {
             //    $('#CreditLimitDayBaseTable').hide();
             //}
 
+            // Credit-limit dialog is now shown; nothing was sent yet, so unlock the form.
+            releaseSaleOrderActionBusy();
             return;
         }
         Showloader();
         SaleOrderApprovalService.SaleOrderApproved(BCode, FrmAction, FrmType).then(function (resdata) {
             HideLoader();
             if (resdata.Status === "Y") {
+                // Stay locked after success; unlocked again when the next order is opened (ViewData).
                 toastr.success(resdata.Msg);
                 $('#myModal').modal('hide');
                 GetSaleOrderApproval();
                 GetWebNotificationList();
             } else if (resdata.Status === "N") {
                 toastr.error(resdata.Msg);
-
+                releaseSaleOrderActionBusy();
+                handleSaleOrderAlreadyDone(resdata.Msg);
+            } else {
+                releaseSaleOrderActionBusy();
             }
         }).catch(function (error) {
             toastr.error("Error in Sale Order Approval: ", error);
-            HideLoader();
+            releaseSaleOrderActionBusy();
         });
 
     }).catch(error => {
         toastr.error("Error in fetching data:", error);
+        releaseSaleOrderActionBusy();
     });
 
     
@@ -1092,10 +1173,15 @@ function getUrlVars() {
     return vars;
 }
 function SaleOrder_Authentication() {
+    if (G_SaleOrderActionBusy) return;
+    setSaleOrderActionBusy();
     SaleOrderApprovalService.SendVerifyOrApproveNotificationToSenior(G_BCode).then(function (response) {
         if (response.Status === 'Y') {
             toastr.success(response.Msg);
         }
+        releaseSaleOrderActionBusy();
+    }).catch(function () {
+        releaseSaleOrderActionBusy();
     });
 }
 function SaleOrder_OTPReceive() {
@@ -1112,8 +1198,13 @@ function SaleOrder_OTPReceive() {
         ReasonFor = 'Credit Limit Check (Days)';
     }
 
+    if (G_SaleOrderActionBusy) return;
+    setSaleOrderActionBusy();
+
     SaleOrderApprovalService.SaleOrdersApprovedBYOTP(G_BCode, FrmAction, FrmType, OTP, ReasonFor).then(function (response) {
         if (response.Status === 'Y') {
+            // Stay locked after success; unlocked again when the next order is opened (ViewData).
+            if (typeof HideLoader === "function") HideLoader();
             toastr.success(response.Msg);
             GetSaleOrderApproval();
             GetWebNotificationList();
@@ -1122,8 +1213,12 @@ function SaleOrder_OTPReceive() {
 
         } else {
             toastr.error(response.Msg);
+            releaseSaleOrderActionBusy();
+            handleSaleOrderAlreadyDone(response.Msg);
         }
 
+    }).catch(function () {
+        releaseSaleOrderActionBusy();
     });
 }
 
@@ -1135,8 +1230,12 @@ function getSaleOrderApprovalFixedParaMeters() {
 }
 
 function LoadFrm() {
-    if (SaleOrderApprovalFixedParaMeters.length > 0 && SaleOrderApprovalFixedParaMeters.find(x => x.PeramaterName === 'CreditLimitCheck_BuyerPO').PeramaterValue != '') {
+    if (SaleOrderApprovalFixedParaMeters.length > 0 && SaleOrderApprovalFixedParaMeters.find(x => x.PeramaterName === 'CreditLimitCheck_BuyerPO') && SaleOrderApprovalFixedParaMeters.find(x => x.PeramaterName === 'CreditLimitCheck_BuyerPO').PeramaterValue != '') {
         CreditLimitCheck_BuyerPO = SaleOrderApprovalFixedParaMeters.find(x => x.PeramaterName === 'CreditLimitCheck_BuyerPO').PeramaterValue;
+    }
+    const condParamValue = getFixedParameterValue('ConditionalParameterApplicable');
+    if (condParamValue !== '') {
+        G_ConditionalParameterApplicable = condParamValue;
     }
 }
 
