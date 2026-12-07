@@ -212,6 +212,7 @@ let UrlService = {
     API_ENDPOINT_MaintenanceScheduleMaster: `${environment.BASE_URL}/MaintenanceScheduleMaster`,
     API_ENDPOINT_AssetDisposalMaster: `${environment.BASE_URL}/AssetDisposalMaster`,
     API_ENDPOINT_ASSETSUBGROUP: `${environment.BASE_URL}/AssetSubGroup`,
+    API_ENDPOINT_MaintenanceRequest: `${environment.BASE_URL}/MaintenanceRequest`,
 }
 
 export { UrlService }
