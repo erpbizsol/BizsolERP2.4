@@ -4,7 +4,7 @@
 
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v23"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v26"></script>
 
 <style>
     #AssetsMasterPage.amm-page {
@@ -164,6 +164,15 @@
     #ammDetailPanel.amm-readonly .amm-fg textarea {
         background-color: #f1f5f9;
         cursor: default;
+    }
+
+    #ammDetailPanel #ddlAssetType:disabled {
+        background-color: #e9ecef !important;
+        color: #212529 !important;
+        -webkit-text-fill-color: #212529;
+        opacity: 1;
+        cursor: default;
+        pointer-events: none;
     }
 
     #ammDetailPanel .amm-ci-po-list-header {

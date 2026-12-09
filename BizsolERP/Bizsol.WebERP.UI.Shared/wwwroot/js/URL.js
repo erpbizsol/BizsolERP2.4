@@ -32,6 +32,7 @@ let UrlService = {
     API_ENDPOINT_PAYMENT_TERMS_MASTER: `${environment.BASE_URL}/PaymentTerms`,
     API_ENDPOINT_BANK_MASTER: `${environment.BASE_URL}/Bank`,
     API_ENDPOINT_PAY_TYPE_MASTER: `${environment.BASE_URL}/PayTypeMaster`,
+    API_ENDPOINT_PAYMENT_PLAN: `${environment.BASE_URL}/PaymentPlan`,
     API_ENDPOINT_DROPDOWN: `${environment.BASE_URL}/Dropdown`,
     API_ENDPOINT_WARE_HOUSE: `${environment.BASE_URL}/WarehouseMaster`,
     API_DOCUMENT_ATTECHMENT: `${environment.BASE_URL}/DocumentAttachment`,
@@ -212,6 +213,7 @@ let UrlService = {
     API_ENDPOINT_MaintenanceScheduleMaster: `${environment.BASE_URL}/MaintenanceScheduleMaster`,
     API_ENDPOINT_AssetDisposalMaster: `${environment.BASE_URL}/AssetDisposalMaster`,
     API_ENDPOINT_ASSETSUBGROUP: `${environment.BASE_URL}/AssetSubGroup`,
+    API_ENDPOINT_MaintenanceRequest: `${environment.BASE_URL}/MaintenanceRequest`,
 }
 
 export { UrlService }
