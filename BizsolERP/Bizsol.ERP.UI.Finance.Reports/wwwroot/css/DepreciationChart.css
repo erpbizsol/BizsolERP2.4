@@ -588,6 +588,81 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
     background: #fff;
 }
 
+/* ---------- confirm modal (freeze / un-freeze) — modal is moved to <body> by layout ---------- */
+#dcConfirmModal .dc-confirm-dialog {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    z-index: 100014;
+    max-width: 420px;
+    width: calc(100% - 32px);
+    margin: 0 !important;
+    min-height: 0 !important;
+    pointer-events: auto;
+    /* Center in viewport; avoid display:flex !important (blocks Bootstrap hide → frozen screen) */
+    transform: translate(-50%, -50%) !important;
+    transition: opacity 0.2s ease-out;
+}
+
+#dcConfirmModal.modal.fade.show .dc-confirm-dialog {
+    opacity: 1;
+}
+
+#dcConfirmModal.modal.fade:not(.show) .dc-confirm-dialog {
+    opacity: 0;
+}
+
+#dcConfirmModal .dc-confirm-body {
+    padding: 16px 18px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    color: #334155;
+    background: #fff;
+}
+
+#dcConfirmModal .dc-confirm-footer {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 12px 16px 16px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+#dcConfirmModal .dc-confirm-footer .dc-btn {
+    min-height: 38px;
+    justify-content: center;
+}
+
+#dcConfirmModal .dc-btn--freeze {
+    background: #1e3a5f;
+    color: #fff;
+    border: 1px solid #1e3a5f;
+    font-weight: 700;
+}
+
+#dcConfirmModal .dc-btn--unfreeze {
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1.5px solid #fdba74;
+    font-weight: 700;
+}
+
+#dcConfirmModal .dc-confirm-header--freeze {
+    background: linear-gradient(120deg, #1e3a5f 0%, #0f4c5c 100%);
+}
+
+#dcConfirmModal .dc-confirm-header--unfreeze {
+    background: linear-gradient(120deg, #c2410c 0%, #ea580c 100%);
+}
+
+@media (max-width: 768px) {
+    #dcConfirmModal .dc-confirm-footer .dc-btn {
+        flex: 1 1 calc(50% - 4px);
+    }
+}
+
 /* ---------- details modal ---------- */
 #dcDepDetailsModal .dc-modal-dialog {
     max-width: 560px;
