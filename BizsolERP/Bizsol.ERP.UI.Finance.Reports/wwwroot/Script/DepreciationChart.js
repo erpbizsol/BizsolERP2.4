@@ -7,6 +7,8 @@ var expandedGroups = {};
 var expandedSubs = {};
 var expandedTypes = {};
 var searchText = '';
+var searchDebounceTimer = null;
+var SEARCH_DEBOUNCE_MS = 300;
 var depreciationPeriod = 'Year';
 $(document).ready(function () {
     $('#btnDcShow').on('click', function () { loadChart(); });
@@ -35,12 +37,12 @@ $(document).ready(function () {
     $('#btnDcCollapseAll').on('click', function () { setAllExpanded(false); });
 
     $('#txtDcSearch').on('input', function () {
-        searchText = String($(this).val() || '').trim().toLowerCase();
-        $('#btnDcSearchClear').prop('hidden', !searchText);
-        renderGrid();
+        applyDcSearch(false);
     });
     $('#btnDcSearchClear').on('click', function () {
-        $('#txtDcSearch').val('').trigger('input').trigger('focus');
+        $('#txtDcSearch').val('');
+        applyDcSearch(true);
+        $('#txtDcSearch').trigger('focus');
     });
 
     var $body = $('#tblDepreciationChartBody');
@@ -67,6 +69,29 @@ $(document).ready(function () {
 });
 
 /* ---------- helpers ---------- */
+
+function dcShowLoader() {
+    if (typeof Showloader === 'function') Showloader();
+}
+
+function dcHideLoader() {
+    if (typeof HideLoader === 'function') HideLoader();
+}
+
+function applyDcSearch(immediate) {
+    var trimmed = String($('#txtDcSearch').val() || '').trim().toLowerCase();
+    $('#btnDcSearchClear').prop('hidden', !trimmed);
+    var run = function () {
+        searchText = trimmed;
+        renderGrid();
+    };
+    clearTimeout(searchDebounceTimer);
+    if (immediate) {
+        run();
+        return;
+    }
+    searchDebounceTimer = setTimeout(run, SEARCH_DEBOUNCE_MS);
+}
 
 function pick(obj, names) {
     if (!obj) return undefined;
@@ -191,6 +216,7 @@ function initFilters() {
     $('#txtDcToDate').val(isoDate(today));
     $('#txtDcMonth').val(currentMonthValue(today));
     $('#txtDcFromDate').val(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)));
+    dcShowLoader();
     return Promise.all([
         DepreciationChartService.GetFinYearStartDate().catch(function () { return null; }),
         DepreciationChartService.GetDepreciationPeriod().catch(function () { return null; })
@@ -200,6 +226,8 @@ function initFilters() {
         applyPeriodMode(results[1]);
         loadChart();
         checkFreeze();
+    }).catch(function () {
+        dcHideLoader();
     });
 }
 
@@ -414,7 +442,10 @@ function typeName(raw) {
 
 function loadChart() {
     var dates = readDateFilters();
-    if (!dates) return;
+    if (!dates) {
+        dcHideLoader();
+        return;
+    }
 
     expandedGroups = {};
     expandedSubs = {};
@@ -422,6 +453,7 @@ function loadChart() {
     $('#tblDepreciationChartFoot').html('');
     $('#tblDepreciationChartBody').html(
         '<tr class="dc-state-row"><td colspan="' + colCount() + '"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>');
+    dcShowLoader();
     DepreciationChartService.GetDepreciationChart(dates.fromDate, dates.toDate).then(function (res) {
         var rows = unwrap(res);
         if (rows.length) detectColumns(rows);
@@ -435,6 +467,8 @@ function loadChart() {
         $('#tblDepreciationChartBody').html(
             '<tr class="dc-state-row dc-state-row--error"><td colspan="' + colCount() + '"><i class="fas fa-triangle-exclamation"></i> ' + escHtml(msg) + '</td></tr>');
         if (window.toastr) { toastr.error(msg); }
+    }).finally(function () {
+        dcHideLoader();
     });
 }
 
@@ -554,14 +588,86 @@ function freezeResult(res) {
     return { ok: ok, status: status, msg: msg };
 }
 
+var dcConfirmModal = null;
+
+function getDcConfirmModal() {
+    var el = document.getElementById('dcConfirmModal');
+    if (!el || !window.bootstrap || !window.bootstrap.Modal) return null;
+    if (!dcConfirmModal) {
+        dcConfirmModal = new window.bootstrap.Modal(el, { backdrop: 'static', keyboard: true });
+    }
+    return dcConfirmModal;
+}
+
+function formatConfirmDateRange(dates) {
+    return formatDisplayDatePlain(dates.fromDate) + ' to ' + formatDisplayDatePlain(dates.toDate);
+}
+
+function showDcConfirm(opts) {
+    opts = opts || {};
+    var message = opts.message || 'Are you sure?';
+    return new Promise(function (resolve) {
+        var el = document.getElementById('dcConfirmModal');
+        var modal = getDcConfirmModal();
+        if (!el || !modal) {
+            resolve(!!window.confirm(String(message).replace(/<[^>]+>/g, '')));
+            return;
+        }
+
+        var confirmed = false;
+
+        function onDcConfirmHidden() {
+            $(el).off('hidden.bs.modal.dcConfirm', onDcConfirmHidden);
+            $('#btnDcConfirmOk').off('click.dcConfirm');
+            var ok = confirmed;
+            confirmed = false;
+            resolve(ok);
+        }
+
+        $('#dcConfirmTitle').text(opts.title || 'Confirm');
+        $('#dcConfirmMessage').html(message);
+        $('#dcConfirmModalHeader')
+            .removeClass('dc-confirm-header--freeze dc-confirm-header--unfreeze')
+            .addClass(opts.variant === 'unfreeze' ? 'dc-confirm-header--unfreeze' : 'dc-confirm-header--freeze');
+
+        var $ok = $('#btnDcConfirmOk');
+        $ok.removeClass('dc-btn--freeze dc-btn--unfreeze dc-btn--primary');
+        $ok.addClass(opts.okClass || (opts.variant === 'unfreeze' ? 'dc-btn dc-btn--unfreeze' : 'dc-btn dc-btn--freeze'));
+        $ok.html((opts.okHtml || '<i class="fas fa-check" aria-hidden="true"></i> OK'));
+
+        $ok.off('click.dcConfirm').on('click.dcConfirm', function () {
+            confirmed = true;
+            modal.hide();
+        });
+        $(el).off('hidden.bs.modal.dcConfirm').on('hidden.bs.modal.dcConfirm', onDcConfirmHidden);
+
+        if (typeof window.erpMoveModalToBody === 'function') {
+            window.erpMoveModalToBody(el);
+        }
+
+        modal.show();
+    });
+}
+
 /* Top "Freeze" button: freezes asset depreciation and shows the API Status and Msg. */
 function freezeAction() {
     var dates = readDateFilters();
     if (!dates) return;
-    if (!window.confirm('Freeze depreciation from ' + dates.fromDate + ' to ' + dates.toDate + '?')) return;
+    showDcConfirm({
+        title: 'Freeze depreciation',
+        message: 'Freeze depreciation for period <strong>' + escHtml(formatConfirmDateRange(dates)) + '</strong>?',
+        variant: 'freeze',
+        okHtml: '<i class="fas fa-lock" aria-hidden="true"></i> Yes, freeze'
+    }).then(function (ok) {
+        if (!ok) return;
+        executeFreeze(dates);
+    });
+}
 
+function executeFreeze(dates) {
     var $btn = $('#btnDcFreeze');
     $btn.prop('disabled', true);
+    dcShowLoader();
     DepreciationChartService.FreezeAssetsDepreciation(dates.fromDate, dates.toDate, 0).then(function (res) {
         var result = freezeResult(res);
         if (!window.toastr) return;
@@ -576,8 +682,9 @@ function freezeAction() {
         if (window.toastr) {
             toastr.error((result && result.msg) || 'Could not freeze depreciation. Please try again.');
         }
-    }).then(function () {
+    }).finally(function () {
         $btn.prop('disabled', false);
+        dcHideLoader();
         checkFreeze();
     });
 }
@@ -585,10 +692,21 @@ function freezeAction() {
 function unfreezeAction() {
     var dates = readDateFilters();
     if (!dates) return;
-    if (!window.confirm('Un-freeze depreciation from ' + dates.fromDate + ' to ' + dates.toDate + '?')) return;
+    showDcConfirm({
+        title: 'Un-freeze depreciation',
+        message: 'Un-freeze depreciation for period <strong>' + escHtml(formatConfirmDateRange(dates)) + '</strong>?',
+        variant: 'unfreeze',
+        okHtml: '<i class="fas fa-lock-open" aria-hidden="true"></i> Yes, un-freeze'
+    }).then(function (ok) {
+        if (!ok) return;
+        executeUnfreeze(dates);
+    });
+}
 
+function executeUnfreeze(dates) {
     var $btn = $('#btnDcUnfreeze');
     $btn.prop('disabled', true);
+    dcShowLoader();
     DepreciationChartService.UnFreezeAssetsDepreciation(dates.fromDate, dates.toDate).then(function (res) {
         var result = freezeResult(res);
         if (!window.toastr) return;
@@ -603,8 +721,9 @@ function unfreezeAction() {
         if (window.toastr) {
             toastr.error((result && result.msg) || 'Could not un-freeze depreciation. Please try again.');
         }
-    }).then(function () {
+    }).finally(function () {
         $btn.prop('disabled', false);
+        dcHideLoader();
         checkFreeze();
     });
 }
