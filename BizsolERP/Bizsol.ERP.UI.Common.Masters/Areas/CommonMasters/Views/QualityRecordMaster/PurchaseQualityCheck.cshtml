@@ -100,14 +100,149 @@
     #chkTestType .form-check-label {
         margin-left: 5px;
     }
+
+    .qc-list-toolbar {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px 16px;
+        margin-bottom: 10px;
+    }
+
+    .qc-list-filters {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-end;
+        gap: 10px 12px;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .qc-field {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        flex: 1 1 160px;
+        min-width: 140px;
+        max-width: 200px;
+    }
+
+    .qc-field label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        margin-bottom: 4px;
+        line-height: 1.2;
+    }
+
+    .qc-field .form-control,
+    .qc-field .btn {
+        height: 31px;
+        margin: 0;
+    }
+
+    #dvGrid .qc-list-toolbar button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        line-height: 1;
+        padding: 0 12px;
+        height: 31px;
+    }
+
+    .qc-field-btn {
+        flex: 0 0 auto;
+        min-width: 88px;
+        max-width: none;
+    }
+
+    .qc-field-btn .btn {
+        min-width: 88px;
+    }
+
+    .qc-list-actions {
+        display: flex;
+        align-items: flex-end;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-left: auto;
+        flex: 0 0 auto;
+    }
+
+    .qc-list-actions .btn {
+        height: 31px;
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    @@media (max-width: 767.98px) {
+        .qc-list-toolbar {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .qc-list-filters {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .qc-field,
+        .qc-field-btn {
+            min-width: 0;
+            max-width: none;
+            width: 100%;
+        }
+
+        .qc-field-btn .btn,
+        .qc-field .form-control {
+            width: 100%;
+        }
+
+        .qc-list-actions {
+            width: 100%;
+            margin-left: 0;
+        }
+
+        .qc-list-actions .btn-success {
+            flex: 1 1 auto;
+        }
+    }
 </style>
 
 <div class="card p-2" id="dvGrid">
     <div style="display:block;">
-        <div class="row text-end">
-            <div class="col-md-12">
-                <button class="btn btn-success icon-height mb-1" title="Create New" onclick="CreateNew()">Create New</button>
-                <button class="btn btn-primary icon-height mb-1" title="Download" onclick="Download()"><i class="fa fa-download"></i></button>
+        <div class="qc-list-toolbar" id="qcListFilterRow">
+            <div class="qc-list-filters">
+                <div class="qc-field">
+                    <label for="txtQCFromDate">From Date</label>
+                    <input type="date" id="txtQCFromDate" class="form-control form-control-sm box_border" />
+                </div>
+                <div class="qc-field">
+                    <label for="txtQCToDate">To Date</label>
+                    <input type="date" id="txtQCToDate" class="form-control form-control-sm box_border" />
+                </div>
+                <div class="qc-field">
+                    <label for="ddlQCStatus">Status</label>
+                    <select id="ddlQCStatus" class="form-control form-control-sm box_border">
+                        <option value="P" selected>Pending</option>
+                        <option value="V">Verified</option>
+                        <option value="A">All</option>
+                    </select>
+                </div>
+                <div class="qc-field qc-field-btn">
+                    <label aria-hidden="true">&nbsp;</label>
+                    <button type="button" class="btn btn-primary" id="btnQCShow" title="Show">Show</button>
+                </div>
+            </div>
+            <div class="qc-list-actions">
+                <button type="button" class="btn btn-success" title="Create New" onclick="CreateNew()">Create New</button>
+                <button type="button" class="btn btn-primary" title="Download" onclick="Download()"><i class="fa fa-download"></i></button>
             </div>
         </div>
         <div class="table-wrapper1">

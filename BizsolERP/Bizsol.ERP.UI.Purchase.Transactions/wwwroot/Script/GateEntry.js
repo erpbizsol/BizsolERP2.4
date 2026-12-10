@@ -113,6 +113,7 @@ function GateEntryGirdByDates() {
     if (FromDate == "" && Todate == "") {
         return false;
     }
+    Showloader();
     GateEntryService.GateEntryDate(FromDate, Todate, QueryCondition).then(function (response) {
        
         console.log(response);
@@ -122,6 +123,25 @@ function GateEntryGirdByDates() {
         //response.forEach(item => {
         //    item.Action = item["Date Out Time"] !== '' ? '<a class="btn btn-info icon-height" onclick="GateEntyMode_GateEntry(\'grid\',\'' + item["Type In"].replace(' ', '') + 'print_' + item.Code + '\')"> <i class="fa fa-print"></i></a>&nbsp;<a class="btn btn-success icon-height" onclick="ViewAttachment_GateEntry(' + item.Code + ',\'' + item["Type In"].replace(' ', '') + ' ' + item["Entry No"] + ' ' + item["Vehicle No"] + ' ' + item["Date In Time"].replace(':', '').replace('/', '').replace('/', '') + ' ' + item["Date Out Time"].replace(':', '').replace('/', '').replace('/', '') + '\')"> <i class="fa fa-paperclip"></i></a>&nbsp;<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'editFull_' + item.Code + '\')"> <i class="fa fa-pencil"></i></a>&nbsp;<a class="btn btn-dark icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'view_' + item.Code + '\')" ><i class="fa fa-eye"></i></a>' : item["Type In"].replace(' ', '').toLowerCase() === 'loadedin' ? '<a class="btn btn-success icon-height" onclick="ViewAttachment_GateEntry(' + item.Code + ',\'' + item["Type In"].replace(' ', '') + ' ' + item["Entry No"] + ' ' + item["Vehicle No"] + ' ' + item["Date In Time"].replace(':', '').replace('/', '').replace('/', '') + ' ' + item["Date Out Time"].replace(':', '').replace('/', '').replace('/', '') + '\')"> <i class="fa fa-paperclip"></i></a>&nbsp;<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'edit_' + item.Code + '\')"> <i class="fa fa-pencil"></i></a>&nbsp;<a class="btn btn-danger icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'emptyout_' + item.Code + '\')" >Empty Out</a>' : '<a class="btn btn-success icon-height" onclick="ViewAttachment_GateEntry(' + item.Code + ',\'' + item["Type In"].replace(' ', '') + ' ' + item["Entry No"] + ' ' + item["Vehicle No"] + ' ' + item["Date In Time"].replace(':', '').replace('/', '').replace('/', '') + ' ' + item["Date Out Time"].replace(':', '').replace('/', '').replace('/', '') + '\')"> <i class="fa fa-paperclip"></i></a>&nbsp;<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'edit_' + item.Code + '\')"> <i class="fa fa-pencil"></i></a>&nbsp;<a class="btn btn-danger icon-height" onclick="GateEntyMode_GateEntry(\'form\',\'' + item["Type In"].replace(' ', '') + 'loadedout_' + item.Code + '\')" >Loaded Out</a>'
         //});
+        const autoCloseGateEntry = GateEntry_IsConfigY('AutoCloseGateEntry');
+        const StringFilterColumn = ["Type In", "Party name", "Vehicle No", "Transporter Name", "Doc Type", "Doc No","Good Desp"];
+        const NumericFilterColumn = ["Entry No IN", "Entry No OUT",];
+        const DateFilterColumn = ["Date In Time", "Date Out Time"];
+        const Button = false;
+        const showButtons = []
+        const StringdoubleFilterColumn = [];
+        const hiddenColumns = ["Code", "Hour","GodownMaster_Code", "Close Status", "CloseStatus"];
+        const ColumnAlignment = { 'Action': ';min-width:145px' };
+
+        if (autoCloseGateEntry) {
+            StringFilterColumn.push("Entry Status");
+            (response || []).forEach(function (item) {
+                item["Entry Status"] = GateEntry_GetEntryStatusLabel(item);
+            });
+        } else {
+            hiddenColumns.push("Entry Status", "EntryStatus");
+        }
+
         if (ddlVehiclesStatusInFectory.includes('T') == false) {
 
             //response.forEach(item => {
@@ -137,15 +157,6 @@ function GateEntryGirdByDates() {
             });
         }
         ExcelExportDataArry = response;
-        //console.log(response);
-        const StringFilterColumn = ["Type In", "Party name", "Vehicle No", "Transporter Name", "Doc Type", "Doc No","Good Desp"];
-        const NumericFilterColumn = ["Entry No IN", "Entry No OUT",];
-        const DateFilterColumn = ["Date In Time", "Date Out Time"];
-        const Button = false;
-        const showButtons = []
-        const StringdoubleFilterColumn = [];
-        const hiddenColumns = ["Code", "Hour","GodownMaster_Code"];
-        const ColumnAlignment = { 'Action': ';min-width:145px' };
 
         if (ddlVehiclesStatusInFectory.includes('R') == false) {
             hiddenColumns.push("Out Reason");
@@ -171,14 +182,24 @@ function GateEntryGirdByDates() {
             $('#spNoOfVehicles')[0].innerHTML = '0';
         }
 
+    }).catch(function () {
+        $('#tbGateEntyView tr').empty();
+        if ($('#spNoOfVehicles').length) {
+            $('#spNoOfVehicles')[0].innerHTML = '0';
+        }
+    }).finally(function () {
+        HideLoader();
     });
     $('#DivGateEntryForm').hide();
 }
 GateEntryService.GetMinPending().then(function (response) {
     $('#txtFromDate').val(typeof response === "undefined" ? new Date().toISOString().slice(0, 10) : response.minDate);
     $('#txtToDate').val(new Date().toISOString().slice(0, 10));
-    GateEntryGirdByDates();
-    GetConfigGateEntry();
+    GetConfigGateEntry().then(function () {
+        GateEntryGirdByDates();
+    }).catch(function () {
+        GateEntryGirdByDates();
+    });
     LockDocumntFutureDate();
     LoadListDriverDetailsByVehicleNo();
     LoadListOutReason();
@@ -216,12 +237,13 @@ function GateEntyMode_GateEntry(Mode,EntryType) {
             return;
         }
         GateEntryService.GetGateEntryDetails(GateEntryMaster_Code).then(function (response) {
-            //console.log(response);
+            GateEntry_AttachCloseStatusFromGrid(response);
             ChangeMode(Mode);
             ClearEmptyOutOrLoadedOutFrm();
             UpdateLoadedIn_Emptyout(response);
             CopyWeightmentSlip('emptyOut');
             GateEntry_ShowEntryNoBanner(response[0].GateEntryNo, 'out');
+            GateEntry_ShowEntryStatusOnForm(response);
         });
 
     }
@@ -234,12 +256,13 @@ function GateEntyMode_GateEntry(Mode,EntryType) {
         }
 
         GateEntryService.GetGateEntryDetails(GateEntryMaster_Code).then(function (response) {
-            //console.log(response);
+            GateEntry_AttachCloseStatusFromGrid(response);
             ChangeMode(Mode);
             ClearEmptyOutOrLoadedOutFrm();
             UpdateEmptyIn_loadedout(response);
             CopyWeightmentSlip('loadedOut');
             GateEntry_ShowEntryNoBanner(response[0].GateEntryNo, 'out');
+            GateEntry_ShowEntryStatusOnForm(response);
         });
 
     }
@@ -256,7 +279,8 @@ function GateEntyMode_GateEntry(Mode,EntryType) {
             return;
         }
         GateEntryService.GetGateEntryDetails(GateEntryMaster_Code).then(function (response) {
-            // console.log(response);
+            GateEntry_AttachCloseStatusFromGrid(response);
+            if (GateEntry_OpenClosedAsView(Mode, EntryType, response)) return;
 
             var ModuleName = "Gate Entry",
                 ShowMsg = "Y",
@@ -280,9 +304,14 @@ function GateEntyMode_GateEntry(Mode,EntryType) {
     else if (EntryType.includes('view') == true) {
         GateEntryMaster_Code = EntryType.split('_')[1];
         GateEntryService.GetGateEntryDetails(GateEntryMaster_Code).then(function (response) {
-            // console.log(response);
+            GateEntry_AttachCloseStatusFromGrid(response);
             ChangeMode(Mode);
-            ViewGateEntry(response, EntryType);
+            GateEntry_ShowEntryStatusOnForm(response);
+            try {
+                ViewGateEntry(response, EntryType);
+            } finally {
+                GateEntry_ShowEntryStatusOnForm(response);
+            }
         });
 
     }
@@ -349,6 +378,7 @@ function LoadedInNew() {
         IsEntryWithoutExistingItem = false;
         WithPO();
      }
+    GateEntry_ApplyStoreMaterialPOMandatory();
 
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 
@@ -561,7 +591,7 @@ function UpdateLoadedIn_Emptyout(gateEntryData) {
     $('#frmLoadedIn_txtDocumentNo').val(gateEntryData[0].DocNo);
     $('#frmLoadedIn_txtDocumentDate').val(geFormatGateEntryInputDate(gateEntryData[0].InvoiceDate));
     $('#frmLoadedIn_txtEWayBillNo').val(gateEntryData[0].EwaybillNo);
-    $('#frmLoadedIn_txtEWayBillDate').val(gateEntryData[0].EwaybillDate ==null?'': new Date(gateEntryData[0].EwaybillDate).toISOString().slice(0, 10));
+    GateEntry_SetDateInput($('#frmLoadedIn_txtEWayBillDate'), gateEntryData[0].EwaybillDate);
     $('#frmLoadedIn_txtRemarks').val(gateEntryData[0].Remarks);
     $('#frmLoadedIn_txtChassisNo').val(gateEntryData[0].ChassisNo); 
     $('#frmLoadedIn_txtRCNo').val(gateEntryData[0].RCNo);
@@ -708,6 +738,7 @@ function UpdateLoadedIn_Emptyout(gateEntryData) {
         IsEntryWithoutExistingItem = false;
         jQuery('input:radio[name="rdPOAccess"]').filter('[value="withpo"]').prop('checked', true);
     }
+    GateEntry_ApplyStoreMaterialPOMandatory(false);
 
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 
@@ -1080,8 +1111,9 @@ function setGateEntryParamater(element, PerameterName, PerameterValue) {
         if (response.Status === 'Y') {
             //alert(response.Msg)
             toastr.success(response.Msg);
-            GateEntryGirdByDates();
-            GetConfigGateEntry();
+            GetConfigGateEntry().then(function () {
+                GateEntryGirdByDates();
+            });
         }
     });
 
@@ -1142,7 +1174,8 @@ function GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState() {
 }
 
 function GetConfigGateEntry() {
-    GateEntryService.GetConfigGateEntry().then(function (response) {
+    GateEntry_LoadApplicableValidationInPackingList();
+    return GateEntryService.GetConfigGateEntry().then(function (response) {
         ConfigGateEntry = response;
         LockDocumntFutureDate();
         EnableScaleWeight();
@@ -1150,9 +1183,11 @@ function GetConfigGateEntry() {
         BindGateEntryTransportModeSelects();
         GateEntry_ApplyModeOfTransportVisibility();
         GateEntry_ApplyEntryWithoutExistingItemRadioVisibility();
-
+        if ($('#DivGateEntryForm').is(':visible')) {
+            GateEntry_ApplyStoreMaterialPOMandatory();
+        }
+        return response;
     });
-    GateEntry_LoadApplicableValidationInPackingList();
 }
 
 function GateEntry_LoadApplicableValidationInPackingList() {
@@ -1166,8 +1201,76 @@ function GateEntry_LoadApplicableValidationInPackingList() {
     });
 }
 
+function GateEntry_IsStoreMaterialDocument(docType) {
+    const t = String(docType != null ? docType : ($('#frmLoadedIn_ddlDocumentType').val() || '')).trim().toLowerCase().replace(/\s+/g, ' ');
+    return t === 'store material' || t === 'storematerial';
+}
+
+function GateEntry_IsPOMandatoryForStoreMaterial() {
+    return GateEntry_IsConfigY('IsPOMandatoryForStoreMaterial') && GateEntry_IsStoreMaterialDocument();
+}
+
+function GateEntry_SetPOAccessWithoutPoEnabled(enabled) {
+    $('input[name="rdPOAccess"][value="withoutpo"], input[name="rdPOAccess"][value="withoutexistingitem"]')
+        .prop('disabled', !enabled);
+}
+
+function GateEntry_EnsurePendingPOList() {
+    const bind = function (response) {
+        G_PendingPONOList = response || [];
+        if (!$('#frmLoadedIn_ddlPurchaseOrder').length) return;
+        BindSelectList($('#frmLoadedIn_ddlPurchaseOrder')[0], G_PendingPONOList.map((item) => ({ Code: item.PurchaseOrderMaster_Code, Desp: item.PONo, VendorName: item.VendorName })));
+        $('#frmLoadedIn_ddlPurchaseOrder').select2({
+            width: '-webkit-fill-available'
+        });
+    };
+    if (G_PendingPONOList && G_PendingPONOList.length > 0) {
+        if ($('#frmLoadedIn_ddlPurchaseOrder option').length <= 1) bind(G_PendingPONOList);
+        return;
+    }
+    GateEntryService.GetPendingPONO().then(bind);
+}
+
+function GateEntry_ApplyStoreMaterialPOMandatory(forceWithPo) {
+    const storePoMandatory = GateEntry_IsPOMandatoryForStoreMaterial();
+    if (storePoMandatory) {
+        $('#RowfrmLoadedInPOAccess').show();
+        GateEntry_SetPOAccessWithoutPoEnabled(false);
+        if (forceWithPo !== false) {
+            IsWithPo = true;
+            IsEntryWithoutExistingItem = false;
+            $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+            GateEntry_EnsurePendingPOList();
+            WithPO();
+            GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
+        }
+        return;
+    }
+    GateEntry_SetPOAccessWithoutPoEnabled(true);
+    if (!GateEntry_IsConfigY('POWiseEntryMendatory') && forceWithPo !== false) {
+        $('#RowfrmLoadedInPOAccess').hide();
+    }
+}
+
+function GateEntry_ValidateStoreMaterialPOMandatory() {
+    if (!GateEntry_IsPOMandatoryForStoreMaterial()) return true;
+    if (IsWithPo === true) return true;
+    toastr.error('Purchase Order is mandatory for Store Material.');
+    $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+    $('#frmLoadedIn_ddlPurchaseOrder').focus();
+    return false;
+}
+
 function GateEntry_rdPOAccess_onClick(ele) {
-   
+    if (ele.value !== 'withpo' && GateEntry_IsPOMandatoryForStoreMaterial()) {
+        toastr.error('Purchase Order is mandatory for Store Material. W/O PO is not allowed.');
+        $('input[name="rdPOAccess"][value="withpo"]').prop('checked', true);
+        IsWithPo = true;
+        IsEntryWithoutExistingItem = false;
+        WithPO();
+        GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
+        return;
+    }
     if (ele.value === 'withpo') {
         IsWithPo = true;
         IsEntryWithoutExistingItem = false;
@@ -1181,6 +1284,38 @@ function GateEntry_rdPOAccess_onClick(ele) {
     WithPO();
     GateEntry_applyLoadedInGoodsDescriptionAutoSuggestionState();
 }
+function GateEntry_ReadPOItemRow(row) {
+    if (!row || !row.cells || row.cells.length === 0) return null;
+    const inputs = row.querySelectorAll('input');
+    if (!inputs || inputs.length < 3) return null;
+
+    let balQty = '';
+    const table = row.closest('table');
+    const headerRow = table && table.tHead && table.tHead.rows[0] ? table.tHead.rows[0] : (table ? table.rows[0] : null);
+    let balIdx = -1;
+    if (headerRow) {
+        for (let c = 0; c < headerRow.cells.length; c++) {
+            const ht = String(headerRow.cells[c].innerText || headerRow.cells[c].textContent || '').replace(/\s+/g, '').toLowerCase();
+            if (ht.indexOf('balqty') >= 0 || ht.indexOf('balanceqty') >= 0 || ht.indexOf('pendingqty') >= 0) {
+                balIdx = c;
+                break;
+            }
+        }
+    }
+    if (balIdx >= 0 && row.cells[balIdx]) {
+        balQty = String(row.cells[balIdx].innerText || row.cells[balIdx].textContent || '').trim();
+    } else if (row.cells.length > 4) {
+        balQty = String(row.cells[4].innerText || row.cells[4].textContent || '').trim();
+    }
+
+    return {
+        BalQty: balQty,
+        RecvQty: inputs[0].value,
+        purchaseOrderMaster: inputs[1].value,
+        purchaseOrderTransaction: inputs[2].value
+    };
+}
+
 function WithPO() {
     if (IsWithPo ==true) {
         $('#frmLoadedIn_txtGoodsDescription').val('');
@@ -1206,6 +1341,78 @@ function WithPO() {
         $('#RowfrmLoadedInPoItemGrid').hide();
     }
 }
+function GateEntry_GetEntryStatusLabel(item) {
+    const raw = GateEntry_PickField(item, ['Entry Status', 'EntryStatus', 'Close Status', 'CloseStatus']);
+    const t = String(raw || '').trim().toUpperCase();
+    if (t === 'Y' || t === 'CLOSED' || t === 'CLOSE') return 'Closed';
+    if (t === 'N' || t === 'OPEN') return 'Open';
+    return 'Open';
+}
+
+function GateEntry_IsEntryClosed(item) {
+    return GateEntry_IsConfigY('AutoCloseGateEntry') && GateEntry_GetEntryStatusLabel(item) === 'Closed';
+}
+
+function GateEntry_AttachCloseStatusFromGrid(data) {
+    const row = data && data[0] ? data[0] : data;
+    if (!row) return data;
+    if (GateEntry_PickField(row, ['Entry Status', 'EntryStatus', 'Close Status', 'CloseStatus'])) return data;
+    const code = row.Code || GateEntryMaster_Code;
+    const gridRow = (ExcelExportDataArry || []).find(function (x) {
+        return String(x.Code) === String(code);
+    });
+    if (gridRow) {
+        const label = GateEntry_GetEntryStatusLabel(gridRow);
+        row['Entry Status'] = label;
+        row['Close Status'] = label === 'Closed' ? 'Y' : 'N';
+    }
+    return data;
+}
+
+function GateEntry_OpenClosedAsView(Mode, EntryType, response) {
+    const row = response && response[0] ? response[0] : response;
+    if (!GateEntry_IsEntryClosed(row)) return false;
+    toastr.error('This Gate Entry is Closed. Edit is not allowed.');
+    ChangeMode(Mode);
+    const viewType = String(EntryType || '')
+        .replace('editFull', 'view')
+        .replace('edit', 'view');
+    GateEntry_ShowEntryStatusOnForm(response);
+    ViewGateEntry(response, viewType);
+    GateEntry_ShowEntryStatusOnForm(response);
+    return true;
+}
+
+function GateEntry_ShowEntryStatusOnForm(data) {
+    const $banner = $('#GateEntryCloseStatusBanner');
+    const $rows = $('.ge-entry-status-row');
+    if (!GateEntry_IsConfigY('AutoCloseGateEntry')) {
+        $banner.hide().empty();
+        $rows.hide();
+        $('.ge-entry-status-input').val('');
+        return;
+    }
+    const row = data && data[0] ? data[0] : data;
+    const status = GateEntry_GetEntryStatusLabel(row);
+    const isClosed = status === 'Closed';
+    $banner
+        .removeClass('alert-danger alert-success alert-info')
+        .addClass(isClosed ? 'alert-danger' : 'alert-success')
+        .html(`<i class="fa ${isClosed ? 'fa-lock' : 'fa-unlock'}"></i>&nbsp;<strong>Entry Status:</strong>&nbsp;<strong>${status}</strong>`)
+        .show();
+    $rows.show();
+    $('.ge-entry-status-input').val(status).css({
+        'font-weight': '700',
+        'color': isClosed ? '#b91c1c' : '#15803d'
+    });
+}
+
+function GateEntry_HideEntryStatusOnForm() {
+    $('#GateEntryCloseStatusBanner').hide().empty();
+    $('.ge-entry-status-row').hide();
+    $('.ge-entry-status-input').val('');
+}
+
 function GateEntry_BuildGridActionButtons(item) {
     const typeIn = item['Type In'].replace(' ', '');
     const code = item.Code;
@@ -1213,19 +1420,19 @@ function GateEntry_BuildGridActionButtons(item) {
     const attachName = `${item['Type In']} ${item['Entry No']} ${item['Vehicle No']} ${String(item['Date In Time'] || '').replace(/[:/]/g, '')} ${String(item['Date Out Time'] || '').replace(/[:/]/g, '')}`;
     const printBtn = `<a class="btn btn-info icon-height" onclick="GateEnty_PrintGateEntry(${code})" title="Print"> <i class="fa fa-print"></i></a>&nbsp;`;
     const attachBtn = `<a class="btn btn-success icon-height" onclick="ViewAttachment_GateEntry(${code},'${attachName.replace(/'/g, '\\\'')}')"> <i class="fa fa-paperclip"></i></a>&nbsp;`;
+    const viewBtn = `<a class="btn btn-dark icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}view_${code}_${godown}')" ><i class="fa fa-eye"></i></a>`;
+    const isClosed = GateEntry_IsEntryClosed(item);
+    const editBtn = isClosed ? '' : `<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}edit_${code}_${godown}')"> <i class="fa fa-pencil"></i></a>&nbsp;`;
+    const editFullBtn = isClosed ? '' : `<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}editFull_${code}_${godown}')"> <i class="fa fa-pencil"></i></a>&nbsp;`;
 
     if (item['Date Out Time'] !== '') {
-        return printBtn + attachBtn
-            + `<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}editFull_${code}_${godown}')"> <i class="fa fa-pencil"></i></a>&nbsp;`
-            + `<a class="btn btn-dark icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}view_${code}_${godown}')" ><i class="fa fa-eye"></i></a>`;
+        return printBtn + attachBtn + editFullBtn + viewBtn;
     }
     if (typeIn.toLowerCase() === 'loadedin') {
-        return printBtn + attachBtn
-            + `<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}edit_${code}_${godown}')"> <i class="fa fa-pencil"></i></a>&nbsp;`
+        return printBtn + attachBtn + editBtn
             + `<a class="btn btn-danger icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}emptyout_${code}_${godown}')" >Out</a>`;
     }
-    return printBtn + attachBtn
-        + `<a class="btn btn-primary icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}edit_${code}_${godown}')"> <i class="fa fa-pencil"></i></a>&nbsp;`
+    return printBtn + attachBtn + editBtn
         + `<a class="btn btn-danger icon-height" onclick="GateEntyMode_GateEntry('form','${typeIn}loadedout_${code}_${godown}')" >Out</a>`;
 }
 
@@ -2483,6 +2690,10 @@ function GateEntry_SaveData(Mode) {
             }
             
 
+            if (!GateEntry_ValidateStoreMaterialPOMandatory()) {
+                valid = false;
+                return;
+            }
             if (IsWithPo == true) {
 
                 PurchaseOrderMaster_Code = $('#frmLoadedIn_ddlPurchaseOrder').val();
@@ -2496,12 +2707,13 @@ function GateEntry_SaveData(Mode) {
                 var tbPOItems = document.getElementById("tbGateEntyLoadedInPoItem");
                 POItemsData = "";
                 for (var i = 1; i < tbPOItems.rows.length; i++) {
-                    var tbPOItemsUpdateRow = tbPOItems.rows[i];
-                    
-                    var BalQty = tbPOItemsUpdateRow.cells[4].innerHTML.trim();
-                    var RecvQty = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[0].value;
-                    var purchaseOrderMaster = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[1].value;
-                    var purchaseOrderTransaction = tbPOItemsUpdateRow.cells[8].getElementsByTagName('input')[2].value;
+                    var poRow = GateEntry_ReadPOItemRow(tbPOItems.rows[i]);
+                    if (!poRow) continue;
+
+                    var BalQty = poRow.BalQty;
+                    var RecvQty = poRow.RecvQty;
+                    var purchaseOrderMaster = poRow.purchaseOrderMaster;
+                    var purchaseOrderTransaction = poRow.purchaseOrderTransaction;
 
                     if (parseInt(RecvQty) > -1) {
                         POItemsData += 'PurchaseOrderMaster' + '*' + purchaseOrderMaster + '*' + 'PurchaseOrderTransaction' + '*' + purchaseOrderTransaction + '*' + BalQty + '*' + RecvQty + '(';
@@ -2735,6 +2947,11 @@ function GateEntry_SaveData(Mode) {
     }
     if (Qty == "") {
         Qty = "0";
+    }
+    if (IsWithPo == true) {
+        Uom = '';
+    } else if (Uom == null || Uom === undefined || Uom === 'null') {
+        Uom = '';
     }
 
     if (valid == true) {
@@ -3206,6 +3423,7 @@ function frmLoadedIn_ddlDocumentType(callby) {
             chnage_VendorNameGetPOByVendor();
         }
     }
+    GateEntry_ApplyStoreMaterialPOMandatory();
     
 }
 
@@ -3239,6 +3457,7 @@ function frmLoadedOut_ddlDocumentType(callby) {
 
 function ClearAllFrm() {
     $('#GateEntryFormEntryNoBanner').remove();
+    GateEntry_HideEntryStatusOnForm();
     G_ScaleVehiclePhotoProvided = false;
     GateEntry_ResetScaleWeightLocks();
     GateEntryImageDetail = [{
@@ -3480,7 +3699,7 @@ function ViewGateEntry(gateEntryData, EntryType) {
         ClearEmptyOutOrLoadedOutFrm();
         UpdateLoadedIn_Emptyout(gateEntryData);
         //$('#frmEmptyOut_txtDateOut').val(new Date(gateEntryData[0].GateEntryOutDate).toISOString().slice(0, 10));
-        $('#frmEmptyOut_txtDateOut').val(gateEntryData[0].GateEntryOutDate.slice(0, 10));
+        $('#frmEmptyOut_txtDateOut').val(gateEntryData[0].GateEntryOutDate ? String(gateEntryData[0].GateEntryOutDate).slice(0, 10) : '');
         $('#frmEmptyOut_txtOutTime').val(gateEntryData[0].VehicleOutTime); 
 
         $('#frmEmptyOut_txtVehicleEmptyWeight').val(gateEntryData[0].EmptyWeight);
@@ -3542,7 +3761,7 @@ function ViewGateEntry(gateEntryData, EntryType) {
         $('#frmLoadedOut_txtGRNo').val(gateEntryData[0].GRNo);
 
         $('#frmLoadedOut_txtEWayBillNo').val(gateEntryData[0].EwaybillNo);
-        $('#frmLoadedOut_txtEWayBillDate').val(gateEntryData[0].EwaybillDate);
+        GateEntry_SetDateInput($('#frmLoadedOut_txtEWayBillDate'), gateEntryData[0].EwaybillDate);
         $('#frmLoadedOut_txtRemarks').val(gateEntryData[0].OutRemarks);
         $('#frmLoadedOut_ddlOutType').val(gateEntryData[0].OutType);
         $('#frmLoadedOut_txtOutReason').val(gateEntryData[0].OutReason);
@@ -3587,6 +3806,7 @@ function EditGateEntry(gateEntryData, EntryType) {
         ClearEmptyOutOrLoadedOutFrm();
         UpdateLoadedIn_Emptyout(gateEntryData);
         EditLoaded();
+        GateEntry_ApplyStoreMaterialPOMandatory();
         
         $('#frmLoadedIn_btnSave').removeAttr('disabled');
         $('#frmLoadedIn_btnCancel').removeAttr('disabled');
@@ -3687,7 +3907,7 @@ function EditGateEntry(gateEntryData, EntryType) {
         
 
         $('#frmLoadedOut_txtEWayBillNo').val(gateEntryData[0].EwaybillNo);
-        $('#frmLoadedOut_txtEWayBillDate').val(gateEntryData[0].EwaybillDate);
+        GateEntry_SetDateInput($('#frmLoadedOut_txtEWayBillDate'), gateEntryData[0].EwaybillDate);
         $('#frmLoadedOut_txtRemarks').val(gateEntryData[0].OutRemarks);
         $('#frmLoadedOut_ddlOutType').val(gateEntryData[0].OutType);
         $('#frmLoadedOut_txtOutReason').val(gateEntryData[0].OutReason);
@@ -4520,11 +4740,51 @@ function GateEntry_CheckInvoicePackingListValidated(invoiceMasterCodes, invoiceN
     });
 }
 
+function GateEntry_PickField(obj, names) {
+    if (!obj) return '';
+    const keys = Object.keys(obj);
+    const wanted = (names || []).map(function (n) {
+        return String(n).replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    });
+    for (let i = 0; i < wanted.length; i++) {
+        const matchKey = keys.find(function (k) {
+            return k.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() === wanted[i];
+        });
+        if (!matchKey) continue;
+        const val = obj[matchKey];
+        if (val != null && String(val).trim() !== '' && String(val).trim().toLowerCase() !== 'null') {
+            return val;
+        }
+    }
+    return '';
+}
+
 function GateEntry_ToInputDate(value) {
     if (value == null) return '';
     const text = String(value).trim();
     if (!text || text.toLowerCase() === 'null') return '';
-    return text.split('T')[0];
+    const datePart = text.split('T')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return datePart;
+    return geFormatGateEntryInputDate(value);
+}
+
+function GateEntry_SetDateInput($el, value) {
+    const dateStr = GateEntry_ToInputDate(value);
+    if (!$el || !$el.length) return '';
+    if (!dateStr) {
+        $el.val('');
+        return '';
+    }
+    const currentMin = $el.attr('min');
+    const currentMax = $el.attr('max');
+    if (currentMin && dateStr < currentMin) {
+        $el.attr('min', dateStr);
+    }
+    if (currentMax && dateStr > currentMax) {
+        $el.attr('max', dateStr);
+    }
+    $el.val(dateStr);
+    return dateStr;
 }
 
 function GateEntry_UnlockEWayBill(noSelector, dateSelector) {
@@ -4538,12 +4798,10 @@ function GateEntry_ApplyAutoFetchedEWayBill(noSelector, dateSelector, billNo, bi
     GateEntry_UnlockEWayBill(noSelector, dateSelector);
 
     const hasNo = billNo != null && String(billNo).trim() !== '' && String(billNo).trim().toLowerCase() !== 'null';
-    const fetchedDate = GateEntry_ToInputDate(billDate);
-    const docDate = GateEntry_ToInputDate(documentDate);
-    const dateValue = fetchedDate || (hasNo ? docDate : '');
+    const dateValue = GateEntry_ToInputDate(billDate) || (hasNo ? GateEntry_ToInputDate(documentDate) : '');
 
     $no.val(hasNo ? String(billNo).trim() : '');
-    $date.val(dateValue);
+    GateEntry_SetDateInput($date, dateValue);
 
     if (hasNo && dateValue) {
         $no.attr('readonly', 'readonly');
@@ -4612,15 +4870,16 @@ function GateEntry_changeDocumentType(refreshFetchedFields) {
                                     $('#frmLoadedOut_txtQty').val(parseFloat(sumtotalWeight).toFixed(2))
                                     $('#frmLoadedOut_txtGRNo').val(RespDocumentDetails[0].GRNo)
                                     $('#frmLoadedOut_ddlUOM').val(RespDocumentDetails[0].UOM).trigger('change')
-                                    if (RespDocumentDetails[0].DocumentDate) {
-                                        $('#frmLoadedOut_txtDocumentDate').val(RespDocumentDetails[0].DocumentDate.split('T')[0]);
+                                    const loadedOutDocDate = GateEntry_PickField(RespDocumentDetails[0], ['DocumentDate', 'InvoiceDate']);
+                                    if (loadedOutDocDate) {
+                                        GateEntry_SetDateInput($('#frmLoadedOut_txtDocumentDate'), loadedOutDocDate);
                                     }
                                     GateEntry_ApplyAutoFetchedEWayBill(
                                         '#frmLoadedOut_txtEWayBillNo',
                                         '#frmLoadedOut_txtEWayBillDate',
-                                        RespDocumentDetails[0].EWayBillNo,
-                                        RespDocumentDetails[0].EWayBillDate,
-                                        RespDocumentDetails[0].DocumentDate
+                                        GateEntry_PickField(RespDocumentDetails[0], ['EWayBillNo', 'EwaybillNo', 'EwayBillNo']),
+                                        GateEntry_PickField(RespDocumentDetails[0], ['EWayBillDate', 'EwaybillDate', 'EwayBillDate']),
+                                        loadedOutDocDate
                                     );
 
                                    // G_TableName = RespDocumentDetails[0].TableName;
@@ -4760,6 +5019,7 @@ function GateEntry_changeDocumentType_LoadedIn(refreshFetchedFields) {
         $('#frmLoadedIn_txtEWayBillNo').val('');
         $('#frmLoadedIn_txtEWayBillDate').val('');
     }
+    GateEntry_ApplyStoreMaterialPOMandatory();
     let F_GateEntryType_Desp = $('#frmLoadedIn_ddlDocumentType').val();
     let IsMultipleDocument = false;
     if (ConfigGateEntry.length > 0 && ConfigGateEntry.find(x => x.PerameterName === 'MultipleDocument').PerameterValue === 'Y') {
@@ -4798,15 +5058,16 @@ function GateEntry_changeDocumentType_LoadedIn(refreshFetchedFields) {
                                     $('#frmLoadedIn_txtGoodsDescription').val(RespDocumentDetails[0].GoodsDesp)
                                     $('#frmLoadedIn_txtQTY').val(parseFloat(sumtotalWeight).toFixed(2))
                                     $('#frmLoadedIn_txtUOM').val(RespDocumentDetails[0].UOM).trigger('change')
-                                    if (RespDocumentDetails[0].DocumentDate) {
-                                        $('#frmLoadedIn_txtDocumentDate').val(RespDocumentDetails[0].DocumentDate.split('T')[0]);
+                                    const loadedInDocDate = GateEntry_PickField(RespDocumentDetails[0], ['DocumentDate', 'InvoiceDate']);
+                                    if (loadedInDocDate) {
+                                        GateEntry_SetDateInput($('#frmLoadedIn_txtDocumentDate'), loadedInDocDate);
                                     }
                                     GateEntry_ApplyAutoFetchedEWayBill(
                                         '#frmLoadedIn_txtEWayBillNo',
                                         '#frmLoadedIn_txtEWayBillDate',
-                                        RespDocumentDetails[0].EWayBillNo,
-                                        RespDocumentDetails[0].EWayBillDate,
-                                        RespDocumentDetails[0].DocumentDate
+                                        GateEntry_PickField(RespDocumentDetails[0], ['EWayBillNo', 'EwaybillNo', 'EwayBillNo']),
+                                        GateEntry_PickField(RespDocumentDetails[0], ['EWayBillDate', 'EwaybillDate', 'EwayBillDate']),
+                                        loadedInDocDate
                                     );
 
                                     $('#frmLoadedIn_txtVendorName').attr('readonly', 'readonly');

@@ -1,20 +1,30 @@
 import { AssetGroupMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetGroupMasterService.js';
+import { VoucherDepriciationConfigurationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/VoucherDepriciationConfigurationService.js?v=vdc-ledger-v4';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
-import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 var G_EditCode = 0;
+var G_FormMode = 'edit';
 var G_List = [];
 var G_DeleteCode = 0;
 var G_IsMainCompany = false;
 var G_AllowNew = true;
 var G_AllowEdit = true;
 var G_AllowDelete = true;
+var G_AllowVerify = false;
 var G_VerifyInProgress = false;
 var TITLE_BRANCH_NEW = 'Adding a new Asset Group is not allowed for this branch.';
 var TITLE_BRANCH_EDIT = 'Editing is not allowed for this branch.';
 var G_SaveInProgress = false;
 var MODULE_NAME = 'Asset Group Master';
 var MAX_ASSET_GROUP_NAME_LEN = 80;
+var PAGE_ACCOUNT_BASIS = 'ASSET GROUP WISE';
+var G_ShowDebitAccount = false;
+var G_ShowCreditAccount = false;
+var LEDGER_NATURE_DR = 'Depreciation';
+var LEDGER_NATURE_CR = 'Fixed Asset';
+var G_DebitAccountOptionsHtml = '<option value="">Select account</option>';
+var G_CreditAccountOptionsHtml = '<option value="">Select account</option>';
 
 function getModuleName() {
     try {
@@ -73,20 +83,95 @@ function pickRecord(response) {
     return null;
 }
 
-function formatEpicForGrid(item) {
-    var epic = String((item && (item.EPIC != null ? item.EPIC : item.epic)) || '').trim().toUpperCase();
-    if (epic === 'EPIC' || epic === 'Y' || epic === '1') return 'EPIC';
-    if (epic === 'NON-EPIC' || epic === 'N' || epic === '0') return 'Non-EPIC';
-    return epic || '—';
+function accountCodeOf(row, pascal, camel) {
+    if (!row) return 0;
+    var v = row[pascal] != null ? row[pascal] : row[camel];
+    var n = parseInt(v, 10);
+    return isNaN(n) ? 0 : n;
+}
+
+function basisMatchesThisPage(value) {
+    return String(value || '').trim().toUpperCase() === PAGE_ACCOUNT_BASIS;
+}
+
+function escapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function setAccountSelect(selector, code) {
+    var $el = $(selector);
+    $el.val(code > 0 ? String(code) : '');
+    if ($el.data('select2')) $el.trigger('change.select2');
+}
+
+function ensureAccountSelect(selector) {
+    var $el = $(selector);
+    if (!$el.length || !$el.closest('.im-form-group').is(':visible')) return;
+    if (typeof $.fn.select2 !== 'function' || $el.data('select2')) return;
+    $el.select2({
+        width: '100%',
+        dropdownParent: $('#assetGroupDialogBackdrop'),
+        placeholder: 'Select account',
+        allowClear: false
+    });
+}
+
+function applyAccountFieldVisibility() {
+    $('#grpDebitAccount').toggle(G_ShowDebitAccount);
+    $('#grpCreditAccount').toggle(G_ShowCreditAccount);
+    $('#lblDebitAccount').text('Debit Account for Depreciation');
+    $('#lblCreditAccount').text('Credit Account for Depreciation');
+}
+
+function loadAccountFieldConfig() {
+    return Promise.all([
+        AssetGroupMasterService.GetAccountMasterFieldConfig(),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_DR),
+        VoucherDepriciationConfigurationService.GetLedgerList(LEDGER_NATURE_CR)
+    ]).then(function (results) {
+        var config = pickRecord(results[0]) || {};
+        var drText = config.DrAccountDepriciation != null ? config.DrAccountDepriciation : config.drAccountDepriciation;
+        var crText = config.CrAccountDepriciation != null ? config.CrAccountDepriciation : config.crAccountDepriciation;
+        G_ShowDebitAccount = basisMatchesThisPage(drText);
+        G_ShowCreditAccount = basisMatchesThisPage(crText);
+
+        function optionsHtml(list) {
+            return '<option value="">Select account</option>' + normalizeList(list).map(function (row) {
+                var code = getRecordCode(row);
+                var name = row.Desp || row.desp || row.AccountDesp || row.accountDesp || '';
+                return '<option value="' + code + '">' + escapeHtml(name) + '</option>';
+            }).join('');
+        }
+        G_DebitAccountOptionsHtml = optionsHtml(results[1]);
+        G_CreditAccountOptionsHtml = optionsHtml(results[2]);
+        [{ selector: '#ddlDebitAccount', html: G_DebitAccountOptionsHtml }, { selector: '#ddlCreditAccount', html: G_CreditAccountOptionsHtml }].forEach(function (item) {
+            var $el = $(item.selector);
+            var selected = $el.val();
+            if ($el.data('select2')) $el.select2('destroy');
+            $el.html(item.html);
+            if (selected) $el.val(selected);
+        });
+        applyAccountFieldVisibility();
+        if ($('#assetGroupDialogBackdrop').hasClass('show')) {
+            ensureAccountSelect('#ddlDebitAccount');
+            ensureAccountSelect('#ddlCreditAccount');
+        }
+    }).catch(function () {
+        G_ShowDebitAccount = false;
+        G_ShowCreditAccount = false;
+        applyAccountFieldVisibility();
+    });
 }
 
 function fillForm(row, editCode) {
     $('#txtAssetGroupName').val(row.AssetGroupName || row.assetGroupName || row['Asset Group'] || '');
-    var epic = String(row.EPIC || row.epic || 'Y').trim().toUpperCase();
-    if (epic === 'EPIC' || epic === 'Y' || epic === '1') {
-        $('#rdoEpicYes').prop('checked', true);
-    } else {
-        $('#rdoEpicNo').prop('checked', true);
+    if (G_ShowDebitAccount) {
+        setAccountSelect('#ddlDebitAccount', accountCodeOf(row, 'DebitAccountMaster_Code', 'debitAccountMaster_Code'));
+    }
+    if (G_ShowCreditAccount) {
+        setAccountSelect('#ddlCreditAccount', accountCodeOf(row, 'CreditAccountMaster_Code', 'creditAccountMaster_Code'));
     }
 }
 
@@ -157,16 +242,19 @@ function isRecordVerified(item) {
 
 function buildActionButtons(code, item) {
     var verifyBtn = '';
-    if (G_IsMainCompany && !isRecordVerified(item)) {
+    if (G_AllowVerify && !isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verify" title="Unverified" onclick="VerifyAssetGroup(' + code + ')"><i class="far fa-circle-check"></i></button>';
     } else if (isRecordVerified(item)) {
         verifyBtn = '<button type="button" class="im-btn-view im-btn-verified-mark" title="Verified" tabindex="-1"><i class="fas fa-circle-check"></i></button>';
     }
-    return ''
-        + '<button type="button" class="im-btn-edit" title="Edit" onclick="EditAssetGroup(' + code + ')"'
-        + (G_AllowEdit ? '' : ' disabled title="' + TITLE_BRANCH_EDIT + '"') + '><i class="fas fa-pen"></i></button>'
-        + '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteAssetGroup(' + code + ')"><i class="fas fa-trash-can"></i></button>'
-        + verifyBtn;
+    var viewBtn = '<button type="button" class="im-btn-view" title="View" onclick="ViewAssetGroup(' + code + ')"><i class="fas fa-eye"></i></button>';
+    var editBtn = G_AllowEdit
+        ? '<button type="button" class="im-btn-edit" title="Edit" onclick="EditAssetGroup(' + code + ')"><i class="fas fa-pen"></i></button>'
+        : '';
+    var deleteBtn = G_AllowDelete
+        ? '<button type="button" class="im-btn-delete" title="Delete" onclick="ConfirmDeleteAssetGroup(' + code + ')"><i class="fas fa-trash-can"></i></button>'
+        : '';
+    return '' + viewBtn + editBtn + deleteBtn + verifyBtn;
 }
 
 function loadMainCompanyFlag() {
@@ -186,32 +274,33 @@ function loadBranchPermissions() {
         return Promise.all([
             BranchDetailsFunction.AllowNew(),
             BranchDetailsFunction.AllowEdit(),
-            BranchDetailsFunction.AllowDelete()
+            BranchDetailsFunction.AllowDelete(),
+            BranchDetailsFunction.AllowVerify()
         ]).then(function (results) {
             G_AllowNew = results[0] === true;
             G_AllowEdit = results[1] === true;
-            G_AllowDelete = results[2] !== false;
+            G_AllowDelete = results[2] === true;
+            G_AllowVerify = results[3] === true;
         }).catch(function () {
             G_AllowNew = false;
             G_AllowEdit = false;
-            G_AllowDelete = true;
+            G_AllowDelete = false;
+            G_AllowVerify = false;
         });
     } catch (e) {
         G_AllowNew = false;
         G_AllowEdit = false;
-        G_AllowDelete = true;
+        G_AllowDelete = false;
+        G_AllowVerify = false;
         return Promise.resolve();
     }
 }
 
 function applyActionRightsToUI() {
-    
     var $btnNew = $('#btnNewAssetGroup');
-    if (!G_AllowNew) {
-        $btnNew.prop('disabled', true).attr('title', TITLE_BRANCH_NEW);
-    } else {
-        $btnNew.prop('disabled', false).removeAttr('title');
-    }
+    $btnNew.prop('disabled', false).removeAttr('title');
+    if (G_AllowNew) $btnNew.show();
+    else $btnNew.hide();
 }
 
 function loadAssetGroupList() {
@@ -230,7 +319,6 @@ function loadAssetGroupList() {
                 'S.No.': item['S.No.'],
                 Code: code,
                 'Asset group': item.AssetGroupName || item.assetGroupName || item['Asset Group'] || '—',
-                Epic: formatEpicForGrid(item),
                 Action: buildActionButtons(code, item)
             };
         });
@@ -239,17 +327,17 @@ function loadAssetGroupList() {
             'AssetGroupMaster-body',
             gridRows,
             false, [],
-            ['Asset group', 'Epic'],
+            ['Asset group'],
             [],
             [],
             [],
             ['Code', 'Verify'],
             {
                 'S.No.': 'center;width:52px;max-width:56px;min-width:48px;white-space:nowrap;',
-                Action: 'center;width:130px;'
+                Action: 'center;width:168px;'
             },
             true, null, null, null,
-            'Search by Asset Group, EPIC...'
+            'Search by Asset Group...'
         );
     }).catch(function (err) {
         var detail = 'Failed to load Asset Group list.';
@@ -265,9 +353,42 @@ function loadAssetGroupList() {
 
 function clearFormFields() {
     $('#txtAssetGroupName').val('').removeClass('im-input-error');
-    $('#err_AssetGroupName, #err_AssetGroupNameLength').hide();
-    $('input[name="rdoEpic"]').prop('checked', false);
-    $('#rdoEpicYes').prop('checked', true);
+    $('#err_AssetGroupName, #err_AssetGroupNameLength, #err_DebitAccount, #err_CreditAccount').hide();
+    setAccountSelect('#ddlDebitAccount', 0);
+    setAccountSelect('#ddlCreditAccount', 0);
+}
+
+function showAssetGroupForm() {
+    $('#assetGroupDialogBackdrop').addClass('show');
+    ensureAccountSelect('#ddlDebitAccount');
+    ensureAccountSelect('#ddlCreditAccount');
+}
+
+function setFormMode(mode) {
+    G_FormMode = mode || 'edit';
+    var isView = G_FormMode === 'view';
+    $('#txtAssetGroupName').prop('readonly', isView);
+    ['#ddlDebitAccount', '#ddlCreditAccount'].forEach(function (selector) {
+        var $acct = $(selector);
+        $acct.prop('disabled', isView);
+        if ($acct.data('select2')) {
+            $acct.trigger('change.select2');
+            $acct.next('.select2-container').css('pointer-events', isView ? 'none' : '');
+        }
+    });
+    if (isView) {
+        $('#btnSaveAssetGroup').hide();
+        $('#btnCancelAssetGroup').html('<i class="fas fa-times"></i> Close');
+    } else {
+        $('#btnSaveAssetGroup').show().prop('disabled', false);
+        $('#btnCancelAssetGroup').html('<i class="fas fa-times"></i> Cancel');
+    }
+}
+
+function withFreshAccountConfig(done) {
+    loadAccountFieldConfig().then(function () {
+        if (typeof done === 'function') done();
+    });
 }
 
 function openNewAssetGroup() {
@@ -281,17 +402,54 @@ function openNewAssetGroup() {
         clearFormFields();
         $('#formModalTitle').text('Add New Asset Group');
         $('#btnSaveText').text('Save Asset Group');
-        $('#assetGroupDialogBackdrop').addClass('show');
-        setTimeout(function () { $('#txtAssetGroupName').focus(); }, 140);
+        withFreshAccountConfig(function () {
+            setAccountSelect('#ddlDebitAccount', 0);
+            setAccountSelect('#ddlCreditAccount', 0);
+            showAssetGroupForm();
+            setFormMode('new');
+            setTimeout(function () { $('#txtAssetGroupName').focus(); }, 140);
+        });
     });
 }
 
 function openEditAssetGroupModal(row, editCode) {
-    fillForm(row, editCode);
-    $('#formModalTitle').text('Edit Asset Group');
-    $('#btnSaveText').text('Update Asset Group');
-    $('#assetGroupDialogBackdrop').addClass('show');
-    setTimeout(function () { $('#txtAssetGroupName').focus(); }, 140);
+    withFreshAccountConfig(function () {
+        fillForm(row, editCode);
+        $('#formModalTitle').text('Edit Asset Group');
+        $('#btnSaveText').text('Update Asset Group');
+        showAssetGroupForm();
+        setFormMode('edit');
+        setTimeout(function () { $('#txtAssetGroupName').focus(); }, 140);
+    });
+}
+
+function openViewAssetGroupModal(row) {
+    withFreshAccountConfig(function () {
+        fillForm(row, 0);
+        G_EditCode = 0;
+        $('#formModalTitle').text('View Asset Group');
+        showAssetGroupForm();
+        setFormMode('view');
+    });
+}
+
+function loadAssetGroupForModal(code, onRow) {
+    clearFormFields();
+    AssetGroupMasterService.GetAssetGroupMasterByCode(code).then(function (response) {
+        var row = pickRecord(response) || findListRowByCode(code);
+        if (!row) {
+            toastr.error('Failed to load Asset Group data.');
+            return;
+        }
+        onRow(row);
+    }).catch(function () {
+        var row = findListRowByCode(code);
+        if (!row) {
+            toastr.error('Error loading Asset Group. Please try again.');
+            return;
+        }
+        onRow(row);
+    });
 }
 
 function EditAssetGroup(code) {
@@ -307,21 +465,22 @@ function EditAssetGroup(code) {
             return;
         }
         G_EditCode = editCode;
-        clearFormFields();
-        AssetGroupMasterService.GetAssetGroupMasterByCode(editCode).then(function (response) {
-            var row = pickRecord(response) || findListRowByCode(editCode);
-            if (!row) {
-                toastr.error('Failed to load Asset Group data.');
-                return;
-            }
+        loadAssetGroupForModal(editCode, function (row) {
             openEditAssetGroupModal(row, editCode);
-        }).catch(function () {
-            var row = findListRowByCode(editCode);
-            if (!row) {
-                toastr.error('Error loading Asset Group. Please try again.');
-                return;
-            }
-            openEditAssetGroupModal(row, editCode);
+        });
+    });
+}
+
+function ViewAssetGroup(code) {
+    var viewCode = parseInt(code, 10) || 0;
+    if (viewCode <= 0) {
+        toastr.error('Invalid record. Refresh the list and try again.');
+        return;
+    }
+    checkRight('View').then(function (ok) {
+        if (!ok) return;
+        loadAssetGroupForModal(viewCode, function (row) {
+            openViewAssetGroupModal(row);
         });
     });
 }
@@ -329,16 +488,13 @@ function EditAssetGroup(code) {
 function closeForm() {
     $('#assetGroupDialogBackdrop').removeClass('show');
     clearFormFields();
+    setFormMode('edit');
     G_EditCode = 0;
-}
-
-function getSelectedEpicFlag() {
-    return $('#rdoEpicYes').is(':checked') ? 'Y' : 'N';
 }
 
 function validateForm() {
     var name = $('#txtAssetGroupName').val().trim();
-    $('#err_AssetGroupName, #err_AssetGroupNameLength').hide();
+    $('#err_AssetGroupName, #err_AssetGroupNameLength, #err_DebitAccount, #err_CreditAccount').hide();
     $('#txtAssetGroupName').removeClass('im-input-error');
     if (!name) {
         $('#err_AssetGroupName').show();
@@ -350,16 +506,24 @@ function validateForm() {
         $('#txtAssetGroupName').addClass('im-input-error');
         return false;
     }
+    if (G_ShowDebitAccount && !(parseInt($('#ddlDebitAccount').val(), 10) > 0)) {
+        $('#err_DebitAccount').show();
+        return false;
+    }
+    if (G_ShowCreditAccount && !(parseInt($('#ddlCreditAccount').val(), 10) > 0)) {
+        $('#err_CreditAccount').show();
+        return false;
+    }
     return true;
 }
 
 function saveAssetGroup() {
+    if (G_FormMode === 'view') return;
     if (!validateForm()) return;
     if (G_SaveInProgress) return;
     var isEdit = G_EditCode > 0;
     var editCode = G_EditCode;
     var assetGroupName = $('#txtAssetGroupName').val().trim();
-    var epicFlag = getSelectedEpicFlag();
     if (!assetGroupName) return;
     G_SaveInProgress = true;
     checkRight(isEdit ? 'Edit' : 'New').then(function (ok) {
@@ -380,7 +544,9 @@ function saveAssetGroup() {
         var payload = [{
             Code: editCode,
             AssetGroupName: assetGroupName,
-            EPIC: epicFlag
+            EPIC: '',
+            DebitAccountMaster_Code: G_ShowDebitAccount ? (parseInt($('#ddlDebitAccount').val(), 10) || 0) : 0,
+            CreditAccountMaster_Code: G_ShowCreditAccount ? (parseInt($('#ddlCreditAccount').val(), 10) || 0) : 0
         }];
         $('#btnSaveAssetGroup').prop('disabled', true);
         AssetGroupMasterService.SaveAssetGroupMaster(payload).then(function (response) {
@@ -439,8 +605,8 @@ function VerifyAssetGroup(code) {
         toastr.error('Invalid record. Refresh the list and try again.');
         return;
     }
-    if (!G_IsMainCompany) {
-        toastr.warning('Verify is available only from the Main Company.');
+    if (!G_AllowVerify) {
+        toastr.warning('Verify is not allowed for this branch.');
         return;
     }
     if (G_VerifyInProgress) return;
@@ -505,16 +671,19 @@ function DoDeleteAssetGroup() {
 $(document).ready(function () {
     BizSolHelperFunction.setHeadingFromQueryParam('#ERPHeading', 'ModuleDesp');
     $('#btnNewAssetGroup').on('click', openNewAssetGroup);
+    $('#ddlDebitAccount').on('change', function () { $('#err_DebitAccount').hide(); });
+    $('#ddlCreditAccount').on('change', function () { $('#err_CreditAccount').hide(); });
     $('#btnModalClose, #btnCancelAssetGroup').on('click', closeForm);
     $('#btnSaveAssetGroup').on('click', saveAssetGroup);
     $('#btnCancelDelete').on('click', closeDeleteModal);
-    Promise.all([loadMainCompanyFlag(), loadBranchPermissions()]).then(function () {
+    Promise.all([loadMainCompanyFlag(), loadBranchPermissions(), loadAccountFieldConfig()]).then(function () {
         applyActionRightsToUI();
         return loadAssetGroupList();
     });
 });
 
 window.openNewAssetGroup = openNewAssetGroup;
+window.ViewAssetGroup = ViewAssetGroup;
 window.EditAssetGroup = EditAssetGroup;
 window.ConfirmDeleteAssetGroup = ConfirmDeleteAssetGroup;
 window.saveAssetGroup = saveAssetGroup;

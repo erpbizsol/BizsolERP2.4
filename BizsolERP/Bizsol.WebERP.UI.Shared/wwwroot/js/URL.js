@@ -32,6 +32,7 @@ let UrlService = {
     API_ENDPOINT_PAYMENT_TERMS_MASTER: `${environment.BASE_URL}/PaymentTerms`,
     API_ENDPOINT_BANK_MASTER: `${environment.BASE_URL}/Bank`,
     API_ENDPOINT_PAY_TYPE_MASTER: `${environment.BASE_URL}/PayTypeMaster`,
+    API_ENDPOINT_PAYMENT_PLAN: `${environment.BASE_URL}/PaymentPlan`,
     API_ENDPOINT_DROPDOWN: `${environment.BASE_URL}/Dropdown`,
     API_ENDPOINT_WARE_HOUSE: `${environment.BASE_URL}/WarehouseMaster`,
     API_DOCUMENT_ATTECHMENT: `${environment.BASE_URL}/DocumentAttachment`,
@@ -40,7 +41,7 @@ let UrlService = {
     API_DOCUMENT_DeductionMaster: `${environment.BASE_URL}/DeductionMaster`,
     API_DOCUMENT_LeaveMaster: `${environment.BASE_URL}/LeaveMaster`,
     API_DOCUMENT_RollingPlanSheet: `${environment.BASE_URL}/RollingPlanSheet`,
-
+    
     API_UserMODULE: `${environment.BASE_URL}/UserModule`,
 
 
@@ -52,7 +53,7 @@ let UrlService = {
     API_ENDPOINT_HRCONFIG: `${environment.BASE_URL}/ConfigHR`,
 
     API_ENDPOINT_TankDailyStock: `${environment.BASE_URL}/DailyTankStock`,
-
+    
     API_ENDPOINT_ACCOUNT_MASTER: `${environment.BASE_URL}/AccountMaster`,
     API_ENDPOINT_ServicePOApproval: `${environment.BASE_URL}/ServicePOApproval`,
     API_ENDPOINT_QuotationApproval: `${environment.BASE_URL}/QuotationApproval`,
@@ -163,7 +164,7 @@ let UrlService = {
     API_ENDPOINT_EWayBill: `${environment.BASE_URL}/EwayBill`,
     API_ENDPOINT_EXPENSE_ENTRY_APPROVAL_CONFIG: `${environment.BASE_URL}/ExpenseEntryApprovalConfiguration`,
     API_ENDPOINT_EXPENSE_ENTRY_LEVELS_APPROVAL: `${environment.BASE_URL}/ExpenseEntryLevelsApproval`,
-
+    
     //Finance Transactions API Service EndPoints
     API_ENDPOINT_BANK_STATEMENT: `${environment.BASE_URL}/BankStatement`,
     API_ENDPOINT_BANK_BOOK_REPORT: `${environment.BASE_URL}/BankBookReport`,
@@ -178,6 +179,7 @@ let UrlService = {
     API_ENDPOINT_TASKLIST_MASTER: `${environment.BASE_URL}/TaskListMaster`,
     API_ENDPOINT_TASK_UPDATION: `${environment.BASE_URL}/TaskUpdation`,
     API_ENDPOINT_CHECKLIST_MIS: `${environment.BASE_URL}/CheckListMIS`,
+    API_ENDPOINT_CUSTOMISED_REPORTS: `${environment.BASE_URL}/CustomisedReports`,
     API_ENDPOINT_SendMail: `${environment.BASE_URL}/SendMail`,
     API_ENDPOINT_ExpensesLedgerReport: `${environment.BASE_URL}/ExpensesLedgerReport`,
     API_ENDPOINT_PROJECT_EXPENSE_REPORT: `${environment.BASE_URL}/ProjectExpenseReport`,
@@ -196,6 +198,7 @@ let UrlService = {
     API_ENDPOINT_IndentMasterApprovalConfig: `${environment.BASE_URL}/IndentMasterApprovalConfig`,
     API_ENDPOINT_IndentMasterLevelsApproval: `${environment.BASE_URL}/IndentMasterLevelsApproval`,
     API_ENDPOINT_TEMPLETE_REPORT: `${environment.BASE_URL}/OrderLoadReport`,
+    API_ENDPOINT_TEMPLATE_REPORTS: `${environment.BASE_URL}/TemplateReports`,
     API_ENDPOINT_DASHBOARD_CONFIGURATION: `${environment.BASE_URL}/DashboardConfiguration`,
     API_ENDPOINT_NOTIFICATIONS_DASHBOARD: `${environment.BASE_URL}/NotificationsDashboard`,
     API_ENDPOINT_ProductionOrder: `${environment.BASE_URL}/ProductionOrder`,
@@ -204,8 +207,14 @@ let UrlService = {
     API_ENDPOINT_StoreRequisitionMaster: `${environment.BASE_URL}/StoreRequisition`,
     API_ENDPOINT_StoreRequisitionMaster: `${environment.BASE_URL}/StoreRequisitionMaster`,
     API_ENDPOINT_AssetsMaster: `${environment.BASE_URL}/AssetsMaster`,
+    API_ENDPOINT_AssetValidation: `${environment.BASE_URL}/AssetValidation`,
+    API_ENDPOINT_VoucherDepriciationConfiguration: `${environment.BASE_URL}/VoucherDepriciationConfiguration`,
     API_ENDPOINT_StoreRequisitionMaster: `${environment.BASE_URL}/StoreRequisitionMaster`,
     API_ENDPOINT_AdminTools: `${environment.BASE_URL}/AdminTools`,
+    API_ENDPOINT_MaintenanceScheduleMaster: `${environment.BASE_URL}/MaintenanceScheduleMaster`,
+    API_ENDPOINT_AssetDisposalMaster: `${environment.BASE_URL}/AssetDisposalMaster`,
+    API_ENDPOINT_ASSETSUBGROUP: `${environment.BASE_URL}/AssetSubGroup`,
+    API_ENDPOINT_MaintenanceRequest: `${environment.BASE_URL}/MaintenanceRequest`,
 }
 
 export { UrlService }

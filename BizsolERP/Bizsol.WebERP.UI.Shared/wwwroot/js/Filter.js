@@ -777,22 +777,192 @@ window.bizsolEscapeFilterHtml = function bizsolEscapeFilterHtml(value) {
         .replace(/"/g, '&quot;');
 };
 
+window.bizsolNormalizeFilterValue = function bizsolNormalizeFilterValue(value) {
+    if (value === null || value === undefined) {
+        return '';
+    }
+    return String(value);
+};
+
+window.bizsolCompareFilterOptionValues = function bizsolCompareFilterOptionValues(a, b) {
+    var aText = window.bizsolNormalizeFilterValue(a);
+    var bText = window.bizsolNormalizeFilterValue(b);
+    if (aText === '' && bText === '') {
+        return 0;
+    }
+    if (aText === '') {
+        return 1;
+    }
+    if (bText === '') {
+        return -1;
+    }
+    var aNumeric = /^-?\d+(\.\d+)?$/.test(aText);
+    var bNumeric = /^-?\d+(\.\d+)?$/.test(bText);
+    if (aNumeric && bNumeric) {
+        var diff = parseFloat(aText) - parseFloat(bText);
+        if (diff !== 0) {
+            return diff;
+        }
+    }
+    var primary = aText.localeCompare(bText, undefined, { numeric: true, sensitivity: 'base' });
+    if (primary !== 0) {
+        return primary;
+    }
+    return aText.localeCompare(bText, undefined, { numeric: true });
+};
+
+window.bizsolGetGridBodyId = function bizsolGetGridBodyId(tableId) {
+    if (!tableId || typeof $ !== 'function') {
+        return '';
+    }
+    var $table = $('#' + window.escapeId(tableId));
+    var $tbody = $table.children('tbody').first();
+    if (!$tbody.length) {
+        $tbody = $table.find('tbody').first();
+    }
+    return ($tbody.attr('id')) || '';
+};
+
+window.bizsolRowMatchesGlobalSearch = function bizsolRowMatchesGlobalSearch(row, term, hiddenColumns) {
+    if (!term) {
+        return true;
+    }
+    var hidden = hiddenColumns || [];
+    var keys = Object.keys(row);
+    for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        if (hidden.indexOf(key) !== -1) {
+            continue;
+        }
+        var cell = row[key];
+        if (cell === null || cell === undefined) {
+            continue;
+        }
+        if (String(cell).toLowerCase().indexOf(term) !== -1) {
+            return true;
+        }
+    }
+    return false;
+};
+
+window.bizsolRowMatchesOtherFilters = function bizsolRowMatchesOtherFilters(row, store, excludeColumn) {
+    if (!store) {
+        return true;
+    }
+    var column;
+    var stringFilters = store.string || {};
+    for (column in stringFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(stringFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesSelected(row[column], stringFilters[column])) {
+            return false;
+        }
+    }
+    var dateFilters = store.date || {};
+    for (column in dateFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(dateFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesDateFilter(row[column], dateFilters[column])) {
+            return false;
+        }
+    }
+    var numericFilters = store.numeric || {};
+    for (column in numericFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(numericFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesNumeric(row[column], numericFilters[column])) {
+            return false;
+        }
+    }
+    var doubleFilters = store.double || {};
+    for (column in doubleFilters) {
+        if (column === excludeColumn || !Object.prototype.hasOwnProperty.call(doubleFilters, column)) {
+            continue;
+        }
+        if (!window.bizsolCellMatchesDouble(row[column], doubleFilters[column])) {
+            return false;
+        }
+    }
+    return true;
+};
+
+window.bizsolRowPassesGridFilters = function bizsolRowPassesGridFilters(row, store, term, hiddenColumns, excludeColumn) {
+    if (!window.bizsolRowMatchesGlobalSearch(row, term, hiddenColumns)) {
+        return false;
+    }
+    return window.bizsolRowMatchesOtherFilters(row, store, excludeColumn);
+};
+
+window.bizsolStoreHasOtherFilters = function bizsolStoreHasOtherFilters(store, excludeColumn) {
+    if (!store) {
+        return false;
+    }
+    var kinds = ['string', 'date', 'numeric', 'double'];
+    for (var k = 0; k < kinds.length; k++) {
+        var bag = store[kinds[k]];
+        if (!bag) {
+            continue;
+        }
+        for (var column in bag) {
+            if (Object.prototype.hasOwnProperty.call(bag, column) && column !== excludeColumn) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+
+/**
+ * Rows used to build one column's dropdown.
+ * Starts from the original dataset and applies every active filter except this column,
+ * so the list stays Excel-style: other columns use AND, and this column's own selection is ignored.
+ */
+window.bizsolRowsMatchingOtherFilters = function bizsolRowsMatchingOtherFilters(tableId, excludeColumn) {
+    var source = window[`filteredDataTemp_${tableId}`] || window[`filteredData_${tableId}`] || [];
+    if (!source.length) {
+        return source;
+    }
+    var store = window.bizsolColumnFilterState && window.bizsolColumnFilterState[tableId];
+    var term = (window[`globalSearchTerm_${tableId}`] || '').toLowerCase().trim();
+    if (!window.bizsolStoreHasOtherFilters(store, excludeColumn) && !term) {
+        return source;
+    }
+    var bodyId = window.bizsolGetGridBodyId(tableId);
+    var hidden = bodyId ? (window[`hiddenColumns_${bodyId}`] || []) : [];
+    var matched = [];
+    for (var i = 0; i < source.length; i++) {
+        var row = source[i];
+        if (!row) {
+            continue;
+        }
+        if (window.bizsolRowPassesGridFilters(row, store, term, hidden, excludeColumn)) {
+            matched.push(row);
+        }
+    }
+    return matched;
+};
+
 window.bizsolCollectColumnValues = function bizsolCollectColumnValues(tableId, columnName) {
     var uniqueValues = [];
     var seen = Object.create(null);
-    var source = window[`filteredDataTemp_${tableId}`] || window[`filteredData_${tableId}`] || [];
-    source.forEach(function (row) {
+    var source = window.bizsolRowsMatchingOtherFilters(tableId, columnName);
+    for (var i = 0; i < source.length; i++) {
+        var row = source[i];
         if (!row || !Object.prototype.hasOwnProperty.call(row, columnName)) {
-            return;
+            continue;
         }
         var value = row[columnName];
-        var key = String(value);
-        if (seen[key]) {
-            return;
+        var key = window.bizsolNormalizeFilterValue(value);
+        if (Object.prototype.hasOwnProperty.call(seen, key)) {
+            continue;
         }
         seen[key] = true;
-        uniqueValues.push(value);
-    });
+        uniqueValues.push(value == null ? '' : value);
+    }
+    uniqueValues.sort(window.bizsolCompareFilterOptionValues);
     return uniqueValues;
 };
 
@@ -800,9 +970,9 @@ window.bizsolIsSelectedValue = function bizsolIsSelectedValue(value, selectedVal
     if (!selectedValues || !selectedValues.length) {
         return false;
     }
-    var current = String(value);
+    var current = window.bizsolNormalizeFilterValue(value);
     for (var i = 0; i < selectedValues.length; i++) {
-        if (String(selectedValues[i]) === current) {
+        if (window.bizsolNormalizeFilterValue(selectedValues[i]) === current) {
             return true;
         }
     }
@@ -1008,47 +1178,7 @@ window.bizsolReapplyGridFilters = function bizsolReapplyGridFilters(tableId, bod
     var store = window.bizsolGetColumnFilterStore(tableId);
 
     var result = source.filter(function (row) {
-        if (term) {
-            var hit = Object.keys(row).some(function (key) {
-                if (hidden.indexOf(key) !== -1) {
-                    return false;
-                }
-                var cell = row[key];
-                if (cell === null || cell === undefined) {
-                    return false;
-                }
-                return String(cell).toLowerCase().indexOf(term) !== -1;
-            });
-            if (!hit) {
-                return false;
-            }
-        }
-        var column;
-        for (column in store.string) {
-            if (Object.prototype.hasOwnProperty.call(store.string, column) &&
-                !window.bizsolCellMatchesSelected(row[column], store.string[column])) {
-                return false;
-            }
-        }
-        for (column in store.date) {
-            if (Object.prototype.hasOwnProperty.call(store.date, column) &&
-                !window.bizsolCellMatchesDateFilter(row[column], store.date[column])) {
-                return false;
-            }
-        }
-        for (column in store.numeric) {
-            if (Object.prototype.hasOwnProperty.call(store.numeric, column) &&
-                !window.bizsolCellMatchesNumeric(row[column], store.numeric[column])) {
-                return false;
-            }
-        }
-        for (column in store.double) {
-            if (Object.prototype.hasOwnProperty.call(store.double, column) &&
-                !window.bizsolCellMatchesDouble(row[column], store.double[column])) {
-                return false;
-            }
-        }
-        return true;
+        return window.bizsolRowPassesGridFilters(row, store, term, hidden, null);
     });
 
     window[`filteredData_${tableId}`] = window.bizsolApplyStoredSort(tableId, result);
@@ -1215,15 +1345,23 @@ if ($filterPanel.is(':visible')) {
     bizsolFloatFilterPanel($filterPanel);
 }
 var uniqueDates = new Set();
-var dateSource = window[`filteredDataTemp_${tableId}`] || window[`filteredData_${tableId}`] || [];
+var dateSource = window.bizsolRowsMatchingOtherFilters(tableId, columnName);
 dateSource.forEach(function (row) {
-    if (row.hasOwnProperty(columnName)) {
-        uniqueDates.add(row[columnName]);
+    if (!row || !Object.prototype.hasOwnProperty.call(row, columnName)) {
+        return;
     }
+    var value = row[columnName];
+    if (value === null || value === undefined || value === '') {
+        return;
+    }
+    uniqueDates.add(value);
 });
 var dateStructure = {};
 uniqueDates.forEach(function (dateStr) {
     var dateObj = new Date(dateStr);
+    if (isNaN(dateObj.getTime())) {
+        return;
+    }
     var year = dateObj.getFullYear();
     var month = dateObj.toLocaleString('default', { month: 'long' });
     var day = dateObj.getDate();
@@ -1234,7 +1372,9 @@ uniqueDates.forEach(function (dateStr) {
     if (!dateStructure[year][month]) {
         dateStructure[year][month] = [];
     }
-    dateStructure[year][month].push(day);
+    if (dateStructure[year][month].indexOf(day) === -1) {
+        dateStructure[year][month].push(day);
+    }
 });
 var checkboxContainer1 = $('#checkbox-container-' + escapedId);
 checkboxContainer1.empty();
@@ -1249,6 +1389,7 @@ for (var year in dateStructure) {
     for (var month in dateStructure[year]) {
         var monthCheckbox = `<label><i class="fa-solid fa-plus toggle-icon" data-target="month-${uniqueId}-${year}-${month}"></i><input type="checkbox" class="month-checkbox" value="${month}"> ${month}</label>`;
         var dayCheckboxes = `<div class="nested-checkbox" id="month-${uniqueId}-${year}-${month}">`;
+        dateStructure[year][month].sort(function (a, b) { return a - b; });
         dateStructure[year][month].forEach(function (day) {
             dayCheckboxes += `<label><input type="checkbox" class="day-checkbox" value="${day}"> ${day}</label>`;
         });

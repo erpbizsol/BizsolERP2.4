@@ -2,9 +2,9 @@
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
-<link href="~/_content/Bizsol.WebERP.UI.Marketing.Reports/css/TODReport.css" rel="stylesheet" />
+<link href="~/_content/Bizsol.WebERP.UI.Marketing.Reports/css/TODReport.css?v=tod-summary-v2" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Marketing.Reports/js/TODReport.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Marketing.Reports/js/TODReport.js?v=tod-period-v2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
 <div id="TODReportPage" class="todr-page">
@@ -18,6 +18,10 @@
                 <i class="fas fa-play"></i>
                 <span id="btnShowText">Show</span>
             </button>
+            <button type="button" id="btnSummary" class="todr-btn todr-btn-summary">
+                <i class="fas fa-layer-group"></i>
+                <span id="btnSummaryText">TOD Summary</span>
+            </button>
             <button type="button" id="btnDownload" class="todr-btn todr-btn-download" disabled>
                 <i class="fas fa-file-excel"></i> Download
             </button>
@@ -29,13 +33,13 @@
 
     <div class="todr-filter-card">
         <div class="row g-2 todr-filter-grid">
-            <div class="col-12 col-md-3">
+            <div class="col-12 col-md-2">
                 <div class="todr-field">
                     <label for="ddlScheme">Scheme</label>
                     <select id="ddlScheme" class="form-control form-control-sm box_border" multiple="multiple"></select>
                 </div>
             </div>
-            <div class="col-12 col-md-3">
+            <div class="col-12 col-md-2">
                 <div class="todr-field">
                     <label for="ddlCreditLimitAsPer">Credit Limit As Per</label>
                     <select id="ddlCreditLimitAsPer" class="form-control form-control-sm box_border">
@@ -45,7 +49,7 @@
                     </select>
                 </div>
             </div>
-            <div class="col-12 col-md-3">
+            <div class="col-12 col-md-2">
                 <div class="todr-field">
                     <label for="ddlAccountType">Account Type</label>
                     <select id="ddlAccountType" class="form-control form-control-sm box_border">
@@ -56,10 +60,22 @@
                     </select>
                 </div>
             </div>
-            <div class="col-12 col-md-3">
+            <div class="col-12 col-md-2">
                 <div class="todr-field">
                     <label for="ddlParty">Party</label>
                     <select id="ddlParty" class="form-control form-control-sm box_border" multiple="multiple"></select>
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="todr-field">
+                    <label for="txtFromDate">From Date</label>
+                    <input type="date" id="txtFromDate" class="form-control form-control-sm box_border" />
+                </div>
+            </div>
+            <div class="col-6 col-md-2">
+                <div class="todr-field">
+                    <label for="txtToDate">To Date</label>
+                    <input type="date" id="txtToDate" class="form-control form-control-sm box_border" />
                 </div>
             </div>
             @*
@@ -82,14 +98,14 @@
     <div id="todrEmptyState" class="todr-empty">
         <div class="todr-empty-icon"><i class="fas fa-file-invoice"></i></div>
         <h4>No report loaded</h4>
-        <p>Select filters if needed, then click <strong>Show</strong> to load the TOD Report.</p>
+        <p>Select filters if needed, then click <strong>Show</strong> for invoice details or <strong>TOD Summary</strong> for the party summary.</p>
     </div>
 
     <div id="tblTODReport" class="todr-result">
         <div class="todr-grid-toolbar">
             <div class="todr-grid-title">
                 <i class="fas fa-table-list"></i>
-                <span>TOD Report Details</span>
+                <span id="todrGridTitle">TOD Report Details</span>
             </div>
             <div class="todr-grid-meta">
                 <input type="text" id="txtTODReportSearch" class="todr-search" placeholder="Search..." autocomplete="off" />

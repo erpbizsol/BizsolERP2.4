@@ -29,7 +29,11 @@
     tbody tr:nth-child(even) { background: #f8f9ff; }
     tbody tr:hover { background: linear-gradient(90deg, #eef0ff, #f3f4ff) !important; }
     .im-btn-view, .im-btn-edit, .im-btn-delete { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; border: none; cursor: pointer; font-size: 11px; margin-right: 2px; }
+    .im-btn-view:not(.im-btn-verify):not(.im-btn-verified-mark) { background: #ecfeff; color: #0891b2; }
     .im-btn-edit { background: #eef2ff; color: #5b5ef4; }
+    #atEntryPanel.at-readonly .select2-container { pointer-events: none; }
+    #atEntryPanel.at-readonly .at-input,
+    #atEntryPanel.at-readonly .select2-selection { background: #f3f4f6 !important; color: #6b7280 !important; cursor: not-allowed; }
     .im-btn-delete { background: #fef2f2; color: #ef4444; }
     .im-btn-new:disabled,
     .im-btn-view:disabled, .im-btn-edit:disabled, .im-btn-delete:disabled {
@@ -108,10 +112,15 @@
     }
     .im-btn-confirm-delete:hover { box-shadow: 0 7px 22px rgba(239,68,68,0.48); transform: translateY(-1px); }
 
+    #atEntryPanel {
+        height: calc(100vh - 88px);
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
     #atEntryPanel .at-entry-wrap {
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         padding: 0 18px 30px; background: #f1f3fb; min-height: 100%;
-        box-sizing: border-box; width: 100%; max-width: 100%; overflow-x: hidden;
+        box-sizing: border-box; width: 100%; max-width: 100%;
     }
     #atEntryPanel .at-entry-wrap *, #atEntryPanel .at-entry-wrap *::before, #atEntryPanel .at-entry-wrap *::after { box-sizing: border-box; }
     #atEntryPanel .at-card { background: #fff; border-radius: 16px; border: 1px solid #e5e7f0; box-shadow: 0 4px 24px rgba(99,102,241,0.09); overflow: hidden; margin-bottom: 18px; max-width: 100%; }
@@ -119,7 +128,13 @@
     #atEntryPanel .at-header-title { color: #fff; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; }
     #atEntryPanel .at-card-body { padding: 16px 18px 18px; max-width: 100%; }
     #atEntryPanel .at-form-grid { display: grid; gap: 10px 12px; }
-    #atEntryPanel .at-form-main { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    #atEntryPanel .at-form-main { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+    @@media (max-width: 991px) {
+        #atEntryPanel .at-form-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @@media (max-width: 575px) {
+        #atEntryPanel .at-form-main { grid-template-columns: minmax(0, 1fr); }
+    }
     #atEntryPanel .at-form-group { display: flex; flex-direction: column; gap: 3px; }
     #atEntryPanel .at-form-group label { font-size: 11px; font-weight: 700; color: #374151; }
     #atEntryPanel .at-required { color: #ef4444; }
@@ -128,8 +143,16 @@
         border: 1px solid #64748b; font-size: 12px; background: #fff; outline: none;
     }
     #atEntryPanel .at-input.at-input-error { border-color: #ef4444; }
+    #txtDepreciationPercentage,
+    #txtITDepriciation,
+    #txtResidualValue { text-align: right; }
+    #AssetTypeMasterGrid thead th.at-align-right,
+    #AssetTypeMasterGrid tbody td.at-align-right { text-align: right !important; }
+    #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading-div { justify-content: flex-end; }
+    #AssetTypeMasterGrid thead th.at-align-right .filter-table-heading { text-align: right; }
     #atEntryPanel .at-err { font-size: 11px; color: #ef4444; display: none; }
-    #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; max-height: 360px; width: 100%; }
+    #atEntryPanel .at-account-note { font-size: 11px; font-weight: 600; color: #1a56b0; }
+    #atEntryPanel .at-detail-table-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow-x: auto; width: 100%; }
     #atEntryPanel .at-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 680px; }
     #atEntryPanel .at-detail-table thead th { background: #f3f4f6; font-size: 11px; font-weight: 700; padding: 6px; border-bottom: 1px solid #e5e7eb; }
     #atEntryPanel .at-detail-table td { padding: 4px 6px; border-bottom: 1px solid #f0f2f9; vertical-align: middle; }
@@ -185,8 +208,8 @@
                     </div>
                     <div class="at-form-group">
                         <label for="txtDepreciationPercentage">Dep % <span class="at-required">*</span></label>
-                        <input type="number" id="txtDepreciationPercentage" class="at-input" min="0" step="0.01" autocomplete="off" />
-                        <span class="at-err" id="err_DepPercentage">Dep % is required.</span>
+                        <input type="text" id="txtDepreciationPercentage" class="at-input js-percent-100" inputmode="numeric" maxlength="3" autocomplete="off" />
+                        <span class="at-err" id="err_DepPercentage">Enter a number from 0 to 100.</span>
                     </div>
                     <div class="at-form-group">
                         <label for="ddlDepreciationMethod">Dep Method <span class="at-required">*</span></label>
@@ -195,18 +218,40 @@
                     </div>
                     <div class="at-form-group">
                         <label for="txtPrefix">Prefix <span class="at-required">*</span></label>
-                        <input type="text" id="txtPrefix" class="at-input" maxlength="3" autocomplete="off" />
+                        <input type="text" id="txtPrefix" class="at-input" maxlength="7" autocomplete="off" />
                         <span class="at-err" id="err_Prefix">Prefix is required.</span>
                     </div>
                     <div class="at-form-group">
-                        <label for="ddlAssetGroup">Asset Group <span class="at-required">*</span></label>
-                        <select id="ddlAssetGroup" class="at-input js-search-select"><option value="">-- Select --</option></select>
-                        <span class="at-err" id="err_AssetGroup">Asset Group is required.</span>
+                        <label for="ddlAssetSubGroup">Asset Sub Group <span class="at-required">*</span></label>
+                        <select id="ddlAssetSubGroup" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-err" id="err_AssetSubGroup">Asset Sub Group is required.</span>
+                    </div>
+                    <div class="at-form-group">
+                        <label for="txtITDepriciation">IT Depreciation % <span class="at-required">*</span></label>
+                        <input type="text" id="txtITDepriciation" class="at-input js-percent-100" inputmode="numeric" maxlength="3" autocomplete="off" />
+                        <span class="at-err" id="err_ITDepriciation">Enter a number from 0 to 100.</span>
+                    </div>
+                    <div class="at-form-group">
+                        <label for="txtResidualValue">Residual Value % <span class="at-required">*</span></label>
+                        <input type="text" id="txtResidualValue" class="at-input js-percent-100" inputmode="numeric" maxlength="3" autocomplete="off" />
+                        <span class="at-err" id="err_ResidualValue">Enter a number from 0 to 100.</span>
+                    </div>
+                    <div class="at-form-group" id="grpDebitAccount" style="display:none;">
+                        <label for="ddlDebitAccount">Debit Account for Depreciation <span class="at-required">*</span></label>
+                        <select id="ddlDebitAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Depreciation'.</span>
+                        <span class="at-err" id="err_DebitAccount">Debit Account is required.</span>
+                    </div>
+                    <div class="at-form-group" id="grpCreditAccount" style="display:none;">
+                        <label for="ddlCreditAccount">Credit Account for Depreciation <span class="at-required">*</span></label>
+                        <select id="ddlCreditAccount" class="at-input js-search-select"><option value="">-- Select --</option></select>
+                        <span class="at-account-note">This list displays accounts whose Account Nature is 'Fixed Asset'.</span>
+                        <span class="at-err" id="err_CreditAccount">Credit Account is required.</span>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="at-card">
+        <div class="at-card at-detail-card">
             <div class="at-card-body">
                 <div class="at-detail-table-wrap">
                     <table class="at-detail-table">
@@ -258,4 +303,4 @@
         </div>
     </div>
 </div>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v4"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/AssetTypeMaster.js?v=asset-type-combined-v14"></script>

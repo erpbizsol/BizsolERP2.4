@@ -15,5 +15,20 @@ namespace Bizsol.WebERP.UI.Purchase.Transactions.Areas.StoreTransactions.Control
         {
             return View();
         }
+
+        public IActionResult AssetDisposalMaster()
+        {
+            return View();
+        }
+
+        public IActionResult AssetValidation()
+        {
+            return View();
+        }
+
+        public IActionResult VoucherDepriciationConfiguration()
+        {
+            return View();
+        }
     }
 }
