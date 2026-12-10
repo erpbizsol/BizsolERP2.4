@@ -18,6 +18,7 @@ var ptHasViewRight = false;
 var ptHasDeleteRight = false;
 
 var PT_GRID_STRING_FILTERS = ['Description', 'Account group', 'Manual', 'Salary', 'Active'];
+var PT_MSG_USED_IN_PAYMENT_PLAN = 'Pay type is already used, cannot be edited.';
 
 function getFinancialYear() {
     return BizSolHelperFunction.getFinancialYear();
@@ -42,39 +43,77 @@ function yn(val) {
     return String(val || '').toUpperCase() === 'Y' ? 'Y' : 'N';
 }
 
-function fillAccountGroupSelect(selectedCode) {
-    var $sel = $('#ddlPtAccountGroup');
-    var prev;
-    if (arguments.length === 0) {
-        prev = $sel.val() || '';
-    } else if (selectedCode == null || selectedCode === '') {
-        prev = '';
-    } else {
-        prev = String(selectedCode);
-    }
-    $sel.empty().append(new Option('-- Select --', ''));
-    (G_AccountGroups || []).forEach(function (row) {
-        if (row.Code == null || row.Code === '') return;
-        var accountDesp = row.AccountDesp != null ? row.AccountDesp : row.accountDesp;
-        $sel.append(new Option(accountDesp || String(row.Code), String(row.Code)));
-    });
-    if (prev && $sel.find('option').filter(function () { return this.value === prev; }).length) {
-        $sel.val(prev);
-    } else {
-        $sel.val('');
-    }
-    initAccountGroupSelect2();
+function ptUsedInPaymentPlanFlag(row) {
+    if (!row) return false;
+    var v = row.UsedInPaymentPlan != null ? row.UsedInPaymentPlan : row.usedInPaymentPlan;
+    if (v === true || v === 1) return true;
+    return String(v || '').toUpperCase() === 'Y';
 }
 
-function initAccountGroupSelect2() {
-    var $sel = $('#ddlPtAccountGroup');
-    if ($sel.data('select2')) $sel.select2('destroy');
-    $sel.select2({
-        width: '100%',
-        placeholder: '-- Select --',
-        minimumResultsForSearch: 0
+function ptFindSourceRow(code) {
+    var id = Number(code) || 0;
+    return (G_PT_SourceRows || []).find(function (r) {
+        return (Number(r.Code) || 0) === id;
     });
-    syncPayTypeTabOrder();
+}
+
+function ptIsUsedInPaymentPlan(code, rowHint) {
+    var row = rowHint || ptFindSourceRow(code);
+    return ptUsedInPaymentPlanFlag(row);
+}
+
+function ptNotifyUsedInPaymentPlan() {
+    if (typeof toastr !== 'undefined') {
+        toastr.info(PT_MSG_USED_IN_PAYMENT_PLAN);
+    }
+}
+
+function ptSyncUsedInPaymentPlanFlag(code, used) {
+    var row = ptFindSourceRow(code);
+    if (row) {
+        row.UsedInPaymentPlan = used ? 'Y' : 'N';
+    }
+}
+
+function ptEnsureNotUsedInPaymentPlanOnEdit(code) {
+    code = parseInt(code, 10) || 0;
+    if (!code) {
+        return Promise.resolve(false);
+    }
+    if (ptIsUsedInPaymentPlan(code)) {
+        ptNotifyUsedInPaymentPlan();
+        return Promise.resolve(false);
+    }
+    if (typeof window.Showloader === 'function') {
+        window.Showloader();
+    }
+    return PayTypeMasterService.GetByCode(code)
+        .then(function (res) {
+            var header = res.Header || res.header || {};
+            if (ptUsedInPaymentPlanFlag(header)) {
+                ptSyncUsedInPaymentPlanFlag(code, true);
+                ptNotifyUsedInPaymentPlan();
+                return false;
+            }
+            ptSyncUsedInPaymentPlanFlag(code, false);
+            return true;
+        })
+        .catch(function () {
+            toastr.error('Error loading pay type.');
+            return false;
+        })
+        .finally(function () {
+            if (typeof window.HideLoader === 'function') {
+                window.HideLoader();
+            }
+        });
+}
+
+function fillAccountGroupSelect(codesCsv) {
+    if (arguments.length === 0) {
+        codesCsv = joinMasterCodes($('#ddlPtAccountGroup').val());
+    }
+    fillMultiCodeSelect($('#ddlPtAccountGroup'), G_AccountGroups, 'AccountDesp', codesCsv);
 }
 
 /** Tab follows DOM order; no positive tabindex because Select2 rewrites tabindex on enable/attribute changes. */
@@ -168,8 +207,13 @@ function fillMultiCodeSelect($sel, rows, textField, codesCsv) {
         .filter(Boolean);
     $sel.empty();
     (rows || []).forEach(function (row) {
-        if (!row.Code) return;
-        $sel.append(new Option(row[textField] || String(row.Code), String(row.Code)));
+        var code = row.Code != null ? row.Code : row.code;
+        if (code == null || code === '') return;
+        var text = row[textField];
+        if (text == null && textField === 'AccountDesp') {
+            text = row.AccountDesp != null ? row.AccountDesp : row.accountDesp;
+        }
+        $sel.append(new Option(text || String(code), String(code)));
     });
     selected.forEach(function (c) {
         if (!$sel.find('option').filter(function () { return this.value === c; }).length) {
@@ -240,7 +284,7 @@ function addVerificationLevel(level, hierarchy, userCodesCsv, userGroupCodesCsv,
     var label = hierarchy || PT_DEFAULT_HIERARCHY[rowLevel] || '';
     var $row = $(
         '<tr data-level="' + rowLevel + '">'
-        + '<td class="pt-td-level">' + rowLevel + '</td>'
+        + '<td class="pt-td-level"><span class="pt-level-badge" aria-hidden="true">' + rowLevel + '</span></td>'
         + '<td><input type="text" class="pt-hierarchy" maxlength="50" autocomplete="off" /></td>'
         + '<td><select class="pt-users" multiple="multiple"></select></td>'
         + '<td><select class="pt-usergroups" multiple="multiple"></select></td>'
@@ -268,6 +312,9 @@ function initAllEntrySelect2() {
     $('#tblPtVerification tbody tr').each(function () {
         initVerificationRowSelect2($(this));
     });
+    if (detailOpen() && typeof $.fn.select2 === 'function') {
+        initVerificationMultiSelect2($('#ddlPtAccountGroup'), 'Select group(s)');
+    }
     syncPayTypeTabOrder();
 }
 
@@ -276,7 +323,7 @@ function setDetailFormMode(mode) {
     var ro = mode === 'view';
     $('#PayTypeMasterPage').toggleClass('pt-readonly', ro);
     $('#txtPtDesp, #ddlPtAccountGroup, #chkPtAllowManual, #chkPtIsSalary').prop('disabled', ro);
-    $('#tblPtVerification .pt-hierarchy, #tblPtVerification .pt-users, #tblPtVerification .pt-usergroups').each(function () {
+    $('#ddlPtAccountGroup, #tblPtVerification .pt-hierarchy, #tblPtVerification .pt-users, #tblPtVerification .pt-usergroups').each(function () {
         var $el = $(this);
         $el.prop('disabled', ro);
         if ($el.data('select2')) {
@@ -294,6 +341,7 @@ function clearForm() {
     $('#txtPtDesp').val('');
     $('#chkPtAllowManual').prop('checked', false);
     $('#chkPtIsSalary').prop('checked', false);
+    destroySelect2($('#ddlPtAccountGroup'));
     fillAccountGroupSelect('');
     destroyEntrySelect2();
     resetDefaultVerificationLevels();
@@ -303,6 +351,7 @@ function clearForm() {
 function showListPanel() {
     G_PT_DetailMode = 'list';
     destroyEntrySelect2();
+    destroySelect2($('#ddlPtAccountGroup'));
     $('#PayTypeMasterPage').removeClass('pt-readonly');
     $('#dvPtEntry').removeClass('pt-entry-visible');
     $('#dvPtList').removeClass('pt-list-hidden');
@@ -358,6 +407,7 @@ function loadEditRecord(code, mode) {
             $('#hfPtIsActive').val(yn(header.IsActive) === 'N' ? 'N' : 'Y');
             $('#chkPtAllowManual').prop('checked', yn(header.AllowManual) === 'Y');
             $('#chkPtIsSalary').prop('checked', yn(header.IsSalary) === 'Y');
+            destroySelect2($('#ddlPtAccountGroup'));
             fillAccountGroupSelect(
                 header.AccountMaster_CodeAllowedGroup != null
                     ? header.AccountMaster_CodeAllowedGroup
@@ -494,7 +544,7 @@ function collectPayload() {
         IsActive: ($('#hfPtIsActive').val() || 'Y').toUpperCase() === 'N' ? 'N' : 'Y',
         AllowManual: $('#chkPtAllowManual').is(':checked') ? 'Y' : 'N',
         IsSalary: $('#chkPtIsSalary').is(':checked') ? 'Y' : 'N',
-        AccountMaster_CodeAllowedGroup: parseInt($('#ddlPtAccountGroup').val() || '0', 10) || 0,
+        AccountMaster_CodeAllowedGroup: joinMasterCodes($('#ddlPtAccountGroup').val()),
         Transactions: transactions
     };
 }
@@ -542,10 +592,15 @@ function savePayType() {
     });
 }
 
-function buildActionHtml(code) {
+function buildActionHtml(item) {
+    var code = Number(item.Code) || 0;
+    var usedInPlan = ptUsedInPaymentPlanFlag(item) ? 'Y' : 'N';
     var html = '<div class="pm-actions">';
     if (ptHasViewRight) html += '<button type="button" class="pm-icon-btn view js-pt-view" title="View" data-code="' + code + '"><i class="fas fa-eye"></i></button>';
-    if (ptHasEditRight) html += '<button type="button" class="pm-icon-btn edit js-pt-edit" title="Edit" data-code="' + code + '"><i class="fas fa-pencil-alt"></i></button>';
+    if (ptHasEditRight) {
+        html += '<button type="button" class="pm-icon-btn edit js-pt-edit" title="Edit" data-code="' + code
+            + '" data-used-in-plan="' + usedInPlan + '"><i class="fas fa-pencil-alt"></i></button>';
+    }
     if (ptHasDeleteRight) html += '<button type="button" class="pm-icon-btn del js-pt-delete" title="Mark inactive" data-code="' + code + '"><i class="fas fa-ban"></i></button>';
     if (ptHasNewRight) html += '<button type="button" class="pm-icon-btn copy js-pt-copy" title="Copy" data-code="' + code + '"><i class="fas fa-copy"></i></button>';
     return html + '</div>';
@@ -561,7 +616,7 @@ function mapRowForGrid(item, idx) {
         Manual: item.Manual != null ? String(item.Manual) : '',
         Salary: item.Salary != null ? String(item.Salary) : '',
         Active: item.Active != null ? String(item.Active) : '',
-        Action: buildActionHtml(code)
+        Action: buildActionHtml(item)
     };
 }
 
@@ -651,6 +706,9 @@ function openCopy(code) {
                 if (!desp) return;
                 $('#hfPtCode').val('0');
                 $('#hfPtIsActive').val('Y');
+                destroySelect2($('#ddlPtAccountGroup'));
+                fillAccountGroupSelect('');
+                window.setTimeout(initAllEntrySelect2, 0);
                 $('#txtPtDesp').val((desp + ' - Copy').slice(0, 150)).focus().select();
             });
         });
@@ -658,11 +716,22 @@ function openCopy(code) {
 }
 
 function openEdit(code) {
+    code = parseInt(code, 10) || 0;
+    if (!code) {
+        return;
+    }
     checkRight('Edit').then(function (ok) {
-        if (!ok) return;
-        loadLookups().then(function () {
-            showDetailPanel('edit');
-            loadEditRecord(code, 'edit');
+        if (!ok) {
+            return;
+        }
+        ptEnsureNotUsedInPaymentPlanOnEdit(code).then(function (canEdit) {
+            if (!canEdit) {
+                return;
+            }
+            loadLookups().then(function () {
+                showDetailPanel('edit');
+                loadEditRecord(code, 'edit');
+            });
         });
     });
 }
@@ -743,7 +812,13 @@ function initPayTypeMasterPage() {
             openView(parseInt($(this).data('code') || '0', 10) || 0);
         })
         .on('click', '#table-body-PayTypeMaster .js-pt-edit', function () {
-            openEdit(parseInt($(this).data('code') || '0', 10) || 0);
+            var $btn = $(this);
+            var code = parseInt($btn.attr('data-code') || $btn.data('code') || '0', 10) || 0;
+            if (String($btn.attr('data-used-in-plan') || '').toUpperCase() === 'Y') {
+                ptNotifyUsedInPaymentPlan();
+                return;
+            }
+            openEdit(code);
         })
         .on('click', '#table-body-PayTypeMaster .js-pt-copy', function () {
             openCopy(parseInt($(this).data('code') || '0', 10) || 0);

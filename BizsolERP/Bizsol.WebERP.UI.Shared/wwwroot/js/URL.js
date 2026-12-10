@@ -32,6 +32,7 @@ let UrlService = {
     API_ENDPOINT_PAYMENT_TERMS_MASTER: `${environment.BASE_URL}/PaymentTerms`,
     API_ENDPOINT_BANK_MASTER: `${environment.BASE_URL}/Bank`,
     API_ENDPOINT_PAY_TYPE_MASTER: `${environment.BASE_URL}/PayTypeMaster`,
+    API_ENDPOINT_PAYMENT_PLAN: `${environment.BASE_URL}/PaymentPlan`,
     API_ENDPOINT_DROPDOWN: `${environment.BASE_URL}/Dropdown`,
     API_ENDPOINT_WARE_HOUSE: `${environment.BASE_URL}/WarehouseMaster`,
     API_DOCUMENT_ATTECHMENT: `${environment.BASE_URL}/DocumentAttachment`,
@@ -157,6 +158,7 @@ let UrlService = {
     API_ENDPOINT_POLevelsApprove: `${environment.BASE_URL}/POLevelsApproval`,
     API_ENDPOINT_GRNPaymentLevelsApproval: `${environment.BASE_URL}/GRNPaymentLevelsApproval`,
     API_ENDPOINT_IMPORT_EXPORT: `${environment.BASE_URL}/ImportExport`,
+    API_ENDPOINT_IMPORT_CONNECTION: `${environment.BASE_URL}/ImportConnection`,
     API_ENDPOINT_MRNMasterLevelsApproval: `${environment.BASE_URL}/MRNMasterLevelsApproval`,//
     API_ENDPOINT_CompanyInformation: `${environment.BASE_URL}/CompanyInformation`,
     API_ENDPOINT_EWayBill: `${environment.BASE_URL}/EwayBill`,

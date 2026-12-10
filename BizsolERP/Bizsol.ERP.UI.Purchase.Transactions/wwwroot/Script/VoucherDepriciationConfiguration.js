@@ -406,25 +406,50 @@ function _formatLogOn(value) {
     return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 }
 
+function _logColumns(rows) {
+    var skip = { trancode: 1, code: 1, mastertablecode: 1, transactiontablecode: 1 };
+    var first = ['Type', 'Amendment No', 'Amendment Date', 'Amendment Time', 'Amendment By'];
+    var seen = {};
+    var keys = [];
+    rows.forEach(function (row) {
+        Object.keys(row || {}).forEach(function (key) {
+            var compact = String(key).replace(/\s+/g, '').toLowerCase();
+            if (skip[compact] || seen[key]) return;
+            seen[key] = 1;
+            keys.push(key);
+        });
+    });
+    var head = first.filter(function (key) { return keys.indexOf(key) >= 0; });
+    var rest = keys.filter(function (key) { return head.indexOf(key) < 0; });
+    return head.concat(rest);
+}
+
+function _logCell(key, value) {
+    if (value == null || value === '') return '';
+    var name = String(key).replace(/\s+/g, '').toLowerCase();
+    if (name === 'amendmentdate' || name === 'amendmenttime' || name === 'logon') return _formatLogOn(value);
+    return String(value);
+}
+
 function ShowVoucherDepriciationConfigurationLog() {
     _showLoader();
     VoucherDepriciationConfigurationService.GetLog().then(function (res) {
         _hideLoader();
         var rows = _toList(res && res.Data ? res.Data : res);
+        var $head = $('#tblVDCLogHead');
         var $body = $('#tblVDCLogBody');
         if (!rows.length) {
-            $body.html('<tr><td colspan="7" class="vdc-log-empty"><i class="fa fa-inbox fa-2x d-block mb-2"></i>No log found.</td></tr>');
+            $head.html('<tr><th>S.No</th></tr>');
+            $body.html('<tr><td class="vdc-log-empty"><i class="fa fa-inbox fa-2x d-block mb-2"></i>No log found.</td></tr>');
         } else {
-            $body.html(rows.map(function (r, i) {
-                return '<tr>' +
-                    '<td class="text-center">' + (i + 1) + '</td>' +
-                    '<td>' + _esc(_formatLogOn(_logText(r, ['LogOn', 'logOn']))) + '</td>' +
-                    '<td>' + _esc(_logText(r, ['UserName', 'userName'])) + '</td>' +
-                    '<td>' + _esc(_logText(r, ['OldValue', 'oldValue'])) + '</td>' +
-                    '<td>' + _esc(_logText(r, ['NewValue', 'newValue'])) + '</td>' +
-                    '<td>' + _esc(_logText(r, ['OldDepreciationPeriod', 'oldDepreciationPeriod'])) + '</td>' +
-                    '<td>' + _esc(_logText(r, ['NewDepreciationPeriod', 'newDepreciationPeriod'])) + '</td>' +
-                    '</tr>';
+            var columns = _logColumns(rows);
+            $head.html('<tr><th style="width:46px;">S.No</th>' + columns.map(function (key) {
+                return '<th>' + _esc(key) + '</th>';
+            }).join('') + '</tr>');
+            $body.html(rows.map(function (row, i) {
+                return '<tr><td class="text-center">' + (i + 1) + '</td>' + columns.map(function (key) {
+                    return '<td>' + _esc(_logCell(key, row[key])) + '</td>';
+                }).join('') + '</tr>';
             }).join(''));
         }
         $('#dvVDCLogModal').modal('show');
