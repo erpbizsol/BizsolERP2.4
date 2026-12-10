@@ -540,6 +540,34 @@
         color: #fff;
         border-bottom: none;
         padding: 18px 24px;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .admin-password-modal .modal-close {
+        flex-shrink: 0;
+        width: 32px;
+        height: 32px;
+        margin: 0;
+        padding: 0;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+        font-size: 1rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+
+    .admin-password-modal .modal-close:hover,
+    .admin-password-modal .modal-close:focus {
+        background: rgba(255, 255, 255, 0.32);
+        color: #fff;
+        outline: none;
     }
 
     .admin-password-modal .modal-title-text {
@@ -738,6 +766,9 @@
                     </h5>
                     <div class="modal-subtitle">Enter admin password to access Administrative Tools</div>
                 </div>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="text-center mb-3">

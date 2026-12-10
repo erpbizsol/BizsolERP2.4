@@ -158,6 +158,7 @@ let UrlService = {
     API_ENDPOINT_POLevelsApprove: `${environment.BASE_URL}/POLevelsApproval`,
     API_ENDPOINT_GRNPaymentLevelsApproval: `${environment.BASE_URL}/GRNPaymentLevelsApproval`,
     API_ENDPOINT_IMPORT_EXPORT: `${environment.BASE_URL}/ImportExport`,
+    API_ENDPOINT_IMPORT_CONNECTION: `${environment.BASE_URL}/ImportConnection`,
     API_ENDPOINT_MRNMasterLevelsApproval: `${environment.BASE_URL}/MRNMasterLevelsApproval`,//
     API_ENDPOINT_CompanyInformation: `${environment.BASE_URL}/CompanyInformation`,
     API_ENDPOINT_EWayBill: `${environment.BASE_URL}/EwayBill`,
