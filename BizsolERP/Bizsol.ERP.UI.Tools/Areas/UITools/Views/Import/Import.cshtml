@@ -6,7 +6,8 @@
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="~/assets/libs/jszip/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Tools/script/Import.js?v=import-api-v110"></script>
+<!-- Import.js loads on page load; Connect modal via Import Others Client -->
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Tools/script/ImportConnection.js?v=import-conn-v119"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/bizsolpbcontrols.js"></script>
 
@@ -19,8 +20,47 @@
     #ImportPage .imp-hero {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 14px;
         margin-bottom: 20px;
+    }
+
+    #ImportPage .imp-hero-main {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    #ImportPage .imp-btn-others-client {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 1px solid var(--primary-color, #405189);
+        background: #fff;
+        color: var(--primary-color, #405189) !important;
+        font-size: 13px !important;
+        font-weight: 600;
+        line-height: 1.35 !important;
+        height: auto;
+        min-height: 36px;
+        padding: 8px 14px;
+        border-radius: 8px;
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+
+    #ImportPage .imp-btn-others-client i {
+        color: inherit;
+    }
+
+    #ImportPage .imp-btn-others-client:hover,
+    #ImportPage .imp-btn-others-client:focus-visible {
+        background: var(--primary-color, #405189);
+        color: #fff !important;
     }
 
     #ImportPage .imp-hero-icon {
@@ -541,17 +581,238 @@
         font-size: 13px;
         font-weight: 600;
     }
+
+    /* Import connection modal — same pattern as Admin Tools password modal */
+    .import-conn-modal .modal-content {
+        border: none;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: var(--shadow-md);
+    }
+
+    .import-conn-modal .modal-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--primary-gradient);
+        color: #fff;
+        border-bottom: none;
+        padding: 18px 24px;
+    }
+
+    .import-conn-modal .btn-close {
+        flex-shrink: 0;
+        margin: 0;
+        opacity: 0.9;
+    }
+
+    .import-conn-modal .btn-close:hover {
+        opacity: 1;
+    }
+
+    .import-conn-modal .modal-header .flex-grow-1 {
+        text-align: left;
+        min-width: 0;
+    }
+
+    .import-conn-modal .modal-title,
+    .import-conn-modal .modal-title-text {
+        text-align: left !important;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        font-weight: 800;
+        font-size: 1.1rem;
+    }
+
+    .import-conn-modal .modal-subtitle {
+        text-align: left;
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 0.82rem;
+        margin-top: 4px;
+    }
+
+    .import-conn-modal .modal-body {
+        padding: 22px 24px 24px;
+    }
+
+    .import-conn-modal .imp-conn-row {
+        margin-bottom: 14px;
+    }
+
+    .import-conn-modal label.imp-conn-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 6px;
+        color: var(--text-dark);
+    }
+
+    .import-conn-modal .imp-conn-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 14px;
+        cursor: pointer;
+    }
+
+  #impConnMessage {
+        display: none;
+        margin-top: 12px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    #impConnMessage.imp-conn-err { color: #b02a37; }
+    #impConnMessage.imp-conn-ok { color: #146c43; }
+
+    .imp-conn-db-hint {
+        margin-top: 6px;
+        font-size: 12px;
+        font-weight: 500;
+        color: #6c757d;
+        line-height: 1.35;
+    }
+
+    .import-conn-modal .imp-conn-connect-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 42px;
+        margin-top: 8px;
+        border-radius: 12px;
+        border: none;
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        color: #fff;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(40, 167, 69, 0.35);
+    }
+
+    .import-conn-modal .imp-conn-connect-btn:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    #ImportPage .imp-hero-conn {
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--text-muted);
+        margin-top: 4px;
+        line-height: 1.4;
+    }
+
+    #ImportPage .imp-conn-badge {
+        display: block;
+        font-weight: 400;
+    }
+
+    #ImportPage .imp-conn-badge-label {
+        font-weight: 600;
+        color: var(--text-dark);
+    }
+
+    #ImportPage .imp-conn-change {
+        display: inline;
+        margin-left: 6px;
+        padding: 0;
+        border: none;
+        background: none;
+        box-shadow: none;
+        font-size: inherit;
+        font-weight: 400;
+        color: #5a6a85;
+        text-decoration: none;
+        cursor: pointer;
+        vertical-align: baseline;
+        appearance: none;
+        -webkit-appearance: none;
+    }
+
+    #ImportPage .imp-conn-change:hover,
+    #ImportPage .imp-conn-change:focus {
+        color: var(--primary-color, #405189);
+        text-decoration: underline;
+        outline: none;
+    }
 </style>
+
+<div class="modal fade import-conn-modal" id="impConnModal" tabindex="-1"
+     data-bs-backdrop="static" data-bs-keyboard="false"
+     aria-labelledby="impConnModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="flex-grow-1">
+                    <h5 class="modal-title mb-0 modal-title-text" id="impConnModalLabel">
+                        <i class="fas fa-database me-2"></i>Connect to Server
+                    </h5>
+                    <div class="modal-subtitle">Choose the SQL Server and company ERP database for this Import session.</div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" id="impConnClose" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="imp-conn-row">
+                    <label class="imp-conn-label" for="impConnServer">Server Name</label>
+                    <input type="text" id="impConnServer" class="form-control form-control-sm box_border" placeholder="IP or server name" autocomplete="off" />
+                </div>
+
+                <label class="imp-conn-check">
+                    <input type="checkbox" id="impConnWindowsAuth" />
+                    Windows Authentication
+                </label>
+
+                <div class="imp-conn-row">
+                    <label class="imp-conn-label" for="impConnUser">User Name</label>
+                    <input type="text" id="impConnUser" class="form-control form-control-sm box_border" autocomplete="off" />
+                </div>
+
+                <div class="imp-conn-row">
+                    <label class="imp-conn-label" for="impConnPassword">Password</label>
+                    <input type="password" id="impConnPassword" class="form-control form-control-sm box_border" autocomplete="off" />
+                </div>
+
+                <button type="button" id="impConnLoadDb" class="btn btn-primary btn-sm btn-height">
+                    <i class="fa fa-database"></i> Load Database
+                </button>
+
+                <div class="imp-conn-row" id="impConnDbRow" style="margin-top:16px;">
+                    <label class="imp-conn-label" for="impConnDatabase">Database Name</label>
+                    <select id="impConnDatabase" class="form-control form-control-sm box_border" disabled>
+                        <option value="">-- Click Load Database --</option>
+                    </select>
+                    <p class="imp-conn-db-hint mb-0">Select the company ERP database, Not Selected Main and DMS Database.</p>
+                </div>
+
+                <div id="impConnMessage"></div>
+
+                <button type="button" id="impConnConnect" class="imp-conn-connect-btn" disabled>
+                    <i class="fa fa-plug me-2"></i>Connect
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div id="ImportPage" class="imp-page">
     <div class="imp-hero">
-        <div class="imp-hero-icon">
-            <i class="fa fa-file-import"></i>
+        <div class="imp-hero-main">
+            <div class="imp-hero-icon">
+                <i class="fa fa-file-import"></i>
+            </div>
+            <div>
+                <div class="imp-hero-title">Import</div>
+                <div class="imp-hero-sub">Upload and import master data into the system</div>
+                <div class="imp-hero-conn" id="impConnBadgeHost" style="display:none;" aria-live="polite"></div>
+            </div>
         </div>
-        <div>
-            <div class="imp-hero-title">Import</div>
-            <div class="imp-hero-sub">Upload and import master data into the system</div>
-        </div>
+        <button type="button" id="btnImportOthersClient" class="imp-btn-others-client" title="Connect to another client company database">
+            <i class="fas fa-database me-1"></i>Import Others Client
+        </button>
     </div>
 
     <div class="imp-card box_border">

@@ -8,6 +8,8 @@
         color: #1f2937;
         font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
         background: #f4f6fb;
+        max-width: 100%;
+        overflow-x: hidden;
     }
 
     #mrModule * { box-sizing: border-box; }
@@ -614,6 +616,38 @@
         pointer-events: none;
     }
 
+    #panelClosure .mr-date.mr-date-fullpick {
+        cursor: pointer;
+    }
+
+    #panelClosure .mr-date.mr-date-fullpick .mr-control {
+        padding-right: 40px;
+        color: #111827;
+        font-weight: 600;
+        cursor: pointer;
+        caret-color: transparent;
+    }
+
+    #panelClosure .mr-date.mr-date-fullpick .mr-control::placeholder {
+        color: #9ca3af;
+        font-weight: 500;
+    }
+
+    #panelClosure .mr-date.mr-date-fullpick .mr-date-native {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 34px;
+        margin: 0;
+        padding: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 3;
+    }
+
     .mr-money > span {
         position: absolute;
         top: 50%;
@@ -1215,6 +1249,262 @@
 
     .mr-report-meta { margin: 0; color: #6b7280; font-size: 13px; }
 
+    .mr-report-panel { padding-top: 4px; }
+
+    .mr-report-kpis {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin: 0 0 18px;
+    }
+
+    .mr-report-kpi {
+        background: #fff;
+        border: 1px solid #e8ecf1;
+        border-radius: 14px;
+        padding: 14px 16px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    .mr-report-kpi span {
+        display: block;
+        color: #6b7280;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .mr-report-kpi strong {
+        display: block;
+        margin-top: 6px;
+        font-size: 30px;
+        line-height: 1.05;
+        color: #111827;
+    }
+
+    .mr-report-kpi em {
+        display: block;
+        margin-top: 4px;
+        font-style: normal;
+        font-size: 12px;
+        font-weight: 600;
+        color: #9ca3af;
+    }
+
+    .mr-report-kpi.is-req { border-top: 3px solid #7c4dff; }
+    .mr-report-kpi.is-closed { border-top: 3px solid #22c55e; }
+    .mr-report-kpi.is-cost { border-top: 3px solid #f59e0b; }
+    .mr-report-kpi.is-down { border-top: 3px solid #3b82f6; }
+
+    .mr-report-card {
+        background: #fff;
+        border: 1px solid #e8ecf1;
+        border-radius: 16px;
+        padding: 16px 18px 18px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+    }
+
+    .mr-report-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+
+    .mr-report-card-head h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 800;
+        color: #1f2937;
+    }
+
+    .mr-report-period {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f3eeff;
+        color: #7c4dff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+    }
+
+    .mr-report-filters {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px 18px;
+        margin-bottom: 10px;
+    }
+
+  #tblReport {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 13px;
+    }
+
+  #tblReport thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 10px 12px;
+        background: linear-gradient(180deg, #7c4dff 0%, #6d3df5 100%);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-align: left;
+        white-space: nowrap;
+    }
+
+  #tblReport thead th.num {
+        text-align: right;
+    }
+
+  #tblReport tbody td {
+        padding: 10px 12px;
+        border-bottom: 1px solid #eef1f6;
+        vertical-align: middle;
+    }
+
+  #tblReport tbody td.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+  #tblReport tbody tr:hover td {
+        background: #fafbff;
+    }
+
+  #tblReport tbody tr.mr-report-total-row td {
+        background: #f8fafc;
+        border-top: 2px solid #e2e8f0;
+        font-weight: 800;
+        color: #111827;
+    }
+
+    #tblReport tbody tr.mr-report-total-row td.num.is-total {
+        color: #7c4dff;
+        font-size: 14px;
+    }
+
+    #panelReport #tblReport.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(180deg, #7c4dff 0%, #6d3df5 100%) !important;
+        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    #panelReport #tblReport.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelReport #tblReport.bizsol-manual-cols {
+        width: auto;
+        min-width: 100%;
+        max-width: none;
+    }
+
+    #panelReport #tblReport.bizsol-manual-cols th,
+    #panelReport #tblReport.bizsol-manual-cols td {
+        box-sizing: border-box;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #panelReport #tblReport td.col-report-machine,
+    #panelReport #tblReport td.col-report-type {
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+
+    #panelReport #tblReport td.col-report-parts.num,
+    #panelReport #tblReport td.col-report-labour.num,
+    #panelReport #tblReport td.col-report-other.num,
+    #panelReport #tblReport td.col-report-total.num {
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .mr-status-pill.is-in-progress {
+        background: #fff7ed;
+        color: #c2410c;
+    }
+
+    .mr-report-show-row {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .mr-report-table-wrap {
+        margin-top: 8px;
+        max-height: 420px;
+        overflow: auto;
+        border: 1px solid #e8ecf1;
+        border-radius: 12px;
+    }
+
+    .mr-report-footnote {
+        margin: 10px 0 0;
+        color: #9aa3b5;
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .mr-report-actions {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 18px;
+        flex-wrap: wrap;
+    }
+
+    .mr-status-pill.is-awaiting-cost {
+        background: #fef9c3;
+        color: #a16207;
+    }
+
+    .mr-status-pill.is-costed {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    @@media (max-width: 980px) {
+        .mr-report-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .mr-report-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @@media (max-width: 600px) {
+        .mr-report-kpis,
+        .mr-report-filters { grid-template-columns: 1fr; }
+    }
+
+    @@media print {
+        .mr-tabs,
+        .mr-report-filters,
+        .mr-report-actions,
+        .mr-top,
+        #btnShowReport,
+        .mr-report-meta { display: none !important; }
+        #mrModule .mr-panel:not(#panelReport) { display: none !important; }
+        #panelReport,
+        #panelReport.is-hidden { display: block !important; }
+        .mr-report-table-wrap { max-height: none; overflow: visible; border: none; }
+    }
+
     .mr-empty {
         margin: 0;
         padding: 8px 10px;
@@ -1445,6 +1735,47 @@
     #tblItems select.mr-item-store {
         padding-right: 10px;
         background-image: none;
+        background-repeat: no-repeat;
+        text-overflow: ellipsis;
+    }
+
+    #tblItems select.mr-spare-field.is-placeholder,
+    #tblSentOut select.mr-spare-field.is-placeholder {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #tblItems select.mr-spare-field:not(.is-placeholder),
+    #tblSentOut select.mr-spare-field:not(.is-placeholder) {
+        color: #111827;
+        font-weight: 600;
+    }
+
+    #tblItems select.mr-spare-field option,
+    #tblSentOut select.mr-spare-field option {
+        color: #111827;
+        background-color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    #tblItems select.mr-spare-field option[value=""],
+    #tblSentOut select.mr-spare-field option[value=""] {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #tblItems select.mr-spare-field option:hover,
+    #tblItems select.mr-spare-field option:focus,
+    #tblItems select.mr-spare-field option:active,
+    #tblItems select.mr-spare-field option:checked,
+    #tblSentOut select.mr-spare-field option:hover,
+    #tblSentOut select.mr-spare-field option:focus,
+    #tblSentOut select.mr-spare-field option:active,
+    #tblSentOut select.mr-spare-field option:checked {
+        background: #ede9fe linear-gradient(#ede9fe, #ede9fe);
+        color: #111827;
     }
 
     #tblItems select.mr-item-uom {
@@ -1552,13 +1883,15 @@
 
     #tblSentOut .mr-spare-field {
         width: 100%;
-        height: 30px;
-        min-height: 30px;
-        padding: 0 6px;
+        height: 32px;
+        min-height: 32px;
+        padding: 0 8px;
         border: 1px solid #e5e7eb;
         border-radius: 8px;
         background: #fff;
-        font-size: 11.5px;
+        font-size: 13px;
+        line-height: 1.35;
+        -webkit-font-smoothing: antialiased;
         box-sizing: border-box;
         min-width: 0;
     }
@@ -1571,11 +1904,37 @@
 
     #tblSentOut select.mr-spare-field {
         appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        cursor: pointer;
+        padding-right: 22px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234b5563' d='M1.2 1.4 6 6.2 10.8 1.4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 6px center;
+        text-overflow: ellipsis;
+    }
+
+    #tblSentOut select.mr-spare-field.is-placeholder {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #tblSentOut select.mr-spare-field:not(.is-placeholder) {
+        color: #111827;
+        font-weight: 600;
+    }
+
+    #tblItems select.mr-item-store::-ms-expand,
+    #tblSentOut select.mr-sent-disposition::-ms-expand,
+    #tblSentOut select.mr-sent-vendor::-ms-expand {
+        display: none;
+    }
+
+    #tblSentOut select.mr-sent-returnable {
         padding-right: 22px;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%239ca3af' d='M1.2 1.4 6 6.2 10.8 1.4'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-position: right 6px center;
-        text-overflow: ellipsis;
     }
 
     #tblSentOut .mr-date-inline {
@@ -2096,6 +2455,31 @@
         margin-top: 14px;
     }
 
+    #panelSchedule .mr-filters label {
+        display: block;
+        margin-bottom: 4px;
+        color: #374151;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+    }
+
+    #panelSchedule .mr-filters select.mr-control {
+        color: #111827;
+        font-weight: 600;
+        background-color: #fff;
+    }
+
+    #panelSchedule .mr-filters select.mr-control.is-placeholder {
+        color: #6b7280;
+        font-weight: 500;
+    }
+
+    #panelSchedule .mr-filters select.mr-control option {
+        color: #111827;
+        font-weight: 600;
+    }
+
     .mr-up-wrap { border: 1px solid #e4e7f0; border-radius: 12px; overflow: auto; background: #fff; }
 
     #panelSchedule .mr-schedule-grid-shell {
@@ -2110,17 +2494,17 @@
     }
 
     #panelSchedule .mr-schedule-table-scroll {
-        flex: 0 0 auto;
+        flex: 1 1 auto;
         width: 100%;
-        height: clamp(300px, 38vh, 360px);
-        max-height: clamp(300px, 38vh, 360px);
-        min-height: 0;
+        height: 388px;
+        min-height: 280px;
+        max-height: min(720px, calc(100vh - 220px));
         margin: 0;
         padding: 0;
-        overflow-x: hidden;
+        overflow-x: auto;
         overflow-y: auto;
+        resize: vertical;
         -webkit-overflow-scrolling: touch;
-        scrollbar-gutter: stable;
         border: 0;
         border-radius: 0;
         border-bottom: 1px solid #e8ecf1;
@@ -2192,13 +2576,32 @@
         padding-right: 6px;
     }
 
-    #panelSchedule #tblUpcoming thead th {
+    #panelSchedule #tblUpcoming.bizsol-col-expand thead th {
         position: sticky;
         top: 0;
-        z-index: 3;
+        z-index: 10;
         box-shadow: 0 2px 4px rgba(15, 23, 42, 0.06);
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    #panelSchedule #tblUpcoming.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelSchedule #tblUpcoming.bizsol-manual-cols {
+        max-width: none;
+    }
+
+    #panelSchedule #tblUpcoming td.col-period {
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+
+    #panelSchedule #tblUpcoming td.col-schedule-action.bizsol-action-cell {
+        overflow: visible;
+        text-overflow: clip;
     }
 
     #panelSchedule #tblUpcoming tbody tr:nth-child(even) {
@@ -2212,6 +2615,22 @@
     #panelSchedule #tblUpcoming tbody td {
         padding: 9px 10px;
         border-top: 1px solid #eef2f6;
+        color: #111827;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.4;
+    }
+
+    #panelSchedule #tblUpcoming tbody td.col-machine .mr-machine-name {
+        color: #0f172a;
+        font-weight: 800;
+    }
+
+    #panelSchedule #tblUpcoming tbody tr.mr-schedule-empty td {
+        color: #6b7280;
+        font-weight: 600;
+        text-align: center;
+        padding: 18px 12px;
     }
 
     #panelSchedule #tblUpcoming .mr-due-cell {
@@ -2881,32 +3300,32 @@
         width: 100%;
     }
 
-    #panelOpen .mr-open-table-head-wrap,
-    #panelClosedClosure .mr-open-table-head-wrap,
-    #panelClosedCosting .mr-open-table-head-wrap {
+    #panelOpen .mr-open-table-scroll {
         flex: 0 0 auto;
         width: 100%;
-        overflow: hidden;
-        margin: 0;
-        padding: 0;
-        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%);
-        box-sizing: border-box;
-    }
-
-    #panelOpen .mr-open-table-scroll,
-    #panelClosedClosure .mr-open-table-scroll,
-    #panelClosedCosting .mr-open-table-scroll {
-        flex: 0 0 auto;
-        width: 100%;
-        height: clamp(280px, 36vh, 380px);
-        max-height: clamp(280px, 36vh, 380px);
-        min-height: 0 !important;
+        height: 388px;
+        min-height: 260px;
+        max-height: min(720px, calc(100vh - 280px));
         margin: 0 !important;
         padding: 0 !important;
-        overflow-x: hidden;
+        overflow-x: auto;
         overflow-y: auto;
+        resize: vertical;
         -webkit-overflow-scrolling: touch;
-        scrollbar-gutter: stable;
+    }
+
+    #panelClosedClosure .mr-open-table-scroll {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 388px;
+        min-height: 260px;
+        max-height: min(720px, calc(100vh - 280px));
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow-x: auto;
+        overflow-y: auto;
+        resize: vertical;
+        -webkit-overflow-scrolling: touch;
         border-bottom: 0;
         background: #fff;
         box-sizing: border-box;
@@ -2914,12 +3333,23 @@
         scrollbar-color: #cbd5e1 #f8fafc;
     }
 
-    #panelOpen .mr-open-table-scroll.table-wrapper,
-    #panelClosedClosure .mr-open-table-scroll.table-wrapper,
-    #panelClosedCosting .mr-open-table-scroll.table-wrapper {
-        min-height: 0 !important;
-        height: clamp(280px, 36vh, 380px) !important;
-        max-height: clamp(280px, 36vh, 380px) !important;
+    #panelClosedCosting .mr-open-table-scroll {
+        flex: 0 0 auto;
+        width: 100%;
+        height: 388px;
+        min-height: 260px;
+        max-height: min(720px, calc(100vh - 280px));
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow-x: auto;
+        overflow-y: auto;
+        resize: vertical;
+        -webkit-overflow-scrolling: touch;
+        border-bottom: 0;
+        background: #fff;
+        box-sizing: border-box;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 #f8fafc;
     }
 
     #panelOpen .mr-open-table-scroll::-webkit-scrollbar {
@@ -2936,11 +3366,8 @@
         border: 2px solid #f8fafc;
     }
 
-    #panelOpen #tblOpenRequestsHead,
     #panelOpen #tblOpenRequests,
-    #panelClosedClosure #tblClosedClosureHead,
     #panelClosedClosure #tblClosedClosure,
-    #panelClosedCosting #tblClosedCostingHead,
     #panelClosedCosting #tblClosedCosting {
         width: 100%;
         min-width: 0;
@@ -2950,11 +3377,11 @@
         table-layout: fixed;
     }
 
-    #panelOpen #tblOpenRequestsHead th,
+    #panelOpen #tblOpenRequests th,
     #panelOpen #tblOpenRequests td,
-    #panelClosedClosure #tblClosedClosureHead th,
+    #panelClosedClosure #tblClosedClosure th,
     #panelClosedClosure #tblClosedClosure td,
-    #panelClosedCosting #tblClosedCostingHead th,
+    #panelClosedCosting #tblClosedCosting th,
     #panelClosedCosting #tblClosedCosting td {
         box-sizing: border-box;
         font-size: 13px;
@@ -2962,9 +3389,9 @@
         color: #1f2937;
     }
 
-    #panelOpen #tblOpenRequestsHead thead th,
-    #panelClosedClosure #tblClosedClosureHead thead th,
-    #panelClosedCosting #tblClosedCostingHead thead th {
+    #panelOpen #tblOpenRequests.bizsol-col-expand thead th,
+    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th,
+    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th {
         padding: 11px 12px;
         border: 0;
         background: transparent;
@@ -2978,8 +3405,71 @@
         box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
     }
 
-    #panelOpen #tblOpenRequestsHead .col-open-raised,
-    #panelOpen #tblOpenRequestsHead .col-open-target {
+    #panelOpen #tblOpenRequests.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
+    }
+
+    #panelOpen #tblOpenRequests.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
+    }
+
+    #panelClosedClosure #tblClosedClosure.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelOpen #tblOpenRequests.bizsol-manual-cols,
+    #panelClosedClosure #tblClosedClosure.bizsol-manual-cols,
+    #panelClosedCosting #tblClosedCosting.bizsol-manual-cols {
+        max-width: none;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action.bizsol-action-cell,
+    #panelClosedCosting #tblClosedCosting td.col-open-action.bizsol-action-cell {
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
+    }
+
+    #panelClosedCosting #tblClosedCosting.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-problem {
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-assigned {
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+
+    #panelOpen #tblOpenRequests .col-open-raised,
+    #panelOpen #tblOpenRequests .col-open-target {
+        color: inherit;
+        font-weight: 800;
+    }
+
+    #panelOpen #tblOpenRequests thead th.col-open-raised,
+    #panelOpen #tblOpenRequests thead th.col-open-target {
         color: #fff;
         font-weight: 800;
     }
@@ -2998,12 +3488,9 @@
         background: #f5f3ff;
     }
 
-    #panelOpen #tblOpenRequestsHead .col-open-req,
     #panelOpen #tblOpenRequests .col-open-req { width: 10%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #panelOpen #tblOpenRequestsHead .col-open-machine,
     #panelOpen #tblOpenRequests .col-open-machine { width: 12%; }
     #panelOpen #tblOpenRequests td.col-open-machine { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
-    #panelOpen #tblOpenRequestsHead .col-open-type,
     #panelOpen #tblOpenRequests .col-open-type { width: 10%; min-width: 92px; white-space: nowrap; }
 
     #panelOpen #tblOpenRequests td.col-open-type,
@@ -3016,26 +3503,25 @@
         vertical-align: top;
         padding-top: 13px;
     }
-    #panelOpen #tblOpenRequestsHead .col-open-problem,
     #panelOpen #tblOpenRequests .col-open-problem { width: 18%; }
     #panelOpen #tblOpenRequests td.col-open-problem { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
-    #panelOpen #tblOpenRequestsHead .col-open-raised,
     #panelOpen #tblOpenRequests .col-open-raised { width: 7%; white-space: nowrap; }
     #panelOpen #tblOpenRequests td.col-open-raised {
         color: #64748b;
         font-weight: 600;
     }
-    #panelOpen #tblOpenRequestsHead .col-open-assigned,
     #panelOpen #tblOpenRequests .col-open-assigned { width: 14%; }
     #panelOpen #tblOpenRequests td.col-open-assigned { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; line-height: 1.35; }
-    #panelOpen #tblOpenRequestsHead .col-open-priority,
     #panelOpen #tblOpenRequests .col-open-priority { width: 10%; white-space: nowrap; }
-    #panelOpen #tblOpenRequestsHead .col-open-status,
     #panelOpen #tblOpenRequests .col-open-status { width: 11%; }
-    #panelOpen #tblOpenRequestsHead .col-open-target,
     #panelOpen #tblOpenRequests .col-open-target { width: 7%; white-space: nowrap; font-weight: 600; }
-    #panelOpen #tblOpenRequestsHead .col-open-action,
-    #panelOpen #tblOpenRequests .col-open-action { width: 11%; white-space: nowrap; overflow: visible; text-align: left; }
+    #panelOpen #tblOpenRequests th.col-open-action,
+    #panelOpen #tblOpenRequests td.col-open-action { width: 11%; white-space: nowrap; overflow: visible; text-align: left; }
+
+    #panelOpen #tblOpenRequests td.col-open-action.bizsol-action-cell {
+        overflow: visible;
+        text-overflow: clip;
+    }
 
     #panelClosedClosure #tblClosedClosure tbody td,
     #panelClosedCosting #tblClosedCosting tbody td {
@@ -3055,9 +3541,7 @@
         background: #f5f3ff;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-req,
     #panelClosedClosure #tblClosedClosure .col-open-req,
-    #panelClosedCosting #tblClosedCostingHead .col-open-req,
     #panelClosedCosting #tblClosedCosting .col-open-req {
         width: 10%;
         white-space: nowrap;
@@ -3065,9 +3549,7 @@
         text-overflow: ellipsis;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-machine,
     #panelClosedClosure #tblClosedClosure .col-open-machine,
-    #panelClosedCosting #tblClosedCostingHead .col-open-machine,
     #panelClosedCosting #tblClosedCosting .col-open-machine {
         width: 12%;
         overflow: hidden;
@@ -3081,9 +3563,7 @@
         padding-top: 13px;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-type,
     #panelClosedClosure #tblClosedClosure .col-open-type,
-    #panelClosedCosting #tblClosedCostingHead .col-open-type,
     #panelClosedCosting #tblClosedCosting .col-open-type {
         width: 10%;
         min-width: 92px;
@@ -3091,15 +3571,21 @@
         overflow: hidden;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-problem,
     #panelClosedClosure #tblClosedClosure .col-open-problem,
-    #panelClosedCosting #tblClosedCostingHead .col-open-problem,
     #panelClosedCosting #tblClosedCosting .col-open-problem {
         width: 18%;
         max-width: 18%;
     }
 
-    #panelClosedClosure #tblClosedClosure td.col-open-problem,
+    #panelClosedClosure #tblClosedClosure td.col-open-problem {
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        vertical-align: top;
+        padding-top: 13px;
+        line-height: 1.35;
+    }
+
     #panelClosedCosting #tblClosedCosting td.col-open-problem {
         white-space: normal;
         word-break: break-word;
@@ -3107,13 +3593,9 @@
         vertical-align: top;
         padding-top: 13px;
         line-height: 1.35;
-        max-height: 3.2em;
-        overflow: hidden;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-raised,
     #panelClosedClosure #tblClosedClosure .col-open-raised,
-    #panelClosedCosting #tblClosedCostingHead .col-open-raised,
     #panelClosedCosting #tblClosedCosting .col-open-raised {
         width: 7%;
         white-space: nowrap;
@@ -3127,9 +3609,7 @@
         font-weight: 600;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-assigned,
     #panelClosedClosure #tblClosedClosure .col-open-assigned,
-    #panelClosedCosting #tblClosedCostingHead .col-open-assigned,
     #panelClosedCosting #tblClosedCosting .col-open-assigned {
         width: 14%;
         overflow: hidden;
@@ -3144,26 +3624,20 @@
         line-height: 1.35;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-priority,
     #panelClosedClosure #tblClosedClosure .col-open-priority,
-    #panelClosedCosting #tblClosedCostingHead .col-open-priority,
     #panelClosedCosting #tblClosedCosting .col-open-priority {
         width: 10%;
         white-space: nowrap;
         overflow: hidden;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-status,
     #panelClosedClosure #tblClosedClosure .col-open-status,
-    #panelClosedCosting #tblClosedCostingHead .col-open-status,
     #panelClosedCosting #tblClosedCosting .col-open-status {
         width: 11%;
         overflow: hidden;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-target,
     #panelClosedClosure #tblClosedClosure .col-open-target,
-    #panelClosedCosting #tblClosedCostingHead .col-open-target,
     #panelClosedCosting #tblClosedCosting .col-open-target {
         width: 7%;
         white-space: nowrap;
@@ -3172,9 +3646,7 @@
         font-weight: 600;
     }
 
-    #panelClosedClosure #tblClosedClosureHead .col-open-action,
     #panelClosedClosure #tblClosedClosure .col-open-action,
-    #panelClosedCosting #tblClosedCostingHead .col-open-action,
     #panelClosedCosting #tblClosedCosting .col-open-action {
         width: 11%;
         white-space: nowrap;
@@ -3318,7 +3790,8 @@
     }
 
     @@media (max-width: 980px) {
-        .mr-grid, .mr-span-2, .mr-machine-row, .mr-plan-grid, .mr-grid-4, .mr-grid-2, .mr-kpis, .mr-filters { grid-template-columns: 1fr; }
+        .mr-grid, .mr-span-2, .mr-machine-row, .mr-plan-grid, .mr-grid-4, .mr-grid-2, .mr-filters { grid-template-columns: 1fr; }
+        .mr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         #panelRequest .mr-grid-start { width: 100%; grid-template-columns: 1fr; }
         #panelRequest #mrSectionDetails .mr-problem-field,
         #panelRequest #mrSectionDetails .mr-checklist-field {
@@ -3326,12 +3799,260 @@
             max-width: 100%;
         }
         .mr-span-2 { grid-column: auto; }
-        .mr-hero h1 { font-size: 18px; }
-        .mr-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .mr-hero h1 { font-size: 17px; }
+        .mr-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .mr-finance-role, .mr-finance-steps { flex-wrap: wrap; }
         .mr-finance-ok { margin-left: 0; }
         .mr-finance-line { display: none; }
         .mr-cost-sign { grid-template-columns: 1fr; }
+        .mr-card-head { flex-wrap: wrap; align-items: flex-start; }
+        .mr-head-actions { flex-wrap: wrap; }
+    }
+
+    /* Tablet / large phone */
+    @@media (max-width: 767px) {
+        .mr-shell { padding: 4px 8px 16px; }
+
+        .mr-hero {
+            padding: 10px 12px;
+            border-radius: 12px;
+        }
+
+        .mr-hero h1 { font-size: 16px; }
+
+        .mr-tabs {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            gap: 8px;
+            margin-top: 8px;
+            padding: 2px 2px 6px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            scroll-snap-type: x proximity;
+            scrollbar-width: thin;
+        }
+
+        .mr-tabs::-webkit-scrollbar { height: 4px; }
+        .mr-tabs::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        .mr-tab {
+            flex: 0 0 auto;
+            width: auto;
+            min-width: min(72vw, 200px);
+            max-width: 85vw;
+            height: 40px;
+            scroll-snap-align: start;
+        }
+
+        .mr-tab-label { white-space: nowrap; text-overflow: ellipsis; }
+
+        .mr-role {
+            flex-direction: row;
+            align-items: flex-start;
+            padding: 10px 12px;
+        }
+
+        .mr-role span { font-size: 12px; line-height: 1.4; }
+
+        .mr-alert {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .mr-alert .mr-btn-danger { width: 100%; justify-content: center; }
+
+        .mr-kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        .mr-kpi { padding: 10px 12px; border-radius: 12px; }
+        .mr-kpi strong { font-size: 22px; }
+        .mr-kpi span { font-size: 12px; }
+
+        .mr-card {
+            margin-top: 10px;
+            padding: 12px 12px 14px;
+            border-radius: 14px;
+        }
+
+        .mr-card-head {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+        }
+
+        .mr-card-head h2 { font-size: 15px; flex-wrap: wrap; }
+
+        .mr-head-actions {
+            width: 100%;
+            justify-content: flex-start;
+        }
+
+        .mr-head-actions .mr-btn,
+        .mr-locate-btn { flex: 1 1 auto; min-width: 0; }
+
+        .mr-filters {
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .mr-filters label { font-size: 12px; }
+
+        #panelSchedule .mr-schedule-table-scroll,
+        #panelOpen .mr-open-table-scroll,
+        #panelClosedClosure .mr-open-table-scroll,
+        #panelClosedCosting .mr-open-table-scroll {
+            height: min(52vh, 420px);
+            min-height: 220px;
+            max-height: calc(100vh - 240px);
+            resize: none;
+        }
+
+        #panelOpen #tblOpenRequests,
+        #panelClosedClosure #tblClosedClosure,
+        #panelClosedCosting #tblClosedCosting,
+        #panelSchedule #tblUpcoming {
+            min-width: 720px;
+        }
+
+        .mr-open-live,
+        .mr-auto-badge {
+            font-size: 10px;
+            padding: 4px 8px;
+        }
+
+        .mr-actions {
+            flex-direction: column-reverse;
+            align-items: stretch;
+            gap: 8px;
+        }
+
+        .mr-actions .mr-btn {
+            width: 100%;
+            min-height: 44px;
+            height: auto;
+            padding: 10px 16px;
+        }
+
+        #panelRequest > .mr-actions .mr-btn-back,
+        #panelClosure .mr-actions .mr-btn-back {
+            margin-right: 0;
+            order: 1;
+        }
+
+        .mr-legend {
+            flex-direction: column;
+            gap: 8px;
+            font-size: 11.5px;
+        }
+
+        .mr-schedule-prefill {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .mr-finance-role {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 8px;
+        }
+
+        .mr-finance-steps {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+        }
+
+        .mr-finance-step { width: 100%; }
+
+        .mr-cost-total {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        #panelCosting .mr-cost-panel-card--signoff .mr-cost-sign {
+            grid-template-columns: 1fr;
+        }
+
+        #panelClosure .mr-spare-wrap,
+        #panelClosure .mr-sent-out-shell.mr-spare-wrap,
+        #panelCosting .mr-spare-wrap {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #tblItems,
+        #tblSentOut,
+        #tblCostParts {
+            min-width: 640px;
+        }
+
+        #mrModule #paginator-tblUpcoming.paginator,
+        #mrModule #paginator-tblOpenRequests.paginator,
+        #mrModule #paginator-tblClosedClosure.paginator,
+        #mrModule #paginator-tblClosedCosting.paginator {
+            flex-wrap: wrap;
+            justify-content: center;
+            padding: 6px 4px !important;
+        }
+
+        #mrModule #paginator-tblUpcoming .mr-pager-bar,
+        #mrModule #paginator-tblOpenRequests .mr-pager-bar,
+        #mrModule #paginator-tblClosedClosure .mr-pager-bar,
+        #mrModule #paginator-tblClosedCosting .mr-pager-bar {
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px !important;
+        }
+
+        #mrModule .mr-pager-size,
+        #mrModule select.pageSize.mr-pager-size {
+            min-height: 40px !important;
+        }
+
+        #mrModule .mr-pager-btn {
+            min-width: 40px !important;
+            min-height: 40px !important;
+        }
+    }
+
+    /* Small phone */
+    @@media (max-width: 479px) {
+        .mr-shell { padding: 2px 6px 12px; }
+
+        .mr-brand-icon { width: 32px; height: 32px; font-size: 14px; }
+
+        .mr-tab {
+            min-width: min(78vw, 180px);
+            font-size: 11px;
+            padding: 0 8px 0 5px;
+        }
+
+        .mr-tab-no { width: 20px; height: 20px; font-size: 10px; }
+
+        .mr-kpis { grid-template-columns: 1fr; }
+
+        .mr-kpi strong { font-size: 26px; }
+
+        #panelRequest .mr-control:not(textarea) {
+            min-height: 44px;
+            height: 44px;
+            font-size: 16px;
+        }
+
+        #panelRequest select.mr-control,
+        #panelCosting .mr-control,
+        #panelClosure .mr-control {
+            min-height: 44px;
+        }
+
+        .mr-btn { font-size: 15px; }
     }
 </style>
 
@@ -3435,22 +4156,24 @@
                     </div>
                     <div>
                         <label for="ddlSchedulePriority">Priority</label>
-                        <select id="ddlSchedulePriority" class="mr-control"></select>
+                        <select id="ddlSchedulePriority" class="mr-control is-placeholder">
+                            <option value="">All priorities</option>
+                        </select>
                     </div>
                 </div>
                 <div class="mr-schedule-grid-shell">
                 <div class="mr-schedule-table-scroll table-wrapper" id="mrScheduleTableScroll">
-                    <table id="tblUpcoming" class="mr-schedule-table">
+                    <table id="tblUpcoming" class="mr-schedule-table fixed-width-table bizsol-col-expand">
                         <thead>
                             <tr>
-                                <th class="col-machine">MACHINE</th>
-                                <th class="col-plan">PLAN</th>
-                                <th class="col-period">PERIODICITY</th>
-                                <th class="col-last">LAST DONE</th>
-                                <th class="col-next">NEXT DUE</th>
-                                <th class="col-due-in">DUE IN</th>
-                                <th class="col-priority">PRIORITY</th>
-                                <th class="col-schedule-action">ACTION</th>
+                                <th class="col-machine" data-bizsol-col="machine">MACHINE</th>
+                                <th class="col-plan" data-bizsol-col="plan">PLAN</th>
+                                <th class="col-period" data-bizsol-col="periodicity">PERIODICITY</th>
+                                <th class="col-last" data-bizsol-col="last-done">LAST DONE</th>
+                                <th class="col-next" data-bizsol-col="next-due">NEXT DUE</th>
+                                <th class="col-due-in" data-bizsol-col="due-in">DUE IN</th>
+                                <th class="col-priority" data-bizsol-col="priority">PRIORITY</th>
+                                <th class="col-schedule-action" data-bizsol-col="__bizsol_action__">ACTION</th>
                             </tr>
                         </thead>
                         <tbody id="tblUpcomingBody"></tbody>
@@ -3523,27 +4246,23 @@
                     </div>
                 </div>
                 <div class="mr-open-table-split">
-                    <div class="mr-open-table-head-wrap" id="mrOpenTableHeadWrap" aria-hidden="true">
-                        <table id="tblOpenRequestsHead" class="mr-open-table">
+                    <div class="mr-open-table-scroll table-wrapper" id="mrOpenTableScroll">
+                        <table id="tblOpenRequests" class="mr-open-table fixed-width-table bizsol-col-expand">
+                            <caption class="is-hidden">Open maintenance requests</caption>
                             <thead>
                                 <tr>
-                                    <th class="col-open-req">REQUEST</th>
-                                    <th class="col-open-machine">MACHINE</th>
-                                    <th class="col-open-type">TYPE</th>
-                                    <th class="col-open-problem">PROBLEM / PLAN</th>
-                                    <th class="col-open-raised">RAISED</th>
-                                    <th class="col-open-assigned">ASSIGNED TO</th>
-                                    <th class="col-open-priority">PRIORITY</th>
-                                    <th class="col-open-status">STATUS</th>
-                                    <th class="col-open-target">TARGET</th>
-                                    <th class="col-open-action">ACTION</th>
+                                    <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                    <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                    <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                    <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                    <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                    <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                    <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                    <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                    <th class="col-open-action" data-bizsol-col="__bizsol_action__">ACTION</th>
                                 </tr>
                             </thead>
-                        </table>
-                    </div>
-                    <div class="mr-open-table-scroll table-wrapper" id="mrOpenTableScroll">
-                        <table id="tblOpenRequests" class="mr-open-table">
-                            <caption class="is-hidden">Open maintenance requests</caption>
                             <tbody id="tblOpenRequestsBody"></tbody>
                         </table>
                     </div>
@@ -3821,10 +4540,10 @@
                     </div>
                     <div>
                         <label for="txtTargetOn">Target Completion <span class="req">*</span></label>
-                        <div class="mr-date">
-                            <input type="text" id="txtTargetOn" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                        <div class="mr-date mr-datetime">
+                            <input type="text" id="txtTargetOn" class="mr-control mr-datetime-text" maxlength="19" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" inputmode="numeric" title="Date and time (dd-mm-yyyy hh:mm)">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
-                            <input type="datetime-local" id="txtTargetOnNative" class="mr-date-native" tabindex="-1" aria-label="Open target calendar">
+                            <input type="datetime-local" id="txtTargetOnNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open target date and time picker">
                         </div>
                     </div>
                     <div class="mr-assign-downtime">
@@ -3872,18 +4591,18 @@
                 <div class="mr-grid-4">
                     <div>
                         <label for="txtActualStart">Actual Start <span class="req">*</span></label>
-                        <div class="mr-date">
-                            <input type="text" id="txtActualStart" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                        <div class="mr-date mr-date-fullpick">
+                            <input type="text" id="txtActualStart" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly title="Click anywhere to choose date and time">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
-                            <input type="datetime-local" id="txtActualStartNative" class="mr-date-native" tabindex="-1" aria-label="Open actual start calendar">
+                            <input type="datetime-local" id="txtActualStartNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open actual start calendar">
                         </div>
                     </div>
                     <div>
                         <label for="txtActualEnd">Actual End <span class="req">*</span></label>
-                        <div class="mr-date">
-                            <input type="text" id="txtActualEnd" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
+                        <div class="mr-date mr-date-fullpick">
+                            <input type="text" id="txtActualEnd" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly title="Click anywhere to choose date and time">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
-                            <input type="datetime-local" id="txtActualEndNative" class="mr-date-native" tabindex="-1" aria-label="Open actual end calendar">
+                            <input type="datetime-local" id="txtActualEndNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open actual end calendar">
                         </div>
                     </div>
                     <div class="mr-closure-downtime">
@@ -4072,27 +4791,23 @@
                     </div>
                 </div>
                 <div class="mr-open-table-split">
-                    <div class="mr-open-table-head-wrap" id="mrClosedTableHeadWrap" aria-hidden="true">
-                        <table id="tblClosedClosureHead" class="mr-open-table">
+                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedTableScroll">
+                        <table id="tblClosedClosure" class="mr-open-table fixed-width-table bizsol-col-expand">
+                            <caption class="is-hidden">Closed maintenance closures</caption>
                             <thead>
                                 <tr>
-                                    <th class="col-open-req">REQUEST</th>
-                                    <th class="col-open-machine">MACHINE</th>
-                                    <th class="col-open-type">TYPE</th>
-                                    <th class="col-open-problem">PROBLEM / PLAN</th>
-                                    <th class="col-open-raised">RAISED</th>
-                                    <th class="col-open-assigned">ASSIGNED TO</th>
-                                    <th class="col-open-priority">PRIORITY</th>
-                                    <th class="col-open-status">STATUS</th>
-                                    <th class="col-open-target">TARGET</th>
-                                    <th class="col-open-action">ACTION</th>
+                                    <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                    <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                    <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                    <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                    <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                    <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                    <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                    <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                    <th class="col-open-action" data-bizsol-col="__bizsol_action__">ACTION</th>
                                 </tr>
                             </thead>
-                        </table>
-                    </div>
-                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedTableScroll">
-                        <table id="tblClosedClosure" class="mr-open-table">
-                            <caption class="is-hidden">Closed maintenance closures</caption>
                             <tbody id="tblClosedClosureBody"></tbody>
                         </table>
                     </div>
@@ -4152,27 +4867,23 @@
                     </div>
                 </div>
                 <div class="mr-open-table-split">
-                    <div class="mr-open-table-head-wrap" id="mrClosedCostTableHeadWrap" aria-hidden="true">
-                        <table id="tblClosedCostingHead" class="mr-open-table">
+                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedCostTableScroll">
+                        <table id="tblClosedCosting" class="mr-open-table fixed-width-table bizsol-col-expand">
+                            <caption class="is-hidden">Closed maintenance costing</caption>
                             <thead>
                                 <tr>
-                                    <th class="col-open-req">REQUEST</th>
-                                    <th class="col-open-machine">MACHINE</th>
-                                    <th class="col-open-type">TYPE</th>
-                                    <th class="col-open-problem">PROBLEM / PLAN</th>
-                                    <th class="col-open-raised">RAISED</th>
-                                    <th class="col-open-assigned">ASSIGNED TO</th>
-                                    <th class="col-open-priority">PRIORITY</th>
-                                    <th class="col-open-status">STATUS</th>
-                                    <th class="col-open-target">TARGET</th>
-                                    <th class="col-open-action">ACTION</th>
+                                    <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                    <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                    <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                    <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                    <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                    <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                    <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                    <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                    <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                    <th class="col-open-action" data-bizsol-col="__bizsol_action__">ACTION</th>
                                 </tr>
                             </thead>
-                        </table>
-                    </div>
-                    <div class="mr-open-table-scroll table-wrapper" id="mrClosedCostTableScroll">
-                        <table id="tblClosedCosting" class="mr-open-table">
-                            <caption class="is-hidden">Closed maintenance costing</caption>
                             <tbody id="tblClosedCostingBody"></tbody>
                         </table>
                     </div>
@@ -4323,12 +5034,12 @@
                         <div class="mr-cost-sign">
                             <div>
                                 <div class="mr-grid-2">
-                                    <div>
+                                   @* <div>
                                         <label for="ddlGlAccount">GL / Expense Account</label>
                                         <select id="ddlGlAccount" class="mr-control">
                                             <option value="">— Select GL / expense account —</option>
                                         </select>
-                                    </div>
+                                    </div> *@
                                     <div>
                                         <label for="ddlApprovedBy">Approved By <span class="req">*</span></label>
                                         <select id="ddlApprovedBy" class="mr-control is-placeholder">
@@ -4356,18 +5067,40 @@
             </div>
         </section>
 
-        <section class="mr-card mr-panel is-hidden" data-panel="report" id="panelReport">
-            <div class="mr-card-head">
-                <h2><span class="mr-title-dot"></span> Cost &amp; Stock Report</h2>
-                <span class="mr-status">OPEN</span>
+        <section class="mr-panel is-hidden mr-report-panel" data-panel="report" id="panelReport">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-chart-column"></i></span>
+                <div>
+                    <strong>Management / Finance</strong>
+                    <span>Roll-up of schedule compliance, maintenance cost &amp; store consumption.</span>
+                </div>
             </div>
-            <div class="mr-kicker">
-                <span class="mr-kicker-no">4</span>
-                <strong>CONSUMPTION</strong>
-                <span>— cost and stock used on maintenance requests</span>
+            <div class="mr-report-kpis" id="mrReportKpis">
+                <div class="mr-report-kpi is-req">
+                    <span>Requests (This Month)</span>
+                    <strong id="mrKpiReportRequests">0</strong>
+                    <em id="mrKpiReportOpenSub">— 0 open</em>
+                </div>
+                <div class="mr-report-kpi is-closed">
+                    <span>Closed</span>
+                    <strong id="mrKpiReportClosed">0</strong>
+                    <em id="mrKpiReportClosedPct">0%</em>
+                </div>
+                <div class="mr-report-kpi is-cost">
+                    <span>Total Maint. Cost</span>
+                    <strong id="mrKpiReportTotalCost">₹ 0</strong>
+                </div>
+                <div class="mr-report-kpi is-down">
+                    <span>Avg Downtime</span>
+                    <strong id="mrKpiReportAvgDown">0 hrs</strong>
+                </div>
             </div>
-            <div class="mr-report-bar">
-                <div class="mr-grid" style="flex:1">
+            <div class="mr-report-card" id="mrReportPrintArea">
+                <div class="mr-report-card-head">
+                    <h2>Cost &amp; Stock Consumption Report</h2>
+                    <span class="mr-report-period" id="mrReportPeriodLabel">—</span>
+                </div>
+                <div class="mr-report-filters">
                     <div>
                         <label for="txtReportFrom">From</label>
                         <div class="mr-date">
@@ -4386,38 +5119,51 @@
                     </div>
                     <div>
                         <label for="ddlReportMachine">Machine</label>
-                        <select id="ddlReportMachine" class="mr-control is-placeholder">
-                            <option value="">All machines</option>
+                        <select id="ddlReportMachine" class="mr-control">
+                            <option value="">All Machines</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlReportGroupBy">Group By</label>
+                        <select id="ddlReportGroupBy" class="mr-control">
+                            <option value="Machine" selected>Machine</option>
+                            <option value="Priority">Priority</option>
+                            <option value="StoreItem">Store Item</option>
                         </select>
                     </div>
                 </div>
-            </div>
-            <div class="mr-actions" style="justify-content:flex-start;margin-top:4px">
-                <button type="button" class="mr-btn mr-btn-primary" id="btnShowReport">Show Report</button>
-            </div>
-            <p class="mr-report-meta" id="mrReportCount">0 requests</p>
-            <div class="mr-table-wrap">
-                <table id="tblReport">
-                    <thead>
-                        <tr>
-                            <th>Request No</th>
-                            <th>Date</th>
-                            <th>Type</th>
-                            <th>Machine</th>
-                            <th>Status</th>
-                            <th class="num">Parts</th>
-                            <th class="num">Labour</th>
-                            <th class="num">Other</th>
-                            <th class="num">Total</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tblReportBody"></tbody>
-                </table>
-                <p class="mr-empty" id="mrReportEmpty">No requests in this range. Submit a request, then open this report again.</p>
+                <p class="mr-report-show-row">
+                    <button type="button" id="btnShowReport">Show Report</button>
+                    <span id="mrReportCount" aria-hidden="true">0 rows</span>
+                </p>
+                <div class="mr-report-table-wrap" id="mrReportTableWrap">
+                    <table id="tblReport" class="mr-report-table fixed-width-table bizsol-col-expand">
+                        <thead>
+                            <tr>
+                                <th class="col-report-req" data-bizsol-col="request">REQUEST</th>
+                                <th class="col-report-machine" data-bizsol-col="machine">MACHINE</th>
+                                <th class="col-report-type" data-bizsol-col="type">TYPE</th>
+                                <th class="col-report-priority" data-bizsol-col="priority">PRIORITY</th>
+                                <th class="col-report-status" data-bizsol-col="status">STATUS</th>
+                                <th class="col-report-parts num" data-bizsol-col="parts">PARTS ₹</th>
+                                <th class="col-report-labour num" data-bizsol-col="labour">LABOUR ₹</th>
+                                <th class="col-report-other num" data-bizsol-col="other">OTHER ₹</th>
+                                <th class="col-report-total num" data-bizsol-col="total">TOTAL ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblReportBody"></tbody>
+                    </table>
+                </div>
+                <p class="mr-empty" id="mrReportEmpty" hidden>No requests in this date range. Adjust filters and try again.</p>
+                <p class="mr-report-footnote">* “Awaiting cost” = technician closed the request; Finance has not posted costing yet. Group by Priority to see where critical spend is concentrated, or by Store Item to see which spares consumed the most stock &amp; value.</p>
+                <div class="mr-report-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnReportExportCsv">Export CSV</button>
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnReportPrint">Print / PDF</button>
+                </div>
             </div>
         </section>
     </div>
 </div>
 
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-6"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-34"></script>

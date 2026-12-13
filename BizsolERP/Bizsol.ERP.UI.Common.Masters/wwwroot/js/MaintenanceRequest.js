@@ -25,6 +25,7 @@ const CLOSED_TABLE_ID = 'tblClosedClosure';
 const CLOSED_BODY_ID = 'tblClosedClosureBody';
 const CLOSED_COST_TABLE_ID = 'tblClosedCosting';
 const CLOSED_COST_BODY_ID = 'tblClosedCostingBody';
+const REPORT_TABLE_ID = 'tblReport';
 
 const UPCOMING_PAGER_SVG = {
     first: '<path d="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z"></path>',
@@ -50,7 +51,7 @@ const page = {
     actions: [],
     plannedSpares: [{ itemKey: '', itemCode: '', itemName: '', plannedQty: '', action: '' }],
     spareLookupIndex: -1,
-    closureItems: [{ itemKey: '', itemCode: '', itemName: '', store: 'Main Store', stockOnHand: '', qtyUsed: '', unit: 'Nos' }],
+    closureItems: [{ itemKey: '', itemCode: '', itemName: '', store: '', stockOnHand: '', qtyUsed: '', unit: 'Nos' }],
     closureItemLookupIndex: -1,
     sentOutItems: [],
     sentOutItemLookupIndex: -1,
@@ -110,12 +111,14 @@ const page = {
     activeScheduleRaiseRow: null,
     closureStores: [],
     sentOutVendors: [],
+    sentOutDispositionOptions: null,
     glExpenseAccounts: [],
     approvedByOptions: []
 };
 
 const MR_RAISED_SCHEDULE_STORAGE = 'mrMaintenanceRaisedSchedule';
 const MR_PAGE_STATE_STORAGE = 'mrMaintenancePageState_v1';
+const MR_REPORT_COST_CACHE = 'mrMaintenanceReportCostCache_v1';
 
 mountFieldSize();
 
@@ -143,9 +146,31 @@ function saveMaintenancePageState() {
             masterCode: parseIntOr0(page.masterCode),
             requestNo: requestNo,
             closureReferenceLocked: !!page.closureReferenceLocked,
-            closureAccessGranted: !!page.closureAccessGranted
+            closureAccessGranted: !!page.closureAccessGranted,
+            scheduleWindow: valueOf('ddlScheduleWindow'),
+            scheduleMachine: valueOf('ddlScheduleMachine'),
+            scheduleType: valueOf('ddlScheduleType'),
+            schedulePriority: valueOf('ddlSchedulePriority'),
+            schedulePage: parseIntOr0(page.schedulePage) || 1
         }));
     } catch (error) { /* ignore quota / privacy */ }
+}
+
+function restoreScheduleFiltersFromSavedState(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    const windowSelect = document.getElementById('ddlScheduleWindow');
+    if (windowSelect && saved.scheduleWindow != null && saved.scheduleWindow !== '') {
+        const token = String(saved.scheduleWindow);
+        if (Array.from(windowSelect.options).some(function (o) { return o.value === token; })) {
+            windowSelect.value = token;
+        }
+    }
+    if (saved.schedulePage > 0) page.schedulePage = parseIntOr0(saved.schedulePage) || 1;
+    restoreScheduleFilterSelects({
+        machine: saved.scheduleMachine || '',
+        type: saved.scheduleType || '',
+        priority: saved.schedulePriority || ''
+    });
 }
 
 function clearMaintenancePageState() {
@@ -233,7 +258,25 @@ function restoreMaintenancePageAfterInit() {
         }
         return;
     }
+    if (saved.afterCostPost) {
+        clearMaintenanceAfterCostPostFlag();
+        showTab('report');
+        loadOpenRequests(true);
+        loadClosedClosureRequests(true);
+        loadClosedCostingRequests(true);
+        return;
+    }
+    restoreScheduleFiltersFromSavedState(saved);
     showTab(savedTab);
+}
+
+function clearMaintenanceAfterCostPostFlag() {
+    try {
+        const saved = readMaintenancePageState();
+        if (!saved.afterCostPost) return;
+        delete saved.afterCostPost;
+        sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(saved));
+    } catch (error) { /* ignore */ }
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -251,13 +294,25 @@ document.addEventListener('DOMContentLoaded', function () {
     loadOpenRequests();
     renderPlannedSpares();
     updateClosureTabAccessUI();
+    page._mrInitComplete = true;
 });
 
 window.addEventListener('pageshow', function (event) {
     resetMaintenancePageBusyFlags();
+    if (!page._mrInitComplete) return;
     if (event.persisted) {
-        reloadActiveMaintenanceTabData();
-        loadOpenRequests();
+        const saved = readMaintenancePageState();
+        restoreScheduleFiltersFromSavedState(saved);
+        restoreMaintenancePageAfterInit();
+        return;
+    }
+});
+
+window.addEventListener('load', function () {
+    if ((page.tab || 'schedule') !== 'schedule') return;
+    ensureUpcomingTableColumnLayout();
+    if (!scheduleDatasetRows().length && !page.scheduleLocateBusy) {
+        locateUpcomingSchedule(undefined, { force: true });
     }
 });
 
@@ -326,7 +381,10 @@ function mountFieldSize() {
         '#mrModule #tblSentOut { min-width: 0 !important; width: 100% !important; }',
         '#mrModule #tblSentOut thead th { white-space: normal !important; font-size: 10px !important; padding: 6px 4px !important; text-align: center !important; }',
         '#mrModule #tblSentOut tbody td { padding: 6px 4px !important; }',
-        '#mrModule #tblSentOut .mr-spare-field { height: 30px !important; min-height: 30px !important; font-size: 11.5px !important; padding: 0 6px !important; }',
+        '#mrModule #tblSentOut .mr-spare-field { height: 32px !important; min-height: 32px !important; font-size: 13px !important; line-height: 1.35 !important; padding: 0 8px !important; -webkit-font-smoothing: antialiased !important; }',
+        '#mrModule #tblSentOut select.mr-spare-field.is-placeholder { color: #6b7280 !important; font-weight: 500 !important; }',
+        '#mrModule #tblSentOut select.mr-spare-field:not(.is-placeholder) { color: #111827 !important; font-weight: 600 !important; }',
+        '#mrModule #tblSentOut select.mr-spare-field option { color: #111827 !important; font-size: 14px !important; font-weight: 600 !important; }',
         '#mrModule .mr-schedule-delete { display: inline-grid !important; place-items: center !important; width: 34px !important; height: 34px !important; margin: 0 auto !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: #e11d48 !important; color: #fff !important; cursor: pointer !important; }',
         '#mrModule .mr-schedule-delete svg { display: block !important; width: 16px !important; height: 16px !important; }',
         '#mrModule #paginator-tblUpcoming.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; }',
@@ -349,7 +407,7 @@ function mountFieldSize() {
         '#mrModule #paginator-tblOpenRequests .mr-pager-btn { width: 26px !important; height: 26px !important; flex-shrink: 0 !important; border-radius: 5px !important; }',
         '#panelOpen .mr-open-grid-shell > .mr-open-filters-bar.mr-filters { margin: 0 !important; margin-top: 0 !important; padding: 10px 12px 8px !important; }',
         '#panelOpen .mr-open-table-scroll.table-wrapper { min-height: 0 !important; margin: 0 !important; padding: 0 !important; }',
-        '#panelOpen #tblOpenRequests, #panelOpen #tblOpenRequestsHead { margin: 0 !important; }',
+        '#panelOpen #tblOpenRequests { margin: 0 !important; }',
         '#mrModule #paginator-tblClosedClosure.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; border-top: 1px solid #e8ecf1 !important; background: #fafbff !important; }',
         '#mrModule #paginator-tblClosedClosure.paginator button { margin: 0 !important; padding: 0 !important; }',
         '#mrModule #paginator-tblClosedClosure .mr-pager-bar { display: inline-flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; margin: 0 !important; width: auto !important; max-width: 100% !important; }',
@@ -373,6 +431,79 @@ function mountFieldSize() {
     document.body.appendChild(style);
 }
 
+function refreshBizsolTableColumnResize(tableId) {
+    if (typeof window.jQuery === 'undefined') return;
+    const $table = window.jQuery('#' + tableId);
+    if (!$table.length || !$table.hasClass('bizsol-col-expand')) return;
+    if (!window['columnWidthsReady_' + tableId]) {
+        if (typeof window.bizsolEnableManualColumnExpand === 'function') {
+            window.bizsolEnableManualColumnExpand(tableId);
+        } else if (typeof window.bizsolBindManualColumnExpand === 'function') {
+            window.bizsolBindManualColumnExpand(tableId);
+        }
+        return;
+    }
+    if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+        window.bizsolApplyManualColumnWidths(tableId);
+    }
+}
+
+function upcomingColumnWidthTotal(tableId) {
+    const widths = window['columnWidths_' + tableId];
+    if (!widths || typeof widths !== 'object') return 0;
+    return Object.keys(widths).reduce(function (sum, key) {
+        return sum + (parseInt(widths[key], 10) || 0);
+    }, 0);
+}
+
+function resetUpcomingColumnWidthSnapshotIfNeeded() {
+    const tableId = UPCOMING_TABLE_ID;
+    const panel = document.getElementById('panelSchedule');
+    if (!panel || panel.classList.contains('is-hidden')) return false;
+    const body = document.getElementById(UPCOMING_BODY_ID);
+    const hasRows = !!(body && body.querySelector('tr[data-row-key]'));
+    const ready = !!window['columnWidthsReady_' + tableId];
+    const total = upcomingColumnWidthTotal(tableId);
+    if (!hasRows) return false;
+    if (!ready || total < 360) {
+        delete window['columnWidthsReady_' + tableId];
+        delete window['columnWidths_' + tableId];
+        return true;
+    }
+    return false;
+}
+
+function ensureUpcomingTableColumnLayout() {
+    if (typeof window.jQuery === 'undefined') return;
+    resetUpcomingColumnWidthSnapshotIfNeeded();
+    const run = function () { refreshBizsolTableColumnResize(UPCOMING_TABLE_ID); };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { requestAnimationFrame(run); });
+    } else {
+        run();
+    }
+}
+
+function refreshUpcomingScheduleColumnResize() {
+    ensureUpcomingTableColumnLayout();
+}
+
+function refreshOpenRequestsColumnResize() {
+    refreshBizsolTableColumnResize(OPEN_TABLE_ID);
+}
+
+function refreshClosedClosureColumnResize() {
+    refreshBizsolTableColumnResize(CLOSED_TABLE_ID);
+}
+
+function refreshClosedCostingColumnResize() {
+    refreshBizsolTableColumnResize(CLOSED_COST_TABLE_ID);
+}
+
+function refreshReportColumnResize() {
+    refreshBizsolTableColumnResize(REPORT_TABLE_ID);
+}
+
 function bindPage() {
     document.querySelectorAll('.mr-tab').forEach(function (button) {
         button.addEventListener('click', function () {
@@ -385,23 +516,36 @@ function bindPage() {
         });
     });
     const scheduleWindow = document.getElementById('ddlScheduleWindow');
-    if (scheduleWindow) scheduleWindow.addEventListener('change', renderScheduleFromFilter);
+    if (scheduleWindow) scheduleWindow.addEventListener('change', function () {
+        page.schedulePage = 1;
+        renderScheduleFromFilter();
+        saveMaintenancePageState();
+    });
     const scheduleType = document.getElementById('ddlScheduleType');
-    if (scheduleType) scheduleType.addEventListener('change', renderScheduleFromFilter);
+    if (scheduleType) scheduleType.addEventListener('change', function () {
+        page.schedulePage = 1;
+        renderScheduleFromFilter();
+        saveMaintenancePageState();
+    });
     const schedulePriority = document.getElementById('ddlSchedulePriority');
-    if (schedulePriority) schedulePriority.addEventListener('change', renderScheduleFromFilter);
+    if (schedulePriority) schedulePriority.addEventListener('change', function () {
+        page.schedulePage = 1;
+        renderScheduleFromFilter();
+        saveMaintenancePageState();
+    });
     const scheduleMachine = document.getElementById('ddlScheduleMachine');
     if (scheduleMachine) {
         scheduleMachine.addEventListener('change', function () {
             page.schedulePage = 1;
             renderScheduleFromFilter();
+            saveMaintenancePageState();
         });
     }
     const btnLocateSchedule = document.getElementById('btnLocateUpcomingSchedule');
     if (btnLocateSchedule) {
         btnLocateSchedule.addEventListener('click', function () {
             const machineEl = document.getElementById('ddlScheduleMachine');
-            locateUpcomingSchedule(machineEl ? parseIntOr0(machineEl.value) : 0);
+            locateUpcomingSchedule(machineEl ? parseIntOr0(machineEl.value) : 0, { force: true });
         });
     }
     const reviewOverdue = document.getElementById('btnReviewOverdue');
@@ -421,6 +565,11 @@ function bindPage() {
         if (overdue.length) raiseRequestFromScheduleRow(overdue[0]);
         else showTab('request');
     });
+    refreshUpcomingScheduleColumnResize();
+    refreshOpenRequestsColumnResize();
+    refreshClosedClosureColumnResize();
+    refreshClosedCostingColumnResize();
+    refreshReportColumnResize();
     const upcomingBody = document.getElementById('tblUpcomingBody');
     if (upcomingBody) upcomingBody.addEventListener('click', function (event) {
         const button = event.target.closest('.mr-raise');
@@ -569,6 +718,8 @@ function bindPage() {
     }
     bindDateField('txtReportFrom', 'txtReportFromNative');
     bindDateField('txtReportTo', 'txtReportToNative');
+    bindReportDateReload('txtReportFrom', 'txtReportFromNative');
+    bindReportDateReload('txtReportTo', 'txtReportToNative');
 
     const btnRequestBack = document.getElementById('btnRequestBack');
     if (btnRequestBack) {
@@ -613,6 +764,7 @@ function bindPage() {
             if (event.target.classList.contains('mr-item-store')) {
                 item.store = event.target.value;
                 page.spareStockQtyCacheKey = '';
+                event.target.classList.toggle('is-placeholder', !event.target.value);
             }
             if (event.target.classList.contains('mr-item-uom')) {
                 const opt = event.target.options[event.target.selectedIndex];
@@ -700,9 +852,15 @@ function bindPage() {
         panelClosure.addEventListener('change', function (event) {
             const item = sentOutItemAt(event.target);
             if (item) {
-                if (event.target.classList.contains('mr-sent-disposition')) item.disposition = event.target.value;
+                if (event.target.classList.contains('mr-sent-disposition')) {
+                    item.disposition = event.target.value;
+                    event.target.classList.toggle('is-placeholder', !event.target.value);
+                }
                 if (event.target.classList.contains('mr-sent-returnable')) item.returnable = event.target.value;
-                if (event.target.classList.contains('mr-sent-vendor')) item.sentToVendor = event.target.value;
+                if (event.target.classList.contains('mr-sent-vendor')) {
+                    item.sentToVendor = event.target.value;
+                    event.target.classList.toggle('is-placeholder', !event.target.value);
+                }
             }
             if (event.target.classList.contains('mr-sent-date-native')) {
                 const sent = sentOutItemAt(event.target);
@@ -782,9 +940,17 @@ function bindPage() {
         });
     }
     document.getElementById('btnShowReport').addEventListener('click', loadReport);
+    const btnReportCsv = document.getElementById('btnReportExportCsv');
+    if (btnReportCsv) btnReportCsv.addEventListener('click', exportReportCsv);
+    const btnReportPrint = document.getElementById('btnReportPrint');
+    if (btnReportPrint) btnReportPrint.addEventListener('click', function () { window.print(); });
+    const ddlReportGroupBy = document.getElementById('ddlReportGroupBy');
+    if (ddlReportGroupBy) ddlReportGroupBy.addEventListener('change', loadReport);
+    const ddlReportMachine = document.getElementById('ddlReportMachine');
+    if (ddlReportMachine) ddlReportMachine.addEventListener('change', loadReport);
     if (document.getElementById('txtActualStartNative')) {
-        bindDateTimeField('txtActualStart', 'txtActualStartNative');
-        bindDateTimeField('txtActualEnd', 'txtActualEndNative');
+        bindDateTimeField('txtActualStart', 'txtActualStartNative', { fullPick: true });
+        bindDateTimeField('txtActualEnd', 'txtActualEndNative', { fullPick: true });
     }
 
     ['txtLabourRate', 'txtVendorCharge', 'txtMiscCharge'].forEach(function (id) {
@@ -864,8 +1030,20 @@ function updateClosureTabAccessUI() {
     btn.title = mayEnter ? '' : 'Use Open Requests → Close → on a row first';
 }
 
+function scrollMaintenanceActiveTabIntoView() {
+    const nav = document.querySelector('#mrModule .mr-tabs');
+    const active = nav ? nav.querySelector('.mr-tab.is-active') : null;
+    if (!active || typeof active.scrollIntoView !== 'function') return;
+    try {
+        active.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    } catch (e) {
+        active.scrollIntoView(false);
+    }
+}
+
 function showTab(tab, options) {
     options = options || {};
+    const skipScheduleLocate = !!options.skipScheduleLocate;
     const previousTab = page.tab;
     if (tab === 'schedule' && !document.getElementById('panelSchedule')) tab = 'request';
     if (options.fromCloseButton || options.fromClosedClosureView) {
@@ -894,7 +1072,7 @@ function showTab(tab, options) {
     if (tab === 'closure' && page.masterCode > 0) refreshClosureReferenceFromState();
     if (tab === 'costing') renderCostSheet();
     if (tab === 'report') loadReport();
-    if (tab === 'schedule') locateUpcomingSchedule();
+    if (tab === 'schedule' && !skipScheduleLocate) locateUpcomingSchedule();
     if (tab === 'open') loadOpenRequests();
     if (tab === 'closedClosure') loadClosedClosureRequests();
     if (tab === 'closedCosting') loadClosedCostingRequests();
@@ -908,6 +1086,7 @@ function showTab(tab, options) {
         }
     }
     updateClosureTabAccessUI();
+    window.requestAnimationFrame(scrollMaintenanceActiveTabIntoView);
     saveMaintenancePageState();
 }
 
@@ -921,6 +1100,36 @@ function refreshRequestPanelUI() {
 function scheduleDays(row) {
     const value = Number(row && row.dueDays);
     return isFinite(value) ? value : 9999;
+}
+
+function upcomingScheduleCreatedOnTime(row) {
+    if (!row) return 0;
+    const raw = row.createdOn != null ? row.createdOn : row.CreatedOn;
+    if (raw instanceof Date) {
+        const t = raw.getTime();
+        return isNaN(t) ? 0 : t;
+    }
+    const text = String(raw || '').trim();
+    if (!text) {
+        const txCode = parseIntOr0(row.scheduleTransactionCode);
+        return txCode > 0 ? txCode : 0;
+    }
+    const parsed = parseAnyDateTime(text) || parseApiDate(text);
+    if (parsed && !isNaN(parsed.getTime())) return parsed.getTime();
+    const fallback = new Date(text);
+    return isNaN(fallback.getTime()) ? 0 : fallback.getTime();
+}
+
+function compareUpcomingScheduleRows(a, b) {
+    const createdDiff = upcomingScheduleCreatedOnTime(b) - upcomingScheduleCreatedOnTime(a);
+    if (createdDiff !== 0) return createdDiff;
+    const txDiff = parseIntOr0(b.scheduleTransactionCode) - parseIntOr0(a.scheduleTransactionCode);
+    if (txDiff !== 0) return txDiff;
+    return scheduleDays(a) - scheduleDays(b);
+}
+
+function sortUpcomingScheduleRows(rows) {
+    return (rows || []).slice().sort(compareUpcomingScheduleRows);
 }
 
 function scheduleDatasetRows() {
@@ -979,7 +1188,11 @@ function scheduleVisible(row) {
     if (windowValue === 'all' && days > 30) return false;
     if (!scheduleRowMatchesMachine(row, machine)) return false;
     if (type && String(row.plan || '').trim() !== String(type).trim()) return false;
-    if (priority && String(row.priority || '').trim() !== String(priority).trim()) return false;
+    if (priority) {
+        const rowPri = String(row.priority || '').trim().toLowerCase();
+        const filterPri = String(priority).trim().toLowerCase();
+        if (rowPri !== filterPri) return false;
+    }
     return true;
 }
 
@@ -1613,6 +1826,7 @@ function mapUpcomingLocateRow(item, index) {
         priority: scheduleField(item, ['Priority', 'priority']) || priorityFromDueDays(dueDays),
         scheduleCode: scheduleCode,
         scheduleTransactionCode: txCode,
+        createdOn: scheduleField(item, ['CreatedOn', 'createdOn']),
         rowKey: [scheduleCode, txCode, typeCode, machineCode, index].join('-'),
         isRaised: scheduleRowRaisedFromApiItem(item)
     };
@@ -1780,8 +1994,10 @@ function isValidUpcomingRow(row) {
 }
 
 /** Upcoming Schedule tab — locate via Maintenance Request API only. */
-function locateUpcomingSchedule(machineMaster_Code) {
-    if (page.scheduleLocateBusy) return;
+function locateUpcomingSchedule(machineMaster_Code, options) {
+    options = options || {};
+    if (page.scheduleLocateBusy && !options.force) return;
+    if (options.force) page.scheduleLocateBusy = false;
     page.schedulePage = 1;
     page.scheduleLocateBusy = true;
     page.scheduleMastersByMachine = {};
@@ -1795,10 +2011,10 @@ function locateUpcomingSchedule(machineMaster_Code) {
     MaintenanceRequestService.GetUpcomingScheduleLocate(machineCode)
         .then(function (response) {
             const list = asList(response);
-            page.upcoming = list.map(mapUpcomingLocateRow).filter(isValidUpcomingRow);
+            page.upcoming = sortUpcomingScheduleRows(list.map(mapUpcomingLocateRow).filter(isValidUpcomingRow));
             applyRaisedFlagsToScheduleRows(page.upcoming);
             applyRaisedFromOpenRequestsToSchedule();
-            page.upcomingSource = page.upcoming.slice();
+            page.upcomingSource = sortUpcomingScheduleRows(page.upcoming.slice());
             page.scheduleFilterCount = 0;
             if (!page.upcoming.length && list.length > 0) {
                 toastr.warning('Schedule data returned but could not be mapped. Check procedure column names.');
@@ -1826,7 +2042,7 @@ function locateUpcomingSchedule(machineMaster_Code) {
 
 function findUpcomingRowByKey(key) {
     if (!key) return null;
-    const dataset = scheduleDatasetRows().slice().sort(function (a, b) { return scheduleDays(a) - scheduleDays(b); });
+    const dataset = sortUpcomingScheduleRows(scheduleDatasetRows());
     for (let index = 0; index < dataset.length; index++) {
         const row = dataset[index];
         if (scheduleRowKey(row, index) === key || String(row.rowKey || '') === key) return row;
@@ -2047,11 +2263,26 @@ function partitionMaintenanceRequestRows(rows) {
     return { master: master, checkLists: checkLists, itemLists: itemLists };
 }
 
-function mergeNormalizedDetailParts(master, checkLists, itemLists) {
+function isMaintenanceRequestCostingRow(row) {
+    if (!row || typeof row !== 'object') return false;
+    if (isMaintenanceRequestMasterRow(row)) return false;
+    if (isMaintenanceRequestCheckListRow(row)) return false;
+    if (isMaintenanceRequestItemListRow(row)) return false;
+    if (parseIntOr0(scheduleField(row, ['MaintenanceRequestMaster_Code', 'maintenanceRequestMaster_Code'])) <= 0) return false;
+    return scheduleField(row, [
+        'ApprovedBy', 'approvedBy', 'CostingStatus', 'costingStatus',
+        'TotalCost', 'totalCost', 'LabourCost', 'labourCost', 'PartsCost', 'partsCost',
+        'GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount',
+        'CostCentre', 'costCentre'
+    ]) != null;
+}
+
+function mergeNormalizedDetailParts(master, checkLists, itemLists, costing) {
     let m = asList(master);
     let c = asList(checkLists);
     let i = asList(itemLists);
-    if (m.length > 1 && !i.length && !c.length) {
+    let cost = asList(costing);
+    if (m.length > 1 && !i.length && !c.length && !cost.length) {
         const split = partitionMaintenanceRequestRows(m);
         if (split.master.length || split.itemLists.length || split.checkLists.length) {
             m = split.master.length ? split.master : m.slice(0, 1);
@@ -2059,15 +2290,15 @@ function mergeNormalizedDetailParts(master, checkLists, itemLists) {
             i = i.concat(split.itemLists);
         }
     }
-    return { master: m, checkLists: c, itemLists: i };
+    return { master: m, checkLists: c, itemLists: i, costing: cost };
 }
 
-/** Normalizes Locate / GetByCode API shapes to { master, checkLists, itemLists }. */
+/** Normalizes Locate / GetByCode API shapes to { master, checkLists, itemLists, costing }. */
 function normalizeMaintenanceRequestDetail(response) {
-    if (!response) return { master: [], checkLists: [], itemLists: [] };
+    if (!response) return { master: [], checkLists: [], itemLists: [], costing: [] };
     if (Array.isArray(response)) {
         if (response.length && Array.isArray(response[0])) {
-            return mergeNormalizedDetailParts(response[0], response[1], response[2]);
+            return mergeNormalizedDetailParts(response[0], response[1], response[2], response[3]);
         }
         const partitioned = partitionMaintenanceRequestRows(response);
         if (partitioned.master.length || partitioned.itemLists.length || partitioned.checkLists.length) {
@@ -2076,9 +2307,9 @@ function normalizeMaintenanceRequestDetail(response) {
         if (response.length === 1 && response[0] && typeof response[0] === 'object') {
             return normalizeMaintenanceRequestDetail(response[0]);
         }
-        return mergeNormalizedDetailParts(response, [], []);
+        return mergeNormalizedDetailParts(response, [], [], []);
     }
-    if (typeof response !== 'object') return { master: [], checkLists: [], itemLists: [] };
+    if (typeof response !== 'object') return { master: [], checkLists: [], itemLists: [], costing: [] };
 
     const master = asList(response.Master || response.master);
     const checkLists = scheduleDetailList(response, [
@@ -2088,26 +2319,55 @@ function normalizeMaintenanceRequestDetail(response) {
         'itemLists', 'ItemLists', 'ItemListDetails', 'itemListDetails',
         'MaintenanceRequestItemListDetails', 'maintenanceRequestItemListDetails'
     ]);
+    const costing = scheduleDetailList(response, [
+        'costing', 'Costing', 'MaintenanceRequestCosting', 'maintenanceRequestCosting'
+    ]);
 
-    if (master.length || checkLists.length || itemLists.length) {
-        return mergeNormalizedDetailParts(master, checkLists, itemLists);
+    if (master.length || checkLists.length || itemLists.length || costing.length) {
+        return mergeNormalizedDetailParts(master, checkLists, itemLists, costing);
     }
 
     const t0 = asList(response.Table || response.table);
     const t1 = asList(response.Table1 || response.table1);
     const t2 = asList(response.Table2 || response.table2);
-    if (t0.length || t1.length || t2.length) {
-        return { master: t0, checkLists: t1, itemLists: t2 };
+    const t3 = asList(response.Table3 || response.table3);
+    if (t0.length || t1.length || t2.length || t3.length) {
+        return mergeNormalizedDetailParts(t0, t1, t2, t3);
     }
 
     const flat = listFromApiResponse(response);
     if (flat.length && flat[0] && typeof flat[0] === 'object') {
         const row = flat[0];
         if (scheduleField(row, ['RequestNo', 'requestNo', 'Code', 'code'])) {
-            return { master: flat, checkLists: [], itemLists: [] };
+            return { master: flat, checkLists: [], itemLists: [], costing: [] };
         }
     }
-    return { master: [], checkLists: [], itemLists: [] };
+    return { master: [], checkLists: [], itemLists: [], costing: [] };
+}
+
+function applyLoadedCostingRow(costRow) {
+    if (!costRow || typeof costRow !== 'object') {
+        page.loadedCosting = null;
+        return;
+    }
+    page.loadedCosting = costRow;
+    const centre = scheduleField(costRow, ['CostCentre', 'costCentre']);
+    if (centre) selectOptionByValue('ddlCostCentre', centre);
+    const manHours = scheduleField(costRow, ['ManHours', 'manHours']);
+    if (manHours != null && manHours !== '') {
+        const mh = document.getElementById('txtCostManHours');
+        if (mh) mh.value = String(manHours);
+    }
+    const labourRate = scheduleField(costRow, ['LabourRate', 'labourRate']);
+    if (labourRate != null && labourRate !== '') {
+        const lr = document.getElementById('txtLabourRate');
+        if (lr) lr.value = String(labourRate);
+    }
+    const empCode = scheduleField(costRow, ['EmployeeMaster_Code', 'employeeMaster_Code', 'Employeemaster_Code']);
+    const approvedBy = empCode || scheduleField(costRow, ['ApprovedBy', 'approvedBy']);
+    if (approvedBy) renderApprovedBySelect(String(approvedBy));
+    const gl = scheduleField(costRow, ['GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount']);
+    if (gl) renderGlAccountSelect(String(gl));
 }
 
 function formatClosureMachineLabel(master) {
@@ -2256,13 +2516,82 @@ function checklistLabelForCode(code) {
 function applyScheduleTargetFromRow(row) {
     const due = parseApiDate(row && row.nextDue);
     if (!due) return;
+    const target = new Date(due.getTime());
+    target.setHours(17, 0, 0, 0);
+    setDateTimeFieldsFromAny('txtTargetOn', 'txtTargetOnNative', target);
+}
+
+function defaultTargetCompletionDateTime() {
+    const anchor = new Date();
+    anchor.setDate(anchor.getDate() + 7);
+    anchor.setHours(17, 0, 0, 0);
+    return anchor;
+}
+
+function ensureTargetCompletionDateTime() {
+    const text = document.getElementById('txtTargetOn');
     const native = document.getElementById('txtTargetOnNative');
-    if (!native) return;
-    const y = due.getFullYear();
-    const m = String(due.getMonth() + 1).padStart(2, '0');
-    const d = String(due.getDate()).padStart(2, '0');
-    native.value = y + '-' + m + '-' + d + 'T17:00';
-    native.dispatchEvent(new Event('change', { bubbles: true }));
+    if (!text || !native) return;
+    if (String(text.value || '').trim() || String(native.value || '').trim()) return;
+    setDateTimeFieldsFromAny('txtTargetOn', 'txtTargetOnNative', defaultTargetCompletionDateTime());
+}
+
+function closureActualDateTimeNowRounded() {
+    const now = new Date();
+    now.setSeconds(0, 0);
+    return now;
+}
+
+function ensureClosureActualDateTimeDefaults() {
+    const pairs = [
+        ['txtActualStart', 'txtActualStartNative'],
+        ['txtActualEnd', 'txtActualEndNative']
+    ];
+    let changed = false;
+    pairs.forEach(function (ids) {
+        const text = document.getElementById(ids[0]);
+        const native = document.getElementById(ids[1]);
+        if (!text || !native) return;
+        if (String(text.value || '').trim() || String(native.value || '').trim()) return;
+        setDateTimeFieldsFromAny(ids[0], ids[1], closureActualDateTimeNowRounded());
+        changed = true;
+    });
+    if (changed) paintDowntime();
+}
+
+function parseAnyDateTime(value) {
+    if (value == null || value === '') return null;
+    if (value instanceof Date) {
+        return isNaN(value.getTime()) ? null : new Date(value.getTime());
+    }
+    const text = String(value).trim();
+    if (!text) return null;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) {
+        const d = new Date(text);
+        if (!isNaN(d.getTime())) return d;
+    }
+    const spaced = parseDisplayDateTime(text);
+    if (spaced) return spaced;
+    const split = parseApiDateTime(text, '');
+    if (split) return split;
+    const d = new Date(text);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+function setDateTimeFieldsFromAny(textId, nativeId, value) {
+    const parsed = parseAnyDateTime(value);
+    if (!parsed) return;
+    const native = document.getElementById(nativeId);
+    const text = document.getElementById(textId);
+    if (native) native.value = toNativeDateTimeValue(parsed);
+    if (text) text.value = formatDisplayDateTime(parsed);
+}
+
+function toLocalDateTimeIsoString(date) {
+    if (!date || isNaN(date.getTime())) return null;
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate())
+        + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
 }
 
 function enrichRequestFromScheduleDetail(detail, row) {
@@ -2911,7 +3240,7 @@ function closedClosureRowHtml(row, options) {
         + '<td class="col-open-priority"><span class="mr-pri ' + tone + '"><i></i>' + esc(row.priority) + '</span></td>'
         + '<td class="col-open-status">' + statusCell + '</td>'
         + '<td class="col-open-target">' + esc(row.target) + '</td>'
-        + '<td class="col-open-action"><button type="button" class="mr-closed-view"'
+        + '<td class="col-open-action bizsol-action-cell"><button type="button" class="mr-closed-view"'
         + ' data-code="' + esc(row.code) + '"'
         + ' data-request-no="' + esc(row.requestNo) + '"'
         + ' data-machine="' + esc(openQueueMachineLabel(row)) + '"'
@@ -2940,7 +3269,7 @@ function renderClosedClosureRequests() {
     updateClosedPaginator(rows.length, pageNum, pageSize);
     const scrollHost = document.getElementById('mrClosedTableScroll');
     if (scrollHost) scrollHost.scrollTop = 0;
-    syncClosedTableHeaderGutter();
+    refreshClosedClosureColumnResize();
 }
 
 function renderClosedClosureFromFilter() {
@@ -3112,7 +3441,7 @@ function renderClosedCostingRequests() {
     updateClosedCostPaginator(rows.length, pageNum, pageSize);
     const scrollHost = document.getElementById('mrClosedCostTableScroll');
     if (scrollHost) scrollHost.scrollTop = 0;
-    syncClosedCostTableHeaderGutter();
+    refreshClosedCostingColumnResize();
 }
 
 function renderClosedCostingFromFilter() {
@@ -3143,7 +3472,7 @@ function renderOpenRequests() {
     updateOpenPaginator(rows.length, pageNum, pageSize);
     const scrollHost = document.getElementById('mrOpenTableScroll');
     if (scrollHost) scrollHost.scrollTop = 0;
-    syncOpenTableHeaderGutter();
+    refreshOpenRequestsColumnResize();
 }
 
 function openRequestRowHtml(row) {
@@ -3162,7 +3491,7 @@ function openRequestRowHtml(row) {
         + '<td class="col-open-priority"><span class="mr-pri ' + tone + '"><i></i>' + esc(row.priority) + '</span></td>'
         + '<td class="col-open-status">' + statusCell + '</td>'
         + '<td class="col-open-target">' + esc(row.target) + '</td>'
-        + '<td class="col-open-action"><button type="button" class="mr-open-close' + (row.canClose !== false ? '' : ' is-disabled') + '"'
+        + '<td class="col-open-action bizsol-action-cell"><button type="button" class="mr-open-close' + (row.canClose !== false ? '' : ' is-disabled') + '"'
         + (row.canClose !== false ? '' : ' disabled aria-disabled="true" title="Close is not available when status is Completed"')
         + ' data-code="' + esc(row.code) + '"'
         + ' data-request-no="' + esc(row.requestNo) + '"'
@@ -3245,6 +3574,7 @@ function resetClosureFormForEditLoad() {
     page.sentOutItems = [blankSentOutItem()];
     renderClosureItems();
     renderSentOutItems();
+    ensureClosureActualDateTimeDefaults();
 }
 
 function fetchMaintenanceRequestDetailForClosure(code, requestNo) {
@@ -3511,10 +3841,13 @@ function finishCostingLoadFromClosedRequest() {
     page.costItemsMasterCode = 0;
     syncCostItemsFromClosure();
     applyCostingDraftFieldsIfMatching();
+    if (page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
     const master = page.loadedMaster || {};
-    const savedApprover = scheduleField(master, ['ApprovedBy', 'approvedBy']);
+    const savedApprover = scheduleField(page.loadedCosting || {}, ['EmployeeMaster_Code', 'employeeMaster_Code', 'ApprovedBy', 'approvedBy'])
+        || scheduleField(master, ['ApprovedBy', 'approvedBy']);
     if (savedApprover && !valueOf('ddlApprovedBy')) renderApprovedBySelect(String(savedApprover));
-    const savedGl = scheduleField(master, ['GlAccount', 'glAccount', 'AccountMaster_Code', 'accountMaster_Code']);
+    const savedGl = scheduleField(page.loadedCosting || {}, ['GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount'])
+        || scheduleField(master, ['GlAccount', 'glAccount', 'AccountMaster_Code', 'accountMaster_Code']);
     if (savedGl && !valueOf('ddlGlAccount')) renderGlAccountSelect(String(savedGl));
     renderCostSheet();
     paintTotal();
@@ -3592,12 +3925,14 @@ function openRequestForClosure(code, queueHint) {
             applyClosureFieldsFromMaster(page.loadedMaster);
         }
         applyClosureDefaultsFromOpenRow(queue);
+        ensureClosureActualDateTimeDefaults();
     }).catch(function () {
         toastr.warning('Could not load full request detail; showing values from the open queue.');
         if (queue) {
             applyClosureReferenceFields(queue.requestNo, openQueueMachineLabel(queue), queue.problem, { lock: true });
             seedClosureEditFromOpenQueue(queue);
         }
+        ensureClosureActualDateTimeDefaults();
     });
 }
 
@@ -4015,7 +4350,7 @@ function upcomingScheduleRowHtml(row, rows) {
         + '<td class="col-next">' + esc(row.nextDue) + '</td>'
         + '<td class="col-due-in"><div class="mr-due-cell">' + dueMarkup(scheduleDays(row)) + dueUrgencyBar(scheduleDays(row)) + '</div></td>'
         + '<td class="col-priority"><span class="mr-pri ' + tone + '"><i></i>' + esc(row.priority) + '</span></td>'
-        + '<td class="col-schedule-action">' + upcomingScheduleActionHtml(row) + '</td>'
+        + '<td class="col-schedule-action bizsol-action-cell">' + upcomingScheduleActionHtml(row) + '</td>'
         + '</tr>';
 }
 
@@ -4051,6 +4386,10 @@ function fillScheduleFilters() {
     fillSelect('ddlScheduleType', types.map(function (item) { return { value: item, text: item }; }), 'All types');
     fillSelect('ddlSchedulePriority', priorities.map(function (item) { return { value: item, text: item }; }), 'All priorities');
     restoreScheduleFilterSelects(saved);
+    ['ddlScheduleMachine', 'ddlScheduleType', 'ddlSchedulePriority'].forEach(function (id) {
+        const select = document.getElementById(id);
+        if (select && !select.value) markPlaceholder(select);
+    });
 }
 
 function renderSchedule() {
@@ -4064,7 +4403,7 @@ function renderSchedule() {
     ensureUpcomingPaginator();
     const pageSizeEl = document.getElementById('pageSize-' + UPCOMING_TABLE_ID);
     if (pageSizeEl) page.schedulePageSize = parseIntOr0(pageSizeEl.value) || page.schedulePageSize || 10;
-    const rows = dataset.slice().sort(function (a, b) { return scheduleDays(a) - scheduleDays(b); });
+    const rows = sortUpcomingScheduleRows(dataset);
     const visible = rows.filter(scheduleVisible);
     page.scheduleFilteredTotal = visible.length;
     const kpiRows = dataset.slice();
@@ -4134,11 +4473,12 @@ function renderSchedule() {
     const pageRows = visible.slice(sliceStart, sliceStart + pageSize);
     body.innerHTML = pageRows.length
         ? pageRows.map(function (row) { return upcomingScheduleRowHtml(row, rows); }).join('')
-        : '<tr><td colspan="8">' + (page.scheduleLocateBusy ? 'Loading schedules…' : 'No schedules in this window. Ensure USP_WebAPI_MaintenanceRequest mode UpcomingScheduleLocate is deployed.') + '</td></tr>';
+        : '<tr class="mr-schedule-empty"><td colspan="8">' + (page.scheduleLocateBusy ? 'Loading schedules…' : 'No schedules in this window. Adjust filters or click Locate to reload.') + '</td></tr>';
     updateUpcomingPaginator(visible.length, pageNum, pageSize);
     const scrollHost = document.getElementById('mrScheduleTableScroll')
         || document.querySelector('#panelSchedule .mr-schedule-table-scroll');
     if (scrollHost) scrollHost.scrollTop = 0;
+    refreshUpcomingScheduleColumnResize();
 }
 
 function spareText(item, names) {
@@ -4801,6 +5141,7 @@ function showPlanSection() {
     if (breakdown) {
         document.getElementById('mrSectionDetails').classList.add('is-open');
         applyLoggedInReportedBy();
+        ensureTargetCompletionDateTime();
         hideSchedulePrefillBanner();
         return;
     }
@@ -4862,6 +5203,7 @@ function showDetailSection() {
     document.getElementById('mrMatchTitle').textContent = typeName + ' plan matched · ' + shortName;
     document.getElementById('mrMatchText').textContent = period + ' · checklist and planned spares for this period';
     applyMachineLocation();
+    ensureTargetCompletionDateTime();
 }
 
 function getUserDetailsRow() {
@@ -5011,7 +5353,7 @@ function syncTextDateTimeToNative(text, native) {
         native.value = '';
         return;
     }
-    const dt = parseDisplayDateTime(raw);
+    const dt = parseAnyDateTime(raw);
     if (dt) native.value = toNativeDateTimeValue(dt);
 }
 
@@ -5024,17 +5366,28 @@ function openNativeDateTimePicker(native) {
     native.click();
 }
 
-function bindDateTimeField(textId, nativeId) {
+function bindDateTimeField(textId, nativeId, options) {
+    options = options || {};
     const text = document.getElementById(textId);
     const native = document.getElementById(nativeId);
     if (!text || !native) return;
     const wrap = text.closest('.mr-date');
+    const fullPick = options.fullPick || (wrap && wrap.classList.contains('mr-date-fullpick'));
     if (wrap && !wrap.dataset.mrDateBound) {
         wrap.dataset.mrDateBound = '1';
         wrap.addEventListener('click', function (event) {
+            if (fullPick) {
+                if (event.target === native) return;
+                event.preventDefault();
+                openNativeDateTimePicker(native);
+                return;
+            }
             if (event.target === native || event.target === text) return;
             openNativeDateTimePicker(native);
         });
+    }
+    if (fullPick && !text.readOnly) {
+        text.readOnly = true;
     }
     native.addEventListener('change', function () {
         syncNativeDateTimeToText(text, native);
@@ -5052,7 +5405,25 @@ function bindDateTimeField(textId, nativeId) {
     });
     text.addEventListener('blur', function () {
         syncTextDateTimeToNative(text, native);
+        if (textId === 'txtTargetOn') normalizeTargetCompletionText(text, native);
     });
+    text.addEventListener('focus', function () {
+        if (textId === 'txtTargetOn') ensureTargetCompletionDateTime();
+    });
+}
+
+function normalizeTargetCompletionText(text, native) {
+    if (!text) return;
+    const raw = String(text.value || '').trim();
+    if (!raw) return;
+    const dt = parseAnyDateTime(raw);
+    if (!dt) {
+        text.classList.add('is-invalid');
+        return;
+    }
+    text.classList.remove('is-invalid');
+    if (native) native.value = toNativeDateTimeValue(dt);
+    text.value = formatDisplayDateTime(dt);
 }
 
 function bindIntegerNumericInput(input) {
@@ -5115,7 +5486,7 @@ function loadLookups() {
             return text ? { value: String(item.Code != null ? item.Code : text), text: String(text) } : null;
         }).filter(Boolean);
         fillSelect('ddlMachine', machines, '— Select machine —');
-        fillSelect('ddlReportMachine', machines, 'All machines');
+        fillSelect('ddlReportMachine', machines, 'All Machines');
         fillSelect('ddlOpenMachine', [{ value: '', text: 'All machines' }].concat(machines), 'All machines');
     }).catch(function () { });
 
@@ -5147,6 +5518,30 @@ function loadLookups() {
         fillSelect('ddlFailureCategory', categories, categories.length ? '— Select category —' : '— No category found —');
     }).catch(function () {
         fillSelect('ddlFailureCategory', [], '— No category found —');
+    });
+
+    MaintenanceRequestService.GetRootCauseList().then(function (response) {
+        const rootCauses = displayOptions(asList(response), [
+            'ClosureRootCause', 'RootCause', 'rootCause', 'Desp', 'DESP', 'Name', 'Value'
+        ], ['Code', 'ClosureRootCause', 'RootCause', 'Desp', 'Value']);
+        const pending = valueOf('ddlRootCause');
+        fillSelect('ddlRootCause', rootCauses, rootCauses.length ? '— Select root cause —' : '— No root cause found —');
+        if (pending) setSelectFieldValue('ddlRootCause', pending);
+    }).catch(function () {
+        fillSelect('ddlRootCause', [], '— No root cause found —');
+    });
+
+    MaintenanceRequestService.GetDispositionList().then(function (response) {
+        const dispositions = mapSentOutDispositionOptions(response);
+        page.sentOutDispositionOptions = dispositions.length ? dispositions : null;
+        if (page.tab === 'closure' || document.getElementById('tblSentOutBody')) {
+            renderSentOutItems();
+        }
+    }).catch(function () {
+        page.sentOutDispositionOptions = null;
+        if (page.tab === 'closure' || document.getElementById('tblSentOutBody')) {
+            renderSentOutItems();
+        }
     });
 
     MaintenanceRequestService.GetProductionLineStoppedList().then(function (response) {
@@ -5373,10 +5768,13 @@ function saveRequest(mode) {
         toastr.warning('Select who it is assigned to.');
         return;
     }
-    if (mode === 'Submit' && detailsReady() && !valueOf('txtTargetOn').trim()) {
+    const targetNative = document.getElementById('txtTargetOnNative');
+    const targetText = document.getElementById('txtTargetOn');
+    if (targetText && targetNative) normalizeTargetCompletionText(targetText, targetNative);
+    if (mode === 'Submit' && detailsReady() && !parseAnyDateTime(valueOf('txtTargetOn'))) {
         document.getElementById('mrSectionDetails').classList.add('is-open');
         invalidate('txtTargetOn');
-        toastr.warning('Enter the target completion.');
+        toastr.warning('Enter target completion as dd-mm-yyyy hh:mm (use the calendar icon).');
         return;
     }
 
@@ -5478,13 +5876,7 @@ function isoDateTimeFromYmd(ymd) {
 }
 
 function setDateTimeFieldsFromIso(textId, nativeId, iso) {
-    if (!iso) return;
-    const parsed = new Date(iso);
-    if (isNaN(parsed.getTime())) return;
-    const native = document.getElementById(nativeId);
-    const text = document.getElementById(textId);
-    if (native) native.value = toNativeDateTimeValue(parsed);
-    if (text) text.value = formatDisplayDateTime(parsed);
+    setDateTimeFieldsFromAny(textId, nativeId, iso);
 }
 
 function setSelectFieldValue(selectId, value) {
@@ -5689,7 +6081,7 @@ function sentOutRowFromRepairableConsumedRow(row) {
         itemCode: String(row.itemCode || ''),
         partName: String(row.itemName || row.itemCode || ''),
         serialTag: '',
-        disposition: 'Sent out for repair',
+        disposition: '',
         sentToVendor: '',
         gatePassNo: '',
         sentDate: '',
@@ -5769,7 +6161,7 @@ function closureConsumedRowFromItemListItem(item, detailCode, itemMasterCode, qt
         itemKey: itemMasterCode ? String(itemMasterCode) : '',
         itemCode: String(scheduleField(item, ['ItemCode', 'itemCode']) || ''),
         itemName: String(scheduleField(item, ['ItemName', 'itemName']) || ''),
-        store: String(scheduleField(item, ['GodownMaster_Code', 'godownMaster_Code', 'Store']) || 'Main Store'),
+        store: String(scheduleField(item, ['GodownMaster_Code', 'godownMaster_Code', 'Store']) || ''),
         stockOnHand: String(scheduleField(item, ['StockOnHand', 'stockOnHand']) || ''),
         qtyUsed: qtyUsed > 0 ? String(qtyUsed) : '',
         plannedQty: qty > 0 ? String(qty) : '',
@@ -5792,7 +6184,7 @@ function sentOutRowFromItemListItem(item, detailCode, itemMasterCode) {
         itemCode: code,
         partName: name || code,
         serialTag: serialTag && serialTag !== '0' ? serialTag : '',
-        disposition: disposition || 'Sent out for repair',
+        disposition: disposition,
         sentToVendor: String(scheduleField(item, ['AccountMaster_Code', 'accountMaster_Code']) || ''),
         gatePassNo: gatePass,
         sentDate: sentIso ? displayDate(String(sentIso).slice(0, 10)) : '',
@@ -5894,7 +6286,9 @@ function applyMaintenanceRequestDetail(detail) {
     }
     applyClosureFieldsFromMaster(master);
     page.closureCheckLists = normalized.checkLists;
+    page.loadedCosting = normalized.costing && normalized.costing.length ? normalized.costing[0] : null;
     if (normalized.itemLists.length) hydrateClosureGridsFromItems(normalized.itemLists);
+    if (page.tab === 'costing' && page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
 }
 
 function buildCheckListsForClosureSave(masterCode) {
@@ -6133,28 +6527,32 @@ function saveClosure(mode) {
     });
 }
 
-function refreshMaintenancePageAfterCostPost(successMessage) {
-    const masterCode = page.masterCode || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
-    const requestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
+function refreshMaintenancePageAfterCostPost(successMessage, totals, masterCode, requestNo) {
+    const code = parseIntOr0(masterCode) || page.masterCode
+        || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
+    const reqNo = String(requestNo || '').trim()
+        || valueOf('txtCostRequestNo').trim()
+        || valueOf('txtClosureRequestNo').trim();
+    rememberPostedCostForReport(code, reqNo, totals || paintTotal());
     page.costing = null;
-    page.masterCode = 0;
     page.closureAccessGranted = false;
     page.closureReferenceLocked = false;
     try {
         sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify({
-            tab: 'closedCosting',
-            masterCode: masterCode,
-            requestNo: requestNo,
-            highlightClosedCostCode: masterCode,
+            tab: 'report',
+            masterCode: code,
+            requestNo: reqNo,
             afterCostPost: true,
             closureReferenceLocked: false,
             closureAccessGranted: false
         }));
     } catch (error) { /* ignore quota / privacy */ }
-    toastr.success(successMessage || 'Cost posted. Opening ClosedCosting.');
-    window.setTimeout(function () {
-        window.location.reload();
-    }, 650);
+    toastr.success(successMessage || 'Cost posted to ledger. Opening Reports.');
+    showTab('report');
+    loadReport();
+    loadOpenRequests(true);
+    loadClosedClosureRequests(true);
+    loadClosedCostingRequests(true);
 }
 
 function buildCostingItemListRows(masterCode) {
@@ -6304,6 +6702,18 @@ function renderApprovedBySelect(selectedValue) {
     markPlaceholder(select);
 }
 
+function costingApprovedByEmployeeCode() {
+    const raw = parseIntOr0(valueOf('ddlApprovedBy'));
+    if (raw > 0) return raw;
+    const text = String(selectedText('ddlApprovedBy') || '').trim();
+    if (!text) return 0;
+    const list = approvedBySelectOptions();
+    const byText = list.find(function (opt) {
+        return String(opt.text || '').trim().toLowerCase() === text.toLowerCase();
+    });
+    return byText ? parseIntOr0(byText.value) : 0;
+}
+
 function costingApprovedByValue() {
     const text = String(selectedText('ddlApprovedBy') || '').trim();
     if (text) return text;
@@ -6311,6 +6721,13 @@ function costingApprovedByValue() {
     const list = approvedBySelectOptions();
     const byValue = list.find(function (opt) { return opt.value === raw; });
     return byValue ? String(byValue.text).trim() : raw;
+}
+
+/** TVP ApprovedBy: employee Code as string for dbo.MaintenanceRequestCosting.EmployeeMaster_Code mapping. */
+function costingApprovedByTvpValue() {
+    const code = costingApprovedByEmployeeCode();
+    if (code > 0) return String(code);
+    return costingApprovedByValue();
 }
 
 function costingGlAccountValue() {
@@ -6328,7 +6745,9 @@ function costingGlAccountValue() {
 function buildCostingSavePayload(mode, totals) {
     const masterCode = page.masterCode || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
     const requestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
-    const approvedBy = costingApprovedByValue();
+    const approvedByName = costingApprovedByValue();
+    const approvedByCode = costingApprovedByEmployeeCode();
+    const approvedByTvp = costingApprovedByTvpValue();
     const summary = totals || paintTotal();
     const costingStatus = mode === 'Post' ? 'COSTED' : 'DRAFT';
     const glAccount = costingGlAccountValue();
@@ -6349,8 +6768,10 @@ function buildCostingSavePayload(mode, totals) {
             partsCost: summary.parts,
             totalCost: summary.total,
             glAccount: glAccount,
-            approvedBy: approvedBy,
-            costingStatus: costingStatus
+            approvedBy: approvedByTvp,
+            employeeMaster_Code: approvedByCode,
+            costingStatus: costingStatus,
+            approvedByName: approvedByName
         }]
     };
 }
@@ -6359,13 +6780,14 @@ function saveCosting(mode) {
     copyRequestLink();
     const totals = paintTotal();
     const approvedBy = costingApprovedByValue();
+    const approvedByCode = costingApprovedByEmployeeCode();
     clearInvalid();
     const requestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
     if (!page.masterCode && !requestNo) {
         toastr.warning('Open a closed request in Costing (Finance) before saving.');
         return;
     }
-    if (mode === 'Post' && !approvedBy) {
+    if (mode === 'Post' && !approvedByCode && !approvedBy) {
         invalidate('ddlApprovedBy');
         toastr.warning('Select who approved the cost.');
         return;
@@ -6395,6 +6817,7 @@ function saveCosting(mode) {
         LabourRate: valueOf('txtLabourRate'),
         GlAccount: payload.costing[0].glAccount,
         ApprovedBy: approvedBy,
+        EmployeeMaster_Code: approvedByCode,
         Items: readCostItems(),
         Status: mode === 'Post' ? 'COSTED' : 'DRAFT',
         SaveMode: mode
@@ -6414,7 +6837,10 @@ function saveCosting(mode) {
             return;
         }
         if (mode === 'Post') {
-            refreshMaintenancePageAfterCostPost(msg);
+            const postedTotals = paintTotal();
+            const postedMasterCode = page.masterCode || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
+            const postedRequestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
+            refreshMaintenancePageAfterCostPost(msg, postedTotals, postedMasterCode, postedRequestNo);
             return;
         }
         saveMaintenancePageState();
@@ -6435,93 +6861,922 @@ function saveCosting(mode) {
     });
 }
 
+function reportPayloadObject(value) {
+    if (!value || typeof value !== 'object') return {};
+    if (Array.isArray(value)) return value[0] && typeof value[0] === 'object' ? value[0] : {};
+    const listed = asList(value);
+    if (listed.length) return listed[0] || {};
+    return value;
+}
+
+function readReportCostCache() {
+    try {
+        const raw = localStorage.getItem(MR_REPORT_COST_CACHE)
+            || sessionStorage.getItem(MR_REPORT_COST_CACHE)
+            || '{}';
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (error) {
+        return {};
+    }
+}
+
+function writeReportCostCache(cache) {
+    const text = JSON.stringify(cache || {});
+    try {
+        localStorage.setItem(MR_REPORT_COST_CACHE, text);
+    } catch (error) { /* ignore */ }
+    try {
+        sessionStorage.setItem(MR_REPORT_COST_CACHE, text);
+    } catch (error) { /* ignore */ }
+}
+
+function rememberPostedCostForReport(masterCode, requestNo, totals) {
+    const cache = readReportCostCache();
+    const vendor = num(totals && totals.vendor);
+    const misc = num(totals && totals.other);
+    const entry = {
+        parts: num(totals && totals.parts),
+        labour: num(totals && totals.labour),
+        vendor: vendor,
+        misc: misc,
+        other: vendor + misc,
+        total: num(totals && totals.total),
+        costingStatus: 'COSTED'
+    };
+    const reqKey = String(requestNo || '').trim().toUpperCase();
+    const code = parseIntOr0(masterCode);
+    if (reqKey) cache[reqKey] = entry;
+    if (code > 0) cache['c:' + code] = entry;
+    writeReportCostCache(cache);
+}
+
+function maintenanceListItemHasCostFigures(item) {
+    const parts = num(scheduleField(item, ['PartsCost', 'partsCost']));
+    const labour = num(scheduleField(item, ['LabourCost', 'labourCost']));
+    const total = num(scheduleField(item, ['TotalCost', 'totalCost']));
+    const vendor = num(scheduleField(item, ['VendorAmcCharge', 'vendorAmcCharge', 'VendorCharge', 'vendorCharge']));
+    const misc = num(scheduleField(item, ['OtherMiscCharge', 'otherMiscCharge', 'MiscCharge', 'miscCharge']));
+    return parts > 0 || labour > 0 || vendor > 0 || misc > 0 || total > 0;
+}
+
+function applyReportCostCacheToList(list) {
+    const cache = readReportCostCache();
+    if (!cache || !Object.keys(cache).length) return list || [];
+    return (list || []).map(function (item) {
+        if (!item || maintenanceListItemHasCostFigures(item)) return item;
+        const req = String(scheduleField(item, ['RequestNo', 'requestNo']) || '').trim().toUpperCase();
+        const code = parseIntOr0(scheduleField(item, ['Code', 'code']));
+        const hit = (req && cache[req]) || (code > 0 && cache['c:' + code]);
+        if (!hit) return item;
+        return mergeCostingRecordIntoListItem(item, {
+            PartsCost: hit.parts,
+            LabourCost: hit.labour,
+            VendorAmcCharge: hit.vendor,
+            OtherMiscCharge: hit.misc,
+            TotalCost: hit.total,
+            CostingStatus: hit.costingStatus || 'COSTED'
+        });
+    });
+}
+
+function mergeCostingRecordIntoListItem(item, costRow) {
+    if (!item) return item;
+    if (!costRow || typeof costRow !== 'object') return item;
+    const out = Object.assign({}, item);
+    function copyField(sourceKeys, targetKey) {
+        const value = scheduleField(costRow, sourceKeys);
+        if (value != null && String(value).trim() !== '') out[targetKey] = value;
+    }
+    copyField(['PartsCost', 'partsCost'], 'PartsCost');
+    copyField(['LabourCost', 'labourCost'], 'LabourCost');
+    copyField(['VendorAmcCharge', 'vendorAmcCharge', 'VendorCharge', 'vendorCharge'], 'VendorAmcCharge');
+    copyField(['OtherMiscCharge', 'otherMiscCharge', 'MiscCharge', 'miscCharge'], 'OtherMiscCharge');
+    copyField(['TotalCost', 'totalCost'], 'TotalCost');
+    copyField(['CostingStatus', 'costingStatus'], 'CostingStatus');
+    const vendor = num(out.VendorAmcCharge);
+    const misc = num(out.OtherMiscCharge);
+    if (vendor || misc) out.OtherCost = vendor + misc;
+    copyField(['OtherCost', 'otherCost'], 'OtherCost');
+    return out;
+}
+
+function maintenanceListItemNeedsCostingFetch(item) {
+    if (!item || maintenanceListItemHasCostFigures(item)) return false;
+    const costingStatus = String(scheduleField(item, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    if (costingStatus === 'COSTED') return true;
+    const closure = String(scheduleField(item, ['ClosureStatus', 'closureStatus', 'Status', 'status']) || '').trim().toLowerCase();
+    if (closure === 'costed' || closure === 'casted') return true;
+    const status = reportStatusFromMaintenanceItem(item);
+    const lower = String(status || '').trim().toLowerCase();
+    return lower === 'costed' || lower === 'casted';
+}
+
+function maintenanceRequestDowntimeHours(item) {
+    if (!item || typeof item !== 'object') return 0;
+    const stored = num(scheduleField(item, [
+        'EffectiveDowntimeHours', 'effectiveDowntimeHours',
+        'ClosureDowntime', 'closureDowntime', 'Downtime', 'downtime'
+    ]));
+    if (stored > 0) return stored;
+    const start = parseApiDateTime(
+        scheduleField(item, ['ActualStartDate', 'actualStartDate', 'ActualStart', 'actualStart']),
+        scheduleField(item, ['ActualStartTime', 'actualStartTime'])
+    );
+    const end = parseApiDateTime(
+        scheduleField(item, ['ActualEnd', 'actualEnd', 'ActualEndDate', 'actualEndDate']),
+        scheduleField(item, ['ActualEndTime', 'actualEndTime'])
+    );
+    if (start && end && end >= start) {
+        const hours = (end.getTime() - start.getTime()) / 36e5;
+        if (hours > 0) return Math.round(hours * 10) / 10;
+    }
+    const manHoursSpent = num(scheduleField(item, ['ManHoursSpent', 'manHoursSpent']));
+    if (manHoursSpent > 0) return manHoursSpent;
+    const costingManHours = num(scheduleField(item, ['CostingManHours', 'costingManHours', 'ManHours', 'manHours']));
+    if (costingManHours > 0) return costingManHours;
+    const targetDown = num(scheduleField(item, ['EsTargetDowntime', 'esTargetDowntime']));
+    if (targetDown > 0) return targetDown;
+    const machineDown = num(scheduleField(item, ['EsMachineStatusDowntime', 'esMachineStatusDowntime']));
+    if (machineDown > 0) return machineDown;
+    return 0;
+}
+
+function maintenanceRequestEligibleForDowntimeAvg(item) {
+    if (!item) return false;
+    if (maintenanceRequestIsClosedForReport(item)) return true;
+    const status = String(reportStatusFromMaintenanceItem(item) || '').trim().toLowerCase();
+    if (status === 'costed' || status === 'casted') return true;
+    if (status.indexOf('await') !== -1) return true;
+    if (status === 'pending' || status === 'completed' || status === 'closed') return true;
+    return false;
+}
+
+function maintenanceListItemNeedsReportDetailFetch(item) {
+    if (!item) return false;
+    if (maintenanceListItemNeedsCostingFetch(item)) return true;
+    if (!maintenanceRequestEligibleForDowntimeAvg(item)) return false;
+    return maintenanceRequestDowntimeHours(item) <= 0;
+}
+
+function extractMasterRowFromDetail(detail) {
+    const normalized = normalizeMaintenanceRequestDetail(detail);
+    const master = normalized.master || [];
+    return master.length ? master[0] : null;
+}
+
+function mergeMasterTimingIntoListItem(item, masterRow, costRow) {
+    if (!item) return item;
+    let out = Object.assign({}, item);
+    if (masterRow && typeof masterRow === 'object') {
+        function copyFromMaster(sourceKeys, targetKey) {
+            const value = scheduleField(masterRow, sourceKeys);
+            if (value != null && String(value).trim() !== '') out[targetKey] = value;
+        }
+        copyFromMaster(['ClosureDowntime', 'closureDowntime'], 'ClosureDowntime');
+        copyFromMaster(['ActualStartDate', 'actualStartDate'], 'ActualStartDate');
+        copyFromMaster(['ActualEnd', 'actualEnd'], 'ActualEnd');
+        copyFromMaster(['ManHoursSpent', 'manHoursSpent'], 'ManHoursSpent');
+        copyFromMaster(['EsTargetDowntime', 'esTargetDowntime'], 'EsTargetDowntime');
+        copyFromMaster(['EsMachineStatusDowntime', 'esMachineStatusDowntime'], 'EsMachineStatusDowntime');
+    }
+    if (costRow && typeof costRow === 'object') {
+        const manHours = scheduleField(costRow, ['ManHours', 'manHours']);
+        if (manHours != null && String(manHours).trim() !== '') {
+            out.CostingManHours = manHours;
+            if (!out.ManHours) out.ManHours = manHours;
+        }
+    }
+    out.EffectiveDowntimeHours = maintenanceRequestDowntimeHours(out);
+    return out;
+}
+
+function computeReportAvgDowntimeHours(items) {
+    let downtimeSum = 0;
+    let downtimeCount = 0;
+    (items || []).forEach(function (item) {
+        if (!maintenanceRequestEligibleForDowntimeAvg(item)) return;
+        const down = maintenanceRequestDowntimeHours(item);
+        if (down > 0) {
+            downtimeSum += down;
+            downtimeCount += 1;
+        }
+    });
+    return downtimeCount > 0 ? downtimeSum / downtimeCount : 0;
+}
+
+function extractCostingRowFromDetail(detail) {
+    const normalized = normalizeMaintenanceRequestDetail(detail);
+    const rows = normalized.costing || [];
+    if (rows.length) return rows[0];
+    const list = listFromApiResponse(detail);
+    for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        if (!row || typeof row !== 'object') continue;
+        if (isMaintenanceRequestCostingRow(row)) return row;
+    }
+    return null;
+}
+
+function enrichMaintenanceListWithCosting(list) {
+    const items = applyReportCostCacheToList(list || []);
+    const pending = [];
+    items.forEach(function (item, index) {
+        if (!maintenanceListItemNeedsReportDetailFetch(item)) return;
+        const code = parseIntOr0(scheduleField(item, ['Code', 'code', 'MaintenanceRequestMaster_Code']));
+        if (code <= 0) return;
+        pending.push({ index: index, code: code });
+    });
+    if (!pending.length) return Promise.resolve(items);
+
+    return Promise.all(pending.map(function (entry) {
+        return MaintenanceRequestService.GetMaintenanceRequestByCode(entry.code).then(function (detail) {
+            return {
+                index: entry.index,
+                masterRow: extractMasterRowFromDetail(detail),
+                costRow: extractCostingRowFromDetail(detail)
+            };
+        }).catch(function () {
+            return null;
+        });
+    })).then(function (results) {
+        const merged = items.slice();
+        (results || []).forEach(function (result) {
+            if (!result || result.index < 0) return;
+            let row = merged[result.index];
+            if (result.costRow) row = mergeCostingRecordIntoListItem(row, result.costRow);
+            row = mergeMasterTimingIntoListItem(row, result.masterRow, result.costRow);
+            merged[result.index] = row;
+        });
+        return merged;
+    });
+}
+
+function maintenanceRequestAnchorDate(item) {
+    const raw = scheduleField(item, ['RequestDate', 'requestDate', 'CreatedOn', 'createdOn', 'EntryDate', 'entryDate']);
+    return parseApiDate(raw);
+}
+
+function reportStatusFromMaintenanceItem(item) {
+    const costingStatus = String(scheduleField(item, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    const closureStatus = String(scheduleField(item, ['ClosureStatus', 'closureStatus', 'Status', 'status']) || '').trim();
+    const closureLower = closureStatus.toLowerCase();
+    if (costingStatus === 'COSTED') return 'Costed';
+    if (closureLower === 'costed' || closureLower === 'casted') return 'Costed';
+    if (closureLower === 'completed' || closureLower === 'closed') return 'Awaiting cost';
+    if (closureLower.indexOf('progress') !== -1) return 'In Progress';
+    if (!closureStatus) return 'Open';
+    return closureStatus;
+}
+
+function maintenanceRequestIsClosedForReport(item) {
+    const costingStatus = String(scheduleField(item, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    const closureStatus = String(scheduleField(item, ['ClosureStatus', 'closureStatus']) || '').trim();
+    const closureLower = closureStatus.toLowerCase();
+    if (costingStatus === 'COSTED') return true;
+    if (closureLower === 'costed' || closureLower === 'completed' || closureLower === 'closed') return true;
+    return false;
+}
+
+function maintenanceRequestCostsFromItem(item, isCosted) {
+    const parts = num(scheduleField(item, ['PartsCost', 'partsCost']));
+    const labour = num(scheduleField(item, ['LabourCost', 'labourCost']));
+    const vendor = num(scheduleField(item, ['VendorAmcCharge', 'vendorAmcCharge', 'VendorCharge', 'vendorCharge']));
+    const misc = num(scheduleField(item, ['OtherMiscCharge', 'otherMiscCharge', 'MiscCharge', 'miscCharge']));
+    const other = vendor + misc;
+    let total = num(scheduleField(item, ['TotalCost', 'totalCost']));
+    if (!total) total = parts + labour + other;
+    if (!isCosted) {
+        return { parts: 0, labour: 0, other: 0, total: 0 };
+    }
+    return { parts: parts, labour: labour, other: other, total: total };
+}
+
+function mapMaintenanceItemToReportPayload(item) {
+    const status = reportStatusFromMaintenanceItem(item);
+    const isCosted = reportRowIsCosted({
+        ReportStatus: status,
+        Status: status,
+        CostingStatus: scheduleField(item, ['CostingStatus', 'costingStatus']),
+        IsCosted: scheduleField(item, ['IsCosted', 'isCosted'])
+    });
+    const costs = maintenanceRequestCostsFromItem(item, isCosted);
+    const machine = scheduleField(item, [
+        'Machine', 'MachineNo', 'MachineName', 'machine', 'Desp', 'desp'
+    ]) || '';
+    return {
+        RequestNo: scheduleField(item, ['RequestNo', 'requestNo', 'EntryNo']) || '',
+        Machine: machine,
+        RequestType: scheduleField(item, ['RequestType', 'requestType', 'Type']) || '',
+        Priority: scheduleField(item, ['Priority', 'priority', 'PriorityName']) || '',
+        ReportStatus: status,
+        PartsCost: costs.parts,
+        LabourCost: costs.labour,
+        OtherCost: costs.other,
+        TotalCost: costs.total,
+        CostedRows: isCosted ? 1 : 0,
+        ClosureDowntime: maintenanceRequestDowntimeHours(item),
+        IsClosed: maintenanceRequestIsClosedForReport(item) ? 1 : 0
+    };
+}
+
+function aggregateReportPayloadByPriority(rows) {
+    const buckets = {};
+    rows.forEach(function (row) {
+        const key = String(row.Priority || '').trim() || '(No priority)';
+        if (!buckets[key]) {
+            buckets[key] = {
+                Priority: key,
+                count: 0,
+                parts: 0,
+                labour: 0,
+                other: 0,
+                total: 0,
+                costedRows: 0
+            };
+        }
+        const bucket = buckets[key];
+        bucket.count += 1;
+        bucket.parts += num(row.PartsCost);
+        bucket.labour += num(row.LabourCost);
+        bucket.other += num(row.OtherCost);
+        bucket.total += num(row.TotalCost);
+        bucket.costedRows += num(row.CostedRows) >= 1 ? 1 : 0;
+    });
+    return Object.keys(buckets).sort().map(function (key) {
+        const bucket = buckets[key];
+        return {
+            RequestNo: '',
+            Machine: bucket.Priority,
+            RequestType: '',
+            Priority: bucket.Priority,
+            ReportStatus: String(bucket.count),
+            PartsCost: bucket.parts,
+            LabourCost: bucket.labour,
+            OtherCost: bucket.other,
+            TotalCost: bucket.total,
+            CostedRows: bucket.costedRows >= 1 ? 1 : 0
+        };
+    });
+}
+
+function buildClientCostStockReport(list, fromText, toText, machineCode, groupBy) {
+    const from = parseDisplayDate(fromText);
+    const to = parseDisplayDate(toText);
+    const machineFilter = parseIntOr0(machineCode);
+    const startOfFrom = from
+        ? new Date(from.getFullYear(), from.getMonth(), from.getDate(), 0, 0, 0, 0)
+        : null;
+    const endOfTo = to
+        ? new Date(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59, 999)
+        : null;
+    const normalizedGroup = String(groupBy || 'Machine').trim().toLowerCase();
+
+    const filtered = (list || []).filter(function (item) {
+        if (!item || typeof item !== 'object') return false;
+        const code = parseIntOr0(scheduleField(item, ['Code', 'code', 'MaintenanceRequestMaster_Code']));
+        if (code <= 0) return false;
+        const anchor = maintenanceRequestAnchorDate(item);
+        if (startOfFrom && anchor && anchor < startOfFrom) return false;
+        if (endOfTo && anchor && anchor > endOfTo) return false;
+        const mc = parseIntOr0(scheduleField(item, ['MachineMaster_Code', 'machineMaster_Code']));
+        if (machineFilter > 0 && mc !== machineFilter) return false;
+        return true;
+    });
+
+    let rows = filtered.map(mapMaintenanceItemToReportPayload).filter(function (row) {
+        return String(row.RequestNo || '').trim() !== '';
+    });
+
+    if (normalizedGroup === 'priority') {
+        rows = aggregateReportPayloadByPriority(rows);
+    } else if (normalizedGroup === 'storeitem') {
+        rows = rows.filter(function (row) { return num(row.PartsCost) > 0; });
+    }
+
+    const requestCount = filtered.length;
+    const closedCount = filtered.filter(maintenanceRequestIsClosedForReport).length;
+    const openCount = Math.max(0, requestCount - closedCount);
+    const closedPercent = requestCount > 0 ? (100 * closedCount / requestCount) : 0;
+    let totalMaintCost = 0;
+    filtered.forEach(function (item) {
+        const row = mapMaintenanceItemToReportPayload(item);
+        if (num(row.CostedRows) >= 1) totalMaintCost += num(row.TotalCost);
+    });
+    const avgDowntime = computeReportAvgDowntimeHours(filtered);
+
+    let costedParts = 0;
+    let costedLabour = 0;
+    let costedOther = 0;
+    let costedTotal = 0;
+    let costedRowCount = 0;
+    filtered.forEach(function (item) {
+        const row = mapMaintenanceItemToReportPayload(item);
+        if (num(row.CostedRows) < 1) return;
+        costedRowCount += 1;
+        costedParts += num(row.PartsCost);
+        costedLabour += num(row.LabourCost);
+        costedOther += num(row.OtherCost);
+        costedTotal += num(row.TotalCost);
+    });
+
+    return {
+        summary: {
+            RequestsInRange: requestCount,
+            OpenCount: openCount,
+            ClosedCount: closedCount,
+            ClosedPercent: closedPercent,
+            TotalMaintCost: totalMaintCost,
+            AvgDowntimeHours: avgDowntime,
+            PeriodLabel: reportPeriodLabelFromFilters()
+        },
+        rows: rows,
+        totals: {
+            RequestNo: 'Total (costed)',
+            PartsCost: costedParts,
+            LabourCost: costedLabour,
+            OtherCost: costedOther,
+            TotalCost: costedTotal,
+            CostedRows: costedRowCount
+        },
+    };
+}
+
+function loadReportFromMaintenanceListFallback(fromText, toText, machine, groupBy) {
+    return MaintenanceRequestService.GetMaintenanceRequestList().then(function (response) {
+        const list = listFromApiResponse(response);
+        if (!list.length) {
+            return { summary: {}, rows: [], totals: {} };
+        }
+        return enrichMaintenanceListWithCosting(list).then(function (enriched) {
+            page.reportLastFilteredItems = enriched;
+            return buildClientCostStockReport(enriched, fromText, toText, machine, groupBy);
+        });
+    });
+}
+
+function reportRowHasMoneyFigures(row) {
+    if (!row || typeof row !== 'object') return false;
+    const parts = num(scheduleField(row, ['PartsCost', 'partsCost', 'Parts', 'parts']));
+    const labour = num(scheduleField(row, ['LabourCost', 'labourCost', 'Labour', 'labour']));
+    let other = num(scheduleField(row, ['OtherCost', 'otherCost', 'Other', 'other']));
+    if (!other) {
+        other = num(scheduleField(row, ['VendorAmcCharge', 'vendorAmcCharge']))
+            + num(scheduleField(row, ['OtherMiscCharge', 'otherMiscCharge']));
+    }
+    const total = num(scheduleField(row, ['TotalCost', 'totalCost', 'Total', 'total']));
+    return parts > 0 || labour > 0 || other > 0 || total > 0;
+}
+
+function reportRowNeedsCostEnrichment(row) {
+    return !!(row && reportRowIsCosted(row) && !reportRowHasMoneyFigures(row));
+}
+
+function recomputeReportTotalsFromRows(normalized) {
+    const base = normalized && typeof normalized === 'object' ? normalized : { summary: {}, rows: [], totals: {} };
+    const rows = asList(base.rows);
+    let costedParts = 0;
+    let costedLabour = 0;
+    let costedOther = 0;
+    let costedTotal = 0;
+    let costedCount = 0;
+    rows.forEach(function (row) {
+        if (!reportRowIsCosted(row)) return;
+        const mapped = mapReportRow(row);
+        if (!mapped) return;
+        costedCount += 1;
+        costedParts += mapped.parts;
+        costedLabour += mapped.labour;
+        costedOther += mapped.other;
+        costedTotal += mapped.total;
+    });
+    const summary = Object.assign({}, reportPayloadObject(base.summary));
+    if (costedTotal > 0 || costedCount > 0) {
+        summary.TotalMaintCost = costedTotal;
+    }
+    const totals = Object.assign({}, reportPayloadObject(base.totals), {
+        RequestNo: 'Total (costed)',
+        PartsCost: costedParts,
+        LabourCost: costedLabour,
+        OtherCost: costedOther,
+        TotalCost: costedTotal,
+        CostedRows: costedCount
+    });
+    return { summary: summary, rows: rows, totals: totals };
+}
+
+function mergeReportPayloadWithListCosts(apiPayload) {
+    const normalized = normalizeCostStockReportResponse(apiPayload);
+    const needsEnrich = (normalized.rows || []).some(reportRowNeedsCostEnrichment);
+    if (!needsEnrich) {
+        return Promise.resolve(apiPayload);
+    }
+
+    return MaintenanceRequestService.GetMaintenanceRequestList().then(function (listResp) {
+        const list = applyReportCostCacheToList(listFromApiResponse(listResp));
+        const byReq = {};
+        const byCode = {};
+        list.forEach(function (item) {
+            const req = String(scheduleField(item, ['RequestNo', 'requestNo']) || '').trim().toUpperCase();
+            const code = parseIntOr0(scheduleField(item, ['Code', 'code', 'MaintenanceRequestMaster_Code']));
+            if (req) byReq[req] = item;
+            if (code > 0) byCode[code] = item;
+        });
+        const rows = (normalized.rows || []).map(function (row) {
+            if (!reportRowNeedsCostEnrichment(row)) return row;
+            const req = String(scheduleField(row, ['RequestNo', 'requestNo']) || '').trim().toUpperCase();
+            const code = parseIntOr0(scheduleField(row, ['Code', 'code', 'MaintenanceRequestMaster_Code']));
+            const hit = (req && byReq[req]) || (code > 0 && byCode[code]);
+            if (!hit) return row;
+            let merged = mergeCostingRecordIntoListItem(row, hit);
+            if (!reportRowHasMoneyFigures(merged)) {
+                const costs = maintenanceRequestCostsFromItem(merged, true);
+                merged = Object.assign({}, merged, {
+                    PartsCost: costs.parts,
+                    LabourCost: costs.labour,
+                    OtherCost: costs.other,
+                    TotalCost: costs.total
+                });
+            }
+            merged.ReportStatus = merged.ReportStatus || row.ReportStatus || 'Costed';
+            merged.Status = merged.Status || merged.ReportStatus;
+            merged.CostedRows = 1;
+            merged.IsCosted = 1;
+            return merged;
+        });
+        return recomputeReportTotalsFromRows({ summary: normalized.summary, rows: rows, totals: normalized.totals });
+    }).catch(function () {
+        return apiPayload;
+    });
+}
+
+function reportCostCacheHitForRow(row) {
+    const cache = readReportCostCache();
+    if (!cache || !Object.keys(cache).length) return null;
+    const req = String(row.RequestNo || row.requestNo || '').trim().toUpperCase();
+    if (req && cache[req]) return cache[req];
+    const code = parseIntOr0(row.Code || row.code || row.MaintenanceRequestMaster_Code);
+    if (code > 0 && cache['c:' + code]) return cache['c:' + code];
+    return null;
+}
+
+function applyReportCostCacheToNormalizedReport(normalized) {
+    const base = normalized && typeof normalized === 'object' ? normalized : { summary: {}, rows: [], totals: {} };
+    const rows = asList(base.rows).map(function (row) {
+        if (!row || typeof row !== 'object') return row;
+        if (reportRowHasMoneyFigures(row)) return row;
+        const hit = reportCostCacheHitForRow(row);
+        if (!hit) return row;
+        const merged = Object.assign({}, row);
+        merged.PartsCost = hit.parts;
+        merged.LabourCost = hit.labour;
+        merged.OtherCost = hit.other;
+        merged.TotalCost = hit.total;
+        merged.CostingStatus = 'COSTED';
+        merged.ReportStatus = 'Costed';
+        merged.Status = 'Costed';
+        merged.CostedRows = 1;
+        merged.IsCosted = 1;
+        return merged;
+    });
+    let costedParts = 0;
+    let costedLabour = 0;
+    let costedOther = 0;
+    let costedTotal = 0;
+    let costedCount = 0;
+    rows.forEach(function (row) {
+        if (!reportRowIsCosted(row)) return;
+        costedCount += 1;
+        costedParts += num(row.PartsCost);
+        costedLabour += num(row.LabourCost);
+        costedOther += num(row.OtherCost);
+        costedTotal += num(row.TotalCost);
+    });
+    const summary = Object.assign({}, reportPayloadObject(base.summary));
+    if (costedTotal > 0 || costedCount > 0) {
+        summary.TotalMaintCost = costedTotal;
+    }
+    const totals = Object.assign({}, reportPayloadObject(base.totals), {
+        RequestNo: 'Total (costed)',
+        PartsCost: costedParts,
+        LabourCost: costedLabour,
+        OtherCost: costedOther,
+        TotalCost: costedTotal,
+        CostedRows: costedCount
+    });
+    return recomputeReportTotalsFromRows({ summary: summary, rows: rows, totals: totals });
+}
+
+function applyCostStockReportPayload(payload) {
+    let normalized = normalizeCostStockReportResponse(payload);
+    normalized = applyReportCostCacheToNormalizedReport(normalized);
+    normalized = recomputeReportTotalsFromRows(normalized);
+  const summary = reportPayloadObject(normalized.summary);
+    const avgExisting = num(summary.AvgDowntimeHours != null ? summary.AvgDowntimeHours : summary.avgDowntimeHours);
+    if (avgExisting <= 0 && page.reportLastFilteredItems && page.reportLastFilteredItems.length) {
+        summary.AvgDowntimeHours = computeReportAvgDowntimeHours(page.reportLastFilteredItems);
+    } else if (avgExisting <= 0 && normalized.rows && normalized.rows.length) {
+        summary.AvgDowntimeHours = computeReportAvgDowntimeHours(normalized.rows);
+    }
+    normalized.summary = summary;
+    paintReportKpis(normalized.summary);
+    const rows = normalized.rows.map(function (item) { return mapReportRow(item); }).filter(Boolean);
+    paintReport(rows, normalized.totals);
+}
+
+function reportApiErrorMessage(err) {
+    if (!err || !err.xhr) return '';
+    const xhr = err.xhr;
+    if (xhr.responseJSON) {
+        const body = xhr.responseJSON;
+        return String(body.Msg || body.msg || body.message || body.title || '').trim();
+    }
+    const text = String(xhr.responseText || '').trim();
+    if (!text) return '';
+    if (text.length > 220) return text.slice(0, 220) + '…';
+    return text;
+}
+
+function normalizeCostStockReportResponse(response) {
+    const root = response && typeof response === 'object' ? response : {};
+    if (root.summary || root.rows || root.totals || root.Summary || root.Rows || root.Totals) {
+        return {
+            summary: reportPayloadObject(root.summary || root.Summary),
+            rows: asList(root.rows || root.Rows),
+            totals: reportPayloadObject(root.totals || root.Totals)
+        };
+    }
+
+    const list = asList(response);
+    let summary = {};
+    let totals = {};
+    const rows = [];
+    list.forEach(function (item) {
+        if (!item || typeof item !== 'object') return;
+        if (item.RequestsInRange != null || item.requestsInRange != null) {
+            summary = item;
+            return;
+        }
+        const requestNo = String(item.RequestNo || item.requestNo || '').trim();
+        if (requestNo === 'Total (costed)') {
+            totals = item;
+            return;
+        }
+        rows.push(item);
+    });
+    return { summary: summary, rows: rows, totals: totals };
+}
+
+function reportStatusCell(status) {
+    const text = String(status || 'Open').trim();
+    const lower = text.toLowerCase();
+    let tone = 'is-default';
+    if (lower === 'costed') tone = 'is-costed';
+    else if (lower.indexOf('await') !== -1) tone = 'is-awaiting-cost';
+    else if (lower.indexOf('progress') !== -1) tone = 'is-in-progress';
+    else {
+        const meta = openStatusMeta(text);
+        tone = meta.tone;
+    }
+    return '<span class="mr-status-pill ' + esc(tone) + '">' + esc(text) + '</span>';
+}
+
+function formatRupeeCompact(value) {
+    const amount = num(value);
+    if (amount >= 10000000) return '₹' + (amount / 10000000).toFixed(2).replace(/\.00$/, '') + 'Cr';
+    if (amount >= 100000) return '₹' + (amount / 100000).toFixed(2).replace(/\.00$/, '') + 'L';
+    if (amount >= 1000) return '₹' + (amount / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+    return rupee(amount);
+}
+
+function reportRowIsCosted(item) {
+    if (!item || typeof item !== 'object') return false;
+    const flag = item.CostedRows != null ? item.CostedRows : (item.IsCosted != null ? item.IsCosted : item.isCosted);
+    if (flag != null && String(flag).trim() !== '') {
+        const n = Number(flag);
+        if (n >= 1) return true;
+        if (n === 0) return false;
+    }
+    const status = String(item.ReportStatus || item.Status || item.status || '').trim().toLowerCase();
+    if (status === 'costed' || status === 'casted') return true;
+    const costingStatus = String(item.CostingStatus || item.costingStatus || '').trim().toUpperCase();
+    return costingStatus === 'COSTED';
+}
+
+function mapReportRow(item, options) {
+    options = options || {};
+    if (!item || typeof item !== 'object') return null;
+    const parts = num(scheduleField(item, ['PartsCost', 'partsCost', 'Parts', 'parts']));
+    const labour = num(scheduleField(item, ['LabourCost', 'labourCost', 'Labour', 'labour']));
+    let other = num(scheduleField(item, ['OtherCost', 'otherCost', 'Other', 'other']));
+    if (!other) {
+        other = num(scheduleField(item, ['VendorAmcCharge', 'vendorAmcCharge']))
+            + num(scheduleField(item, ['OtherMiscCharge', 'otherMiscCharge']));
+    }
+    let total = num(scheduleField(item, ['TotalCost', 'totalCost', 'Total', 'total']));
+    if (!total) total = parts + labour + other;
+    const status = scheduleField(item, ['ReportStatus', 'Status', 'status']) || '';
+    const requestType = scheduleField(item, ['RequestType', 'Type', 'requestType']) || '';
+    const isCosted = options.forceCosted === true || reportRowIsCosted(item);
+    return {
+        requestNo: item.RequestNo || item.requestNo || item.EntryNo || '',
+        requestDate: item.RequestDate || item.Date || item.requestDate || '',
+        requestType: requestType,
+        machine: item.Machine || item.MachineName || item.MachineNo || item.machine || '',
+        priority: item.Priority || item.priority || '',
+        status: status,
+        parts: parts,
+        labour: labour,
+        other: other,
+        total: total,
+        isCosted: isCosted,
+        isTotalRow: !!options.isTotalRow
+    };
+}
+
+function reportMoneyDisplay(value) {
+    const amount = num(value);
+    if (Math.abs(amount - Math.round(amount)) < 0.005) {
+        return amount.toLocaleString('en-IN', { maximumFractionDigits: 0 });
+    }
+    return moneyText(value);
+}
+
+function reportMoneyCell(value, isCosted) {
+    if (!isCosted) return '—';
+    return reportMoneyDisplay(value);
+}
+
+function paintReportKpis(summary) {
+    const sum = summary && typeof summary === 'object' ? summary : {};
+    const requests = parseIntOr0(sum.RequestsInRange != null ? sum.RequestsInRange : sum.requestsInRange);
+    const openCount = parseIntOr0(sum.OpenCount != null ? sum.OpenCount : sum.openCount);
+    const closedCount = parseIntOr0(sum.ClosedCount != null ? sum.ClosedCount : sum.closedCount);
+    const closedPct = num(sum.ClosedPercent != null ? sum.ClosedPercent : sum.closedPercent);
+    const totalCost = num(sum.TotalMaintCost != null ? sum.TotalMaintCost : sum.totalMaintCost);
+    const avgDown = num(sum.AvgDowntimeHours != null ? sum.AvgDowntimeHours : sum.avgDowntimeHours);
+    const period = scheduleField(sum, ['PeriodLabel', 'periodLabel']) || '';
+
+    const elReq = document.getElementById('mrKpiReportRequests');
+    if (elReq) elReq.textContent = String(requests);
+    const elOpenSub = document.getElementById('mrKpiReportOpenSub');
+    if (elOpenSub) elOpenSub.textContent = '· ' + openCount + ' open';
+    const elClosed = document.getElementById('mrKpiReportClosed');
+    if (elClosed) elClosed.textContent = String(closedCount);
+    const elPct = document.getElementById('mrKpiReportClosedPct');
+    if (elPct) elPct.textContent = '· ' + Math.round(closedPct) + '%';
+    const elCost = document.getElementById('mrKpiReportTotalCost');
+    if (elCost) elCost.textContent = formatRupeeCompact(totalCost);
+    const elDown = document.getElementById('mrKpiReportAvgDown');
+    if (elDown) elDown.textContent = (avgDown > 0 ? avgDown.toFixed(1) : '0') + ' hrs';
+    const elPeriod = document.getElementById('mrReportPeriodLabel');
+    if (elPeriod) elPeriod.textContent = period || reportPeriodLabelFromFilters();
+}
+
+function paintReport(rows, totals) {
+    const body = document.getElementById('tblReportBody');
+    const empty = document.getElementById('mrReportEmpty');
+    const wrap = document.getElementById('mrReportTableWrap');
+    if (!body || !empty) return;
+
+    page.reportExportRows = (rows || []).slice();
+
+    if (!rows || !rows.length) {
+        body.innerHTML = '';
+        empty.hidden = false;
+        if (wrap) wrap.hidden = true;
+        document.getElementById('mrReportCount').textContent = '0 rows';
+        return;
+    }
+    empty.hidden = true;
+    if (wrap) wrap.hidden = false;
+    document.getElementById('mrReportCount').textContent = rows.length + (rows.length === 1 ? ' row' : ' rows');
+
+    let html = rows.map(function (row) {
+        const priClass = priorityClass(row.priority);
+        return '<tr>'
+            + '<td class="col-report-req"><strong>' + esc(row.requestNo) + '</strong></td>'
+            + '<td class="col-report-machine">' + esc(row.machine) + '</td>'
+            + '<td class="col-report-type">' + esc(row.requestType) + '</td>'
+            + '<td class="col-report-priority"><span class="mr-pri ' + priClass + '"><i></i>' + esc(row.priority || '—') + '</span></td>'
+            + '<td class="col-report-status">' + reportStatusCell(row.status) + '</td>'
+            + '<td class="col-report-parts num">' + reportMoneyCell(row.parts, row.isCosted) + '</td>'
+            + '<td class="col-report-labour num">' + reportMoneyCell(row.labour, row.isCosted) + '</td>'
+            + '<td class="col-report-other num">' + reportMoneyCell(row.other, row.isCosted) + '</td>'
+            + '<td class="col-report-total num">' + reportMoneyCell(row.total, row.isCosted) + '</td>'
+            + '</tr>';
+    }).join('');
+
+    const totalRow = totals && typeof totals === 'object'
+        ? mapReportRow(totals, { forceCosted: true, isTotalRow: true })
+        : null;
+    if (totalRow && (totalRow.parts || totalRow.labour || totalRow.other || totalRow.total)) {
+        totalRow.requestNo = 'Total (costed)';
+        totalRow.machine = '';
+        totalRow.requestType = '';
+        totalRow.priority = '';
+        totalRow.status = '';
+        page.reportExportRows.push(totalRow);
+        html += '<tr class="mr-report-total-row">'
+            + '<td colspan="5"><strong>' + esc(totalRow.requestNo) + '</strong></td>'
+            + '<td class="num">' + reportMoneyDisplay(totalRow.parts) + '</td>'
+            + '<td class="num">' + reportMoneyDisplay(totalRow.labour) + '</td>'
+            + '<td class="num">' + reportMoneyDisplay(totalRow.other) + '</td>'
+            + '<td class="num is-total">' + reportMoneyDisplay(totalRow.total) + '</td>'
+            + '</tr>';
+    }
+
+    body.innerHTML = html;
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(refreshReportColumnResize);
+    } else {
+        refreshReportColumnResize();
+    }
+}
+
 function loadReport() {
     const fromText = valueOf('txtReportFrom');
     const toText = valueOf('txtReportTo');
     const machine = valueOf('ddlReportMachine');
+    const groupBy = valueOf('ddlReportGroupBy') || 'Machine';
     if ((fromText && !parseDisplayDate(fromText)) || (toText && !parseDisplayDate(toText))) {
         toastr.warning('Enter report dates as dd-mm-yyyy.');
         return;
     }
 
-    const localRows = localReportRows().filter(function (row) {
-        if (machine && row.machineCode && String(row.machineCode) !== String(machine) && row.machine !== selectedText('ddlReportMachine')) return false;
-        return true;
-    });
+    page.reportBusy = true;
+    const countEl = document.getElementById('mrReportCount');
+    if (countEl) countEl.textContent = 'Loading…';
 
-    MaintenanceRequestService.GetCostStockReport(toIsoText(fromText), toIsoText(toText), machine).then(function (response) {
-        const rows = asList(response).map(mapReportRow).filter(Boolean);
-        paintReport(rows.length ? rows : localRows);
-    }).catch(function () {
-        paintReport(localRows);
-    });
+    const fromIso = toIsoText(fromText);
+    const toIsoVal = toIsoText(toText);
+
+    function finishWithFallback(primaryErr) {
+        return loadReportFromMaintenanceListFallback(fromText, toText, machine, groupBy)
+            .then(function (payload) {
+                applyCostStockReportPayload(payload);
+            })
+            .catch(function (fallbackErr) {
+                const detail = reportApiErrorMessage(primaryErr) || reportApiErrorMessage(fallbackErr);
+                const status = primaryErr && primaryErr.xhr ? primaryErr.xhr.status : 0;
+                let hint = '';
+                if (status === 404 || (detail && /not found/i.test(detail))) {
+                    hint = ' Add GET MaintenanceRequest/GetCostStockReport on the API (see Scripts/WebAPI).';
+                }
+                toastr.error(detail || ('Could not load maintenance report.' + hint));
+                paintReportKpis({});
+                paintReport([], {});
+            });
+    }
+
+    MaintenanceRequestService.GetCostStockReport(fromIso, toIsoVal, machine, groupBy)
+        .then(function (response) {
+            return mergeReportPayloadWithListCosts(response);
+        })
+        .then(function (response) {
+            applyCostStockReportPayload(response);
+        })
+        .catch(function (err) {
+            return finishWithFallback(err);
+        })
+        .finally(function () {
+            page.reportBusy = false;
+        });
 }
 
-function localReportRows() {
-    if (!page.request && !page.costing) return [];
-    const request = page.request || {};
-    const costing = page.costing || {};
-    const parts = Number(costing.PartsCost || 0);
-    const labour = Number(costing.LabourCost || 0);
-    const other = Number(costing.OtherCost || 0) + Number(costing.VendorCost || 0);
-    return [{
-        requestNo: request.RequestNo || costing.RequestNo || '',
-        requestDate: request.RequestDate || '',
-        requestType: request.RequestType || '',
-        machine: request.MachineName || costing.MachineName || '',
-        machineCode: request.MachineMaster_Code || '',
-        status: (page.costing && page.costing.Status) || (page.closure && page.closure.Status) || request.Status || 'OPEN',
-        parts: parts,
-        labour: labour,
-        other: other,
-        total: parts + labour + other
-    }];
-}
-
-function mapReportRow(item) {
-    if (!item || typeof item !== 'object') return null;
-    const parts = num(item.PartsCost != null ? item.PartsCost : item.Parts);
-    const labour = num(item.LabourCost != null ? item.LabourCost : item.Labour);
-    const other = num(item.OtherCost != null ? item.OtherCost : item.Other);
-    const total = item.TotalCost != null || item.Total != null ? num(item.TotalCost != null ? item.TotalCost : item.Total) : parts + labour + other;
-    return {
-        requestNo: item.RequestNo || item.EntryNo || '',
-        requestDate: item.RequestDate || item.Date || '',
-        requestType: item.RequestType || item.Type || '',
-        machine: item.MachineName || item.MachineNo || item.Machine || '',
-        machineCode: item.MachineMaster_Code || item.MachineCode || '',
-        status: item.Status || '',
-        parts: parts,
-        labour: labour,
-        other: other,
-        total: total
-    };
-}
-
-function paintReport(rows) {
-    const body = document.getElementById('tblReportBody');
-    const empty = document.getElementById('mrReportEmpty');
+function exportReportCsv() {
+    const rows = page.reportExportRows || [];
     if (!rows.length) {
-        body.innerHTML = '';
-        empty.hidden = false;
-        document.getElementById('mrReportCount').textContent = '0 requests';
+        toastr.warning('No report data to export.');
         return;
     }
-    empty.hidden = true;
-    document.getElementById('mrReportCount').textContent = rows.length + (rows.length === 1 ? ' request' : ' requests');
-    body.innerHTML = rows.map(function (row) {
-        return '<tr>'
-            + '<td>' + esc(row.requestNo) + '</td>'
-            + '<td>' + esc(displayDate(row.requestDate)) + '</td>'
-            + '<td>' + esc(row.requestType) + '</td>'
-            + '<td>' + esc(row.machine) + '</td>'
-            + '<td><span class="mr-pill">' + esc(row.status || 'OPEN') + '</span></td>'
-            + '<td class="num">' + moneyText(row.parts) + '</td>'
-            + '<td class="num">' + moneyText(row.labour) + '</td>'
-            + '<td class="num">' + moneyText(row.other) + '</td>'
-            + '<td class="num">' + moneyText(row.total) + '</td>'
-            + '</tr>';
-    }).join('');
+    const headers = ['Request', 'Machine', 'Type', 'Priority', 'Status', 'Parts', 'Labour', 'Other', 'Total'];
+    const lines = [headers.join(',')];
+    rows.forEach(function (row) {
+        lines.push([
+            csvCell(row.requestNo),
+            csvCell(row.machine),
+            csvCell(row.requestType),
+            csvCell(row.priority),
+            csvCell(row.status),
+            csvCell(row.isCosted || row.isTotalRow ? row.parts : ''),
+            csvCell(row.isCosted || row.isTotalRow ? row.labour : ''),
+            csvCell(row.isCosted || row.isTotalRow ? row.other : ''),
+            csvCell(row.isCosted || row.isTotalRow ? row.total : '')
+        ].join(','));
+    });
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'maintenance-cost-stock-report.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+}
+
+function csvCell(value) {
+    const text = value == null ? '' : String(value);
+    if (text.indexOf(',') >= 0 || text.indexOf('"') >= 0) return '"' + text.replace(/"/g, '""') + '"';
+    return text;
 }
 
 const CLOSURE_STORE_OPTIONS_FALLBACK = [
@@ -6551,8 +7806,24 @@ function closureStoreSelectOptions() {
 }
 
 function closureStorePlaceholder() {
-    const options = closureStoreSelectOptions();
-    return options.length ? options[0].text : '— Select store —';
+    return '— Select store —';
+}
+
+function matchGridSelectValue(options, stored) {
+    const current = String(stored || '').trim();
+    if (!current || !options || !options.length) return current;
+    if (options.some(function (opt) { return String(opt.value) === current; })) return current;
+    const byText = options.find(function (opt) {
+        return String(opt.text || '').trim().toLowerCase() === current.toLowerCase();
+    });
+    return byText ? String(byText.value) : current;
+}
+
+function paintGridSelectPlaceholders(containerSelector) {
+    document.querySelectorAll(containerSelector + ' select.mr-spare-field').forEach(function (select) {
+        if (select.classList.contains('mr-sent-returnable')) return;
+        select.classList.toggle('is-placeholder', !select.value);
+    });
 }
 
 const CLOSURE_UOM_OPTIONS = [
@@ -6581,7 +7852,7 @@ function closureUomSelectOptions(row) {
 }
 
 function blankClosureItem() {
-    return { detailCode: 0, itemKey: '', itemCode: '', itemName: '', store: 'Main Store', stockOnHand: '', qtyUsed: '', unit: 'Nos', uomMaster_Code: '' };
+    return { detailCode: 0, itemKey: '', itemCode: '', itemName: '', store: '', stockOnHand: '', qtyUsed: '', unit: 'Nos', uomMaster_Code: '' };
 }
 
 function closureItemFromMasterLocked(row) {
@@ -6786,13 +8057,14 @@ function renderClosureItems() {
             + '<td class="col-no mr-item-no">' + (index + 1) + '</td>'
             + '<td><input type="text" class="mr-spare-field mr-item-code' + lockClass + '" value="' + esc(row.itemCode) + '" placeholder="-- Select Item --" maxlength="40" autocomplete="off"' + lockAttr + '></td>'
             + '<td><input type="text" class="mr-spare-field mr-item-name' + lockClass + '" value="' + esc(row.itemName) + '" placeholder="-- Select Item --" maxlength="120" autocomplete="off"' + lockAttr + '></td>'
-            + '<td><select class="mr-spare-field mr-item-store">' + spareSelect(closureStoreSelectOptions(), row.store, closureStorePlaceholder()) + '</select></td>'
+            + '<td><select class="mr-spare-field mr-item-store is-placeholder">' + spareSelect(closureStoreSelectOptions(), matchGridSelectValue(closureStoreSelectOptions(), row.store), closureStorePlaceholder()) + '</select></td>'
             + '<td><input type="text" class="mr-spare-field mr-item-stock' + (stockClass ? ' ' + stockClass : '') + '" inputmode="decimal" maxlength="10" value="' + esc(row.stockOnHand) + '"' + stockReadonly + '></td>'
             + '<td><input type="text" class="mr-spare-field mr-item-qty" inputmode="decimal" maxlength="10" value="' + esc(row.qtyUsed) + '" placeholder="0"></td>'
             + '<td><select class="mr-spare-field mr-item-uom' + lockClass + '"' + uomDisabled + '>' + spareSelect(closureUomSelectOptions(row), row.uomMaster_Code || row.unit, 'Nos') + '</select></td>'
             + '<td class="col-del"><button type="button" class="mr-spare-delete" title="Remove item" aria-label="Remove item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
             + '</tr>';
     }).join('');
+    paintGridSelectPlaceholders('#tblItemsBody');
 }
 
 function mapSentOutVendorOptions(response) {
@@ -6816,6 +8088,29 @@ function sentOutVendorPlaceholder() {
     return '— Select vendor —';
 }
 
+function mapSentOutDispositionOptions(response) {
+    return asList(response).map(function (item) {
+        const text = String(scheduleField(item, [
+            'Disposition', 'disposition', 'Desp', 'DESP', 'Name', 'Value', 'value'
+        ]) || '').trim();
+        if (!text) return null;
+        const code = scheduleField(item, ['Code', 'code', 'DispositionMaster_Code', 'dispositionMaster_Code']);
+        const value = code != null && String(code).trim() !== '' ? String(code).trim() : text;
+        return { value: value, text: text };
+    }).filter(Boolean);
+}
+
+function sentOutDispositionSelectOptions() {
+    if (page.sentOutDispositionOptions && page.sentOutDispositionOptions.length) {
+        return page.sentOutDispositionOptions;
+    }
+    return SENT_OUT_DISPOSITIONS;
+}
+
+function sentOutDispositionPlaceholder() {
+    return '— Select disposition —';
+}
+
 const SENT_OUT_DISPOSITIONS = [
     { value: 'Sent out for repair', text: 'Sent out for repair' },
     { value: 'Scrap', text: 'Scrap' },
@@ -6836,7 +8131,7 @@ function blankSentOutItem() {
         itemCode: '',
         partName: '',
         serialTag: '',
-        disposition: 'Sent out for repair',
+        disposition: '',
         sentToVendor: '',
         gatePassNo: '',
         sentDate: '',
@@ -6974,13 +8269,16 @@ function renderSentOutItems() {
     const body = document.getElementById('tblSentOutBody');
     if (!body) return;
     if (!page.sentOutItems.length) page.sentOutItems = [blankSentOutItem()];
+    const dispositionOptions = sentOutDispositionSelectOptions();
     body.innerHTML = page.sentOutItems.map(function (row, index) {
+        const dispositionValue = matchGridSelectValue(dispositionOptions, row.disposition);
+        const vendorValue = matchGridSelectValue(sentOutVendorSelectOptions(), row.sentToVendor);
         return '<tr data-index="' + index + '">'
             + '<td class="col-no">' + (index + 1) + '</td>'
             + '<td><input type="text" class="mr-spare-field mr-sent-part" value="' + esc(row.partName) + '" placeholder="Part name" maxlength="120" autocomplete="off"></td>'
             + '<td><input type="text" class="mr-spare-field mr-sent-serial" value="' + esc(row.serialTag) + '" placeholder="Serial / tag" maxlength="60" autocomplete="off"></td>'
-            + '<td><select class="mr-spare-field mr-sent-disposition">' + spareSelect(SENT_OUT_DISPOSITIONS, row.disposition, 'Sent out for repair') + '</select></td>'
-            + '<td><select class="mr-spare-field mr-sent-vendor is-placeholder">' + spareSelect(sentOutVendorSelectOptions(), row.sentToVendor, sentOutVendorPlaceholder()) + '</select></td>'
+            + '<td><select class="mr-spare-field mr-sent-disposition is-placeholder">' + spareSelect(dispositionOptions, dispositionValue, sentOutDispositionPlaceholder()) + '</select></td>'
+            + '<td><select class="mr-spare-field mr-sent-vendor is-placeholder">' + spareSelect(sentOutVendorSelectOptions(), vendorValue, sentOutVendorPlaceholder()) + '</select></td>'
             + '<td><input type="text" class="mr-spare-field mr-sent-gate" value="' + esc(row.gatePassNo) + '" placeholder="GP / DC no" maxlength="40" autocomplete="off"></td>'
             + '<td>' + sentOutDateCell(row.sentDate, row.sentDateIso) + '</td>'
             + '<td>' + sentOutReturnCell(row.expectedReturn, row.expectedReturnIso) + '</td>'
@@ -6988,9 +8286,7 @@ function renderSentOutItems() {
             + '<td class="col-del"><button type="button" class="mr-spare-delete mr-sent-delete" title="Remove row" aria-label="Remove row"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
             + '</tr>';
     }).join('');
-    document.querySelectorAll('#tblSentOutBody .mr-sent-vendor').forEach(function (select) {
-        select.classList.toggle('is-placeholder', !select.value);
-    });
+    paintGridSelectPlaceholders('#tblSentOutBody');
 }
 
 function readSentOutItems() {
@@ -7520,10 +8816,37 @@ function paintTotal() {
 function setDefaultDates() {
     const today = new Date();
     const first = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
     const requestDate = document.getElementById('txtRequestDate');
     if (requestDate) requestDate.value = toIso(today);
     writeDate('txtReportFrom', 'txtReportFromNative', first);
-    writeDate('txtReportTo', 'txtReportToNative', today);
+    writeDate('txtReportTo', 'txtReportToNative', lastOfMonth);
+}
+
+function reportPeriodLabelFromFilters() {
+    const toDate = parseDisplayDate(valueOf('txtReportTo'));
+    const fromDate = parseDisplayDate(valueOf('txtReportFrom'));
+    const anchor = toDate || fromDate;
+    if (!anchor) return '—';
+    return anchor.toLocaleString('en-US', { month: 'short', year: 'numeric' }).toUpperCase();
+}
+
+function scheduleReportReload() {
+    if (page.tab !== 'report' || page.reportBusy) return;
+    clearTimeout(page.reportReloadTimer);
+    page.reportReloadTimer = setTimeout(loadReport, 350);
+}
+
+function bindReportDateReload(textId, nativeId) {
+    const text = document.getElementById(textId);
+    const native = document.getElementById(nativeId);
+    if (!text || !native) return;
+    text.addEventListener('change', function () {
+        if (parseDisplayDate(text.value)) scheduleReportReload();
+    });
+    native.addEventListener('change', function () {
+        if (native.value) scheduleReportReload();
+    });
 }
 
 function writeDate(textId, nativeId, date) {
@@ -7725,17 +9048,23 @@ function fieldDateTimeIso(textId, nativeId) {
     const native = document.getElementById(nativeId);
     if (native && native.value) {
         const d = new Date(native.value);
-        if (!isNaN(d.getTime())) return d.toISOString();
+        if (!isNaN(d.getTime())) return toLocalDateTimeIsoString(d);
     }
-    const dt = parseDisplayDateTime(valueOf(textId));
-    return dt ? dt.toISOString() : null;
+    const dt = parseAnyDateTime(valueOf(textId));
+    return dt ? toLocalDateTimeIsoString(dt) : null;
 }
 
 function parseDisplayDateTime(text) {
-    const match = /^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{2}):(\d{2}))?$/.exec(String(text || '').trim());
+    const match = /^(\d{2})-(\d{2})-(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(String(text || '').trim());
     if (!match) return null;
-    const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]), Number(match[4] || 0), Number(match[5] || 0));
-    if (date.getFullYear() !== Number(match[3]) || date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[1])) return null;
+    const year = Number(match[3]);
+    const month = Number(match[2]);
+    const day = Number(match[1]);
+    const hours = Number(match[4] || 0);
+    const minutes = Number(match[5] || 0);
+    const seconds = Number(match[6] || 0);
+    const date = new Date(year, month - 1, day, hours, minutes, seconds);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
     return date;
 }
 
