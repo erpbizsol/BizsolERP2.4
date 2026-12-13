@@ -1,4 +1,4 @@
-import { DepreciationChartService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/DepreciationChartService.js?v=dep-chart-v22';
+import { DepreciationChartService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/DepreciationChartService.js?v=dep-chart-v23';
 import { ExportToExcelControl } from '../../Bizsol.WebERP.UI.Shared/js/ExportToExcel.js';
 
 var columns = [];          // visible columns, API order: [{ key, kind }]
@@ -53,6 +53,7 @@ $(document).ready(function () {
     });
     $('#btnDcFreeze').on('click', function () { freezeAction(); });
     $('#btnDcUnfreeze').on('click', function () { unfreezeAction(); });
+    $('#btnDcVerify').on('click', function () { verifyAction(); });
     $('#btnDcExcel').on('click', function () { downloadExcel(); });
     $body.on('click', 'tr.dc-row-group, tr.dc-row-sub, tr.dc-row-type', function () {
         toggleRow($(this));
@@ -631,7 +632,7 @@ function showDcConfirm(opts) {
             .addClass(opts.variant === 'unfreeze' ? 'dc-confirm-header--unfreeze' : 'dc-confirm-header--freeze');
 
         var $ok = $('#btnDcConfirmOk');
-        $ok.removeClass('dc-btn--freeze dc-btn--unfreeze dc-btn--primary');
+        $ok.removeClass('dc-btn--freeze dc-btn--unfreeze dc-btn--verify dc-btn--primary');
         $ok.addClass(opts.okClass || (opts.variant === 'unfreeze' ? 'dc-btn dc-btn--unfreeze' : 'dc-btn dc-btn--freeze'));
         $ok.html((opts.okHtml || '<i class="fas fa-check" aria-hidden="true"></i> OK'));
 
@@ -703,6 +704,45 @@ function unfreezeAction() {
     });
 }
 
+function verifyAction() {
+    var dates = readDateFilters();
+    if (!dates) return;
+    showDcConfirm({
+        title: 'Verify depreciation',
+        message: 'Verify depreciation for period <strong>' + escHtml(formatConfirmDateRange(dates)) + '</strong>?',
+        variant: 'freeze',
+        okClass: 'dc-btn dc-btn--verify',
+        okHtml: '<i class="fas fa-circle-check" aria-hidden="true"></i> Yes, verify'
+    }).then(function (ok) {
+        if (!ok) return;
+        executeVerify(dates);
+    });
+}
+
+function executeVerify(dates) {
+    var $btn = $('#btnDcVerify');
+    $btn.prop('disabled', true);
+    dcShowLoader();
+    DepreciationChartService.VerifyAssetsDepreciation(dates.fromDate, dates.toDate, 0).then(function (res) {
+        var result = freezeResult(res);
+        if (!window.toastr) return;
+        if (result.ok) toastr.success(result.msg || 'Depreciation verified for the selected period.');
+        else toastr.error(result.msg || 'Could not verify depreciation.');
+    }).catch(function (err) {
+        var body = err && err.xhr && err.xhr.responseJSON;
+        if (!body && err && err.xhr && err.xhr.responseText) {
+            try { body = JSON.parse(err.xhr.responseText); } catch (e) { body = null; }
+        }
+        var result = body ? freezeResult(body) : null;
+        if (window.toastr) {
+            toastr.error((result && result.msg) || 'Could not verify depreciation. Please try again.');
+        }
+    }).finally(function () {
+        dcHideLoader();
+        checkFreeze();
+    });
+}
+
 function executeUnfreeze(dates) {
     var $btn = $('#btnDcUnfreeze');
     $btn.prop('disabled', true);
@@ -733,6 +773,7 @@ function applyFreezeButtons(res) {
     var frozen = freezeResult(res).status === 'N';
     $('#btnDcFreeze').prop('hidden', frozen);
     $('#btnDcUnfreeze').prop('hidden', !frozen);
+    $('#btnDcVerify').prop('disabled', !frozen);
 }
 
 function checkFreeze() {
