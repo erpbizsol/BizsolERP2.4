@@ -1,7 +1,7 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
-<link href="~/_content/Bizsol.WebERP.UI.Finance.Reports/css/DepreciationChart.css?v=dep-chart-v48" rel="stylesheet" />
+<link href="~/_content/Bizsol.WebERP.UI.Finance.Reports/css/DepreciationChart.css?v=dep-chart-v51" rel="stylesheet" />
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
@@ -68,6 +68,27 @@
     </div>
 </div>
 
+<div class="modal fade" id="dcConfirmModal" tabindex="-1" aria-labelledby="dcConfirmTitle" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="true">
+    <div class="modal-dialog modal-dialog-centered dc-confirm-dialog">
+        <div class="modal-content dc-modal dc-confirm-modal">
+            <div class="modal-header dc-modal-header dc-confirm-header dc-confirm-header--freeze" id="dcConfirmModalHeader">
+                <h5 class="modal-title" id="dcConfirmTitle">Confirm</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body dc-confirm-body" id="dcConfirmMessage">Are you sure?</div>
+            <div class="modal-footer dc-confirm-footer">
+                <button type="button" class="dc-btn dc-btn--outline" id="btnDcConfirmCancel" data-bs-dismiss="modal">
+                    <i class="fas fa-times" aria-hidden="true"></i> Cancel
+                </button>
+                <button type="button" class="dc-btn dc-btn--freeze" id="btnDcConfirmOk">
+                    <i class="fas fa-check" aria-hidden="true"></i> OK
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="dcDepDetailsModal" tabindex="-1" aria-labelledby="dcDepDetailsTitle" aria-hidden="true">
     <div class="modal-dialog dc-modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content dc-modal">
@@ -93,4 +114,4 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Finance.Reports/Script/DepreciationChart.js?v=dep-chart-v45"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Finance.Reports/Script/DepreciationChart.js?v=dep-chart-v51"></script>
