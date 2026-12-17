@@ -195,11 +195,8 @@ function rebindSalesPersonSelect2() {
     if (saved != null && saved !== "") {
         $el.val(saved);
     }
-    if (G_UserType == "A") {
-        $el.prop("disabled", false);
-    } else {
-        $el.prop("disabled", true);
-    }
+    var personCount = $el.find("option").filter(function () { return this.value !== "all"; }).length;
+    $el.prop("disabled", personCount <= 1);
 }
 /** After BizsolCustomFilterGrid redraws the table, layout reflow can leave Select2's widget at wrong coordinates (floating near page header). Re-init after paint. */
 function scheduleSalesPersonSelect2LayoutFix() {
@@ -270,11 +267,7 @@ $(document).ready(function () {
         GetStatuslist();
         GetNestedMarketingManList();
     });
-    if (G_UserType == 'A') {
-        $("#ddlSalesPerson").prop("disabled",false)
-    } else {
-        $("#ddlSalesPerson").prop("disabled", true)
-    }
+  
     $("#ddlSalesPerson").change(function () {
         saveEnquiryListFilters();
         var SalesPerson = $(this).val();
@@ -691,11 +684,23 @@ function GetNestedMarketingManList() {
     LeadMasterService.GetNestedMarketingManList().then(function (response) {
         if (response.length > 0) {
             BindSelectForSalePerson($('#ddlSalesPerson')[0], response.map((item) => ({ Code: item.PersonName, Desp: item.PersonName })));
-            $('#ddlSalesPerson').select2({
+            var $salesPerson = $('#ddlSalesPerson');
+            var userName = String(G_UserName || '').trim().toLowerCase();
+            var matchedPerson = $salesPerson.find('option').filter(function () {
+                return String(this.value).trim().toLowerCase() === userName;
+            }).first();
+            if (matchedPerson.length) {
+                $salesPerson.val(matchedPerson.val());
+            } else {
+                var firstPerson = $salesPerson.find('option').filter(function () { return this.value !== 'all'; }).first().val();
+                if (firstPerson) $salesPerson.val(firstPerson);
+            }
+            $salesPerson.select2({
                 width: '100%'
             });
-            BizSolHelperFunction.attachSelect2ScrollPrevention($('#ddlSalesPerson'));
-            restoreEnquirySalesPersonSelect();
+            BizSolHelperFunction.attachSelect2ScrollPrevention($salesPerson);
+            var personCount = $salesPerson.find('option').filter(function () { return this.value !== 'all'; }).length;
+            $salesPerson.prop('disabled', personCount <= 1);
             BindSelectList($('#ddlAssignSalesman')[0], response.map((item) => ({ Code: item.PersonName, Desp: item.PersonName })));
             $('#ddlAssignSalesman').select2({
                 width: '-webkit-fill-available'
@@ -1113,7 +1118,7 @@ function BindSelectList(element, list) {
     element.innerHTML = option;
 }
 function BindSelectForSalePerson(element, list) {
-    let option = G_UserType == 'U' ? '' :'<option value="all">All</option>';
+    let option = (list && list.length > 1) ? '<option value="all">All</option>' : '';
     $.each(list, function (key, val) {
         option += '<option value="' + val.Code + '" >' + val.Desp + '</option>';
     });
