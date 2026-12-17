@@ -53,7 +53,7 @@ const LoanMasterService = {
             return value;
         });
     },
-
+    
     DeleteLoanMaster: function DeleteLoanMaster(code, reason) {
         const userCode = authUserCode();
         const URL =

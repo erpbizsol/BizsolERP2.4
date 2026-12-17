@@ -384,6 +384,7 @@ function setDetailFormMode(mode) {
         });
     } catch (e) {}
     $('#btnSaveLoan, #btnClearLoan, #btnRecalcEMI').toggle(!ro);
+    $('#btnPickRepaymentSchedule, #btnPickSanctionLetter').toggle(!ro);
 }
 
 function showListPanel() {
@@ -404,6 +405,7 @@ function buildActionHtml(code) {
         '<div class="pm-actions">' +
         '<button type="button" class="pm-icon-btn view" title="View" onclick="Loan_OpenView(' + code + ')"><i class="fas fa-eye"></i></button>' +
         '<button type="button" class="pm-icon-btn edit" title="Edit" onclick="Loan_OpenEdit(' + code + ')"><i class="fas fa-pencil-alt"></i></button>' +
+        '<button type="button" class="pm-icon-btn attach" title="Attachment" onclick="ViewAttachment_LoanMaster(' + code + ')"><i class="fa fa-paperclip"></i></button>' +
         '<button type="button" class="pm-icon-btn del" title="Delete" onclick="Loan_OpenDelete(' + code + ')"><i class="fas fa-trash-alt"></i></button>' +
         '</div>'
     );
@@ -451,7 +453,7 @@ function bindLoanGridData(filteredRows) {
     var hiddenColumns = ['Code'];
     var ColumnAlignment = {
         'S.No.': 'center;min-width:52px;white-space:nowrap;',
-        Action: 'center;min-width:128px;white-space:nowrap;'
+        Action: 'center;min-width:168px;white-space:nowrap;'
     };
     if (typeof window.columnFilters === 'object' && window.columnFilters !== null) {
         window.columnFilters = {};
@@ -609,7 +611,6 @@ function populateForm(pack) {
     $('#txtROI').val(roiVal != null && roiVal !== '' ? fmtRoi(roiVal) : '');
     G_LM_SavedROI = roiVal;
     $('#txtROIEffectiveDate').val(toIsoDate(pick(t, ['SanctionDate', 'sanctionDate'], pick(h, ['LoanDate', 'loanDate'], ''))));
-    $('#txtRepaymentScheduleFile').val(pick(t, ['RepaymentScheduleFile', 'repaymentScheduleFile'], ''));
 
     G_LM_EMIRows = (pack.txn || []).map(function (r, idx) {
         return {
@@ -632,7 +633,6 @@ function populateForm(pack) {
     });
 
     var cc = pack.cc || {};
-    $('#txtSanctionLetterFile').val(pick(cc, ['SanctionLetter', 'sanctionLetter', 'SanctionLetterFile', 'sanctionLetterFile'], ''));
     $('#txtSanctionedLimit').val(cc.SanctionedLimit != null || cc.sanctionedLimit != null ? fmtAmt(pickNum(cc, ['SanctionedLimit', 'sanctionedLimit'], 0)) : '');
     $('#txtLimitValidFrom').val(toIsoDate(pick(cc, ['LimitValidFrom', 'limitValidFrom'], '')));
     $('#txtLimitValidTo').val(toIsoDate(pick(cc, ['LimitValidTo', 'limitValidTo'], '')));
@@ -676,7 +676,6 @@ function clearForm() {
     $('#ddlLoanType').trigger('change');
     $('#txtLoanDate, #txtLoanAmount, #txtLoanPeriod, #txtSanctionDate, #txtExpiryDate, #txtEMIAmount, #txtROI, #txtROIEffectiveDate').val('');
     $('#ddlRepaymentFrequency').val('');
-    $('#txtRepaymentScheduleFile, #txtSanctionLetterFile').val('');
     $('#txtSanctionedLimit, #txtLimitValidFrom, #txtLimitValidTo').val('');
     $('#chkRenewed').prop('checked', false);
     G_LM_EMIRows = [];
@@ -823,7 +822,7 @@ function buildSavePayload() {
             expiryDate: $('#txtExpiryDate').val() || null,
             repaymentFrequency: $('#ddlRepaymentFrequency').val() || '',
             emiAmount: parseAmtText($('#txtEMIAmount').val()),
-            repaymentScheduleFile: ($('#txtRepaymentScheduleFile').val() || '').trim()
+            repaymentScheduleFile: ''
         }];
         if (!(G_LM_EMIRows || []).length) buildEmiSchedule();
     }
@@ -1015,7 +1014,20 @@ function confirmLoanDelete() {
         });
 }
 
-function InitLoanAttachmentControl(masterTableName, masterTableCode, detailTableName, detailTableCode, entryNo, entryDate, mode) {
+function ViewAttachment_LoanMaster(code, sourceDownloadFileName) {
+    var name = sourceDownloadFileName || '';
+    if (!name) {
+        var row = (G_LM_SourceRows || []).filter(function (r) {
+            return Number(r.Code || r.code) === Number(code);
+        })[0];
+        if (row) {
+            name = (pick(row, ['LedgerName', 'ledgerName'], 'Loan') + ' ' +
+                normalizeLoanType(pick(row, ['LoanType', 'loanType'], ''))).trim();
+        }
+    }
+    InitAttachmentControl(LM_ATTACH_MASTER, code, '', 0, 0, '', 'View', name);
+}
+function InitAttachmentControl(masterTableName, masterTableCode, detailTableName, detailTableCode, entryNo, entryDate, mode, sourceDownloadFileName) {
     var url = (sessionStorage.getItem('AppBaseURL') || '') + '/CustomControl/AttachmentControl';
     $('#LoanMaster_AttachmentControlmodal').load(url, {
         MasterTableName: masterTableName,
@@ -1025,14 +1037,19 @@ function InitLoanAttachmentControl(masterTableName, masterTableCode, detailTable
         EntryNo: parseInt(entryNo, 10) || 0,
         EntryDate: entryDate || '',
         Mode: mode || 'all',
-        SourceDownloadFileName: ''
+        SourceDownloadFileName: sourceDownloadFileName || ''
     });
 }
-function openLoanAttachment(detailTable) {
+function InitLoanAttachmentControl(masterTableName, masterTableCode, detailTableName, detailTableCode, entryNo, entryDate, mode) {
+    InitAttachmentControl(masterTableName, masterTableCode, detailTableName, detailTableCode, entryNo, entryDate, mode, '');
+}
+function getLoanAttachmentMode() {
+    return G_LM_DetailMode === 'view' ? 'View' : 'all';
+}
+function openLoanAttachment() {
     var code = parseInt($('#hfLoanMaster_Code').val() || '0', 10) || 0;
-    if (G_LM_DetailMode === 'view' && code <= 0) return;
-    var mode = G_LM_DetailMode === 'view' ? 'View' : 'all';
-    InitLoanAttachmentControl(LM_ATTACH_MASTER, code, detailTable || '', 0, code, todayIso(), mode);
+    var entryDate = $('#txtLoanDate').val() || todayIso();
+    InitAttachmentControl(LM_ATTACH_MASTER, code, '', 0, code, entryDate, getLoanAttachmentMode(), '');
 }
 
 $(document).ready(function () {
@@ -1072,8 +1089,7 @@ $(document).ready(function () {
         }
     });
 
-    $('#btnPickRepaymentSchedule, #btnTermAttachment').on('click', function () { openLoanAttachment(LM_ATTACH_TERM); });
-    $('#btnPickSanctionLetter, #btnCCAttachment').on('click', function () { openLoanAttachment(LM_ATTACH_CC); });
+    $('#btnPickRepaymentSchedule, #btnPickSanctionLetter').on('click', function () { openLoanAttachment(); });
 
     var searchTimer;
     $('#loanSearch').on('input', function () {
@@ -1099,4 +1115,6 @@ $(document).ready(function () {
 window.Loan_OpenView = Loan_OpenView;
 window.Loan_OpenEdit = Loan_OpenEdit;
 window.Loan_OpenDelete = Loan_OpenDelete;
+window.ViewAttachment_LoanMaster = ViewAttachment_LoanMaster;
+window.InitAttachmentControl = InitAttachmentControl;
 window.InitLoanAttachmentControl = InitLoanAttachmentControl;
