@@ -22,8 +22,22 @@ var G_PP_LandingInitDone = false;
 var G_PP_LocateStructure = [];
 var G_PP_SourceRows = [];
 var ppSearchTimer = null;
-var G_PP_ReviewRows = [];
-var G_PP_ReviewContext = { iso: '', payTypeCode: 0, payTypeDesp: '', allowActions: true };
+// approval screen state (one plan = payment date + pay type)
+var G_PP_Rv = ppRvNewState('', 0, '');
+
+function ppRvNewState(iso, payTypeCode, payTypeDesp) {
+    return {
+        iso: iso || '',
+        payTypeCode: payTypeCode || 0,
+        payTypeDesp: payTypeDesp || '',
+        lines: [],
+        levels: [],
+        sel: {},          // line code -> true (checked)
+        open: {},         // party key -> true (expanded)
+        allOpen: false,
+        myOnly: false
+    };
+}
 
 function getPpModuleName() {
     return ($('#ERPHeading').text() || '').trim();
@@ -358,10 +372,45 @@ function formatPpEditableInput(row, rowIdx, fieldName, readOnly, numeric) {
     return '<input type="text" class="' + cls + '" data-rowidx="' + rowIdx + '" data-field="' + fieldName + '" value="' + escapeHtmlAttr(display) + '" />';
 }
 
+// ---- "All payment plans" grid cells -----------------------------------------------------------------
+function ppStatusPillClass(statusCode) {
+    var s = String(statusCode || '').toUpperCase();
+    if (s === 'APPROVED') return 'approved';
+    if (s === 'POSTED') return 'posted';
+    if (s === 'REJECTED') return 'rejected';
+    if (s === 'HOLD') return 'hold';
+    return 'pending';
+}
+
+// L1 L2 L3 chips : A = approved (green), C = current (blue outline), N = not started (grey)
+function ppBuildApprovalLevelsCell(row) {
+    var states = String(getRowField(row, 'ApprovalLevels') || '').split(',').filter(function (s) { return !!s; });
+    if (!states.length) {
+        return '<span class="pp-lvl-note">&mdash;</span>';
+    }
+    var chips = states.map(function (s, i) {
+        var st = (s === 'A' || s === 'C') ? s : 'N';
+        return '<span class="pp-lvl-chip ' + st + '">L' + (i + 1) + '</span>';
+    }).join('');
+    var note = String(getRowField(row, 'ApprovalNote') || '').trim();
+    return '<div class="pp-lvl-chips">' + chips + '</div>'
+        + (note ? '<div class="pp-lvl-note">' + escapeHtmlAttr(note) + '</div>' : '');
+}
+
 function formatStructureCell(col, row, rowIdx) {
     var key = col.ColumnName;
     var val = getRowField(row, key);
 
+    if (key === 'ApprovalLevels') {
+        return ppBuildApprovalLevelsCell(row);
+    }
+    if (key === 'StatusText') {
+        return '<span class="pp-status-pill ' + ppStatusPillClass(getRowField(row, 'StatusCode')) + '">'
+            + escapeHtmlAttr(val == null ? '' : val) + '</span>';
+    }
+    if (key === 'PlanNo') {
+        return '<strong>' + escapeHtmlAttr(val == null ? '' : val) + '</strong>';
+    }
     if (key === 'Select') {
         return formatPpSelectCheckbox(row, rowIdx, !ppRowCanEditSelect(row));
     }
@@ -420,7 +469,12 @@ function structureCellSearchText(col, row) {
     if (col.ColumnName === 'Select') {
         return '';
     }
-    if (col.ColumnName === 'BankName' || col.ColumnName === 'PartyBankName'
+    if (col.ColumnName === 'ApprovalLevels') {
+        var note = getRowField(row, 'ApprovalNote');
+        return note == null ? '' : String(note);
+    }
+    if (col.ColumnName === 'PlanNo' || col.ColumnName === 'StatusText'
+        || col.ColumnName === 'BankName' || col.ColumnName === 'PartyBankName'
         || col.ColumnName === 'DueAmount' || col.ColumnName === 'RequestedBy') {
         var raw = getRowField(row, col.ColumnName);
         return raw == null ? '' : String(raw);
@@ -473,6 +527,11 @@ function ppLandingToIso() {
     return $('#txtPpLandingTo').val() || todayInputDate();
 }
 
+// "All plans" tab : single as-on date instead of from / to
+function ppAsOnIso() {
+    return $('#txtPpAsOnDate').val() || todayInputDate();
+}
+
 function ppFmtStatCount(n) {
     var num = parseInt(n, 10);
     return num > 0 ? String(num) : '—';
@@ -481,6 +540,7 @@ function ppFmtStatCount(n) {
 function ppApplyLandingTabDates(tab) {
     var t = String(tab || G_PP_LandingTab || 'ALL').toUpperCase();
     if (t === 'ALL') {
+        $('#txtPpAsOnDate').val(todayInputDate());
         $('#txtPpLandingFrom').val(monthStartInputDate());
         $('#txtPpLandingTo').val(todayInputDate());
         return;
@@ -525,6 +585,10 @@ function ppSyncLandingListMode() {
     $('#ppLandingCardList').toggleClass('d-none', all);
     $('#ppLandingAllPlansSection').toggleClass('d-none', !all);
     $('#ppLandingSearchCol').toggleClass('d-none', !all);
+    // All plans -> "As on date" ; other tabs -> From / To
+    $('#ppFromCol').toggleClass('d-none', all);
+    $('#ppToCol').toggleClass('d-none', all);
+    $('#ppAsOnCol').toggleClass('d-none', !all);
 }
 
 function ppSetActiveLandingTab(tab) {
@@ -540,7 +604,7 @@ function buildLocateColumnAlignment(structure) {
 }
 
 function mapLocateRowForGrid(r, idx, structure) {
-    var iso = paymentDateToIso(getRowField(r, 'PaymentDate'));
+    var iso = getRowField(r, 'PaymentDateIso') || paymentDateToIso(getRowField(r, 'PaymentDate'));
     return mapRowByStructure(r, idx, structure, [{ key: 'PaymentDateIso', value: iso }]);
 }
 
@@ -590,7 +654,8 @@ function loadLocateList() {
     if (!G_PP_LocateStructure.length) {
         return Promise.resolve();
     }
-    return PaymentPlanService.GetPaymentPlanLocate(ppLandingFromIso(), ppLandingToIso())
+    // list is AS ON DATE : the proc takes the as-on date from toDate
+    return PaymentPlanService.GetPaymentPlanLocate('', ppAsOnIso())
         .then(function (res) {
             G_PP_SourceRows = firstArray(res);
             bindLocateGridData(applySearchByStructure(G_PP_SourceRows, '#ppSearch', G_PP_LocateStructure));
@@ -612,7 +677,8 @@ function ppUpdateLandingStatChips(countRow) {
 }
 
 function ppLoadLandingCounts() {
-    return PaymentPlanService.GetPaymentPlanLandingCounts(ppLandingFromIso(), ppLandingToIso())
+    var countTo = ppIsLandingAllPlansTab() ? ppAsOnIso() : ppLandingToIso();
+    return PaymentPlanService.GetPaymentPlanLandingCounts(ppLandingFromIso(), countTo)
         .then(function (res) {
             var rows = firstArray(res);
             ppUpdateLandingStatChips(rows[0] || {});
@@ -879,293 +945,6 @@ function ppIsNewPlanMode() {
     return G_PP_PlanMode === 'new' && $('#dvPpPlan').hasClass('pp-plan-visible');
 }
 
-function ppBuildLineLevelStepsHtml(row) {
-    var total = parseInt(getRowField(row, 'PayTypeLevelCount'), 10) || 0;
-    var verified = parseInt(getRowField(row, 'LevelsVerified'), 10) || 0;
-    if (total <= 0) {
-        return '';
-    }
-    var current = parseInt(getRowField(row, 'CurrentLevel'), 10) || 0;
-    var html = '<div class="pp-level-steps">';
-    for (var i = 1; i <= total; i++) {
-        if (i > 1) {
-            html += '<span class="pp-level-connector' + (i <= verified + 1 ? ' done' : '') + '"></span>';
-        }
-        var cls = 'pp-level-node';
-        if (i <= verified) {
-            cls += ' done';
-            html += '<span class="' + cls + '" title="Level ' + i + ' verified"><i class="fas fa-check" aria-hidden="true"></i></span>';
-        } else if (i === current || (current === 0 && i === verified + 1)) {
-            cls += ' current';
-            html += '<span class="' + cls + '" title="Level ' + i + '">L' + i + '</span>';
-        } else {
-            html += '<span class="' + cls + '" title="Level ' + i + '">L' + i + '</span>';
-        }
-    }
-    html += '</div>';
-    return html;
-}
-
-function ppReviewLineCanVerify(row) {
-    if (!G_PP_ReviewContext.allowActions) {
-        return false;
-    }
-    if (ppIsRowCancelled(row) || ppIsFlag(row, 'Approved')) {
-        return false;
-    }
-    if (ppIntField(row, 'Code') <= 0) {
-        return false;
-    }
-    if (ppIntField(row, 'PayTypeLevelCount') > 0) {
-        return ppIntField(row, 'CanVerifyCurrentLevel') > 0;
-    }
-    return !ppIsFlag(row, 'Verify');
-}
-
-function ppReviewLineCanApprove(row) {
-    if (!G_PP_ReviewContext.allowActions) {
-        return false;
-    }
-    if (ppIsRowCancelled(row) || ppIsFlag(row, 'Approved')) {
-        return false;
-    }
-    if (ppIntField(row, 'PayTypeLevelCount') > 0) {
-        return false;
-    }
-    return ppIsFlag(row, 'Verify') && !ppIsFlag(row, 'Approved');
-}
-
-function ppReviewLineStatusText(row) {
-    if (ppIsRowCancelled(row)) {
-        return 'Cancelled';
-    }
-    if (ppIsFlag(row, 'Approved')) {
-        return 'Approved';
-    }
-    if (ppIntField(row, 'PayTypeLevelCount') > 0) {
-        if (ppIntField(row, 'CanVerifyCurrentLevel') > 0) {
-            return 'Pending on you (L' + (ppIntField(row, 'CurrentLevel') || '?') + ')';
-        }
-        var pendingOn = String(getRowField(row, 'PendingOn') || '').trim();
-        return pendingOn ? ('Pending on ' + pendingOn) : 'Pending approval';
-    }
-    if (!ppIsFlag(row, 'Verify')) {
-        return 'Pending verification';
-    }
-    return 'Pending final approval';
-}
-
-function ppReviewRowsForDisplay() {
-    var rows = G_PP_ReviewRows || [];
-    if (!$('#chkPpReviewMyPendingOnly').prop('checked')) {
-        return rows;
-    }
-    return rows.filter(function (row) {
-        return ppReviewLineCanVerify(row) || ppReviewLineCanApprove(row)
-            || ppIntField(row, 'CanVerifyCurrentLevel') > 0;
-    });
-}
-
-function ppSyncReviewSelectAll() {
-    var $all = $('#chkPpReviewSelectAll');
-    if (!$all.length) {
-        return;
-    }
-    var actionable = (G_PP_ReviewRows || []).filter(function (r) {
-        return ppReviewLineCanVerify(r) || ppReviewLineCanApprove(r);
-    });
-    if (!actionable.length) {
-        $all.prop('checked', false).prop('indeterminate', false).prop('disabled', true);
-        return;
-    }
-    $all.prop('disabled', false);
-    var checked = actionable.filter(function (r) { return r._ppReviewChecked === true; }).length;
-    $all.prop('checked', checked === actionable.length);
-    $all.prop('indeterminate', checked > 0 && checked < actionable.length);
-}
-
-function ppRenderReviewLines() {
-    var $list = $('#ppReviewLineList');
-    if (!$list.length) {
-        return;
-    }
-    var rows = ppReviewRowsForDisplay();
-    if (!rows.length) {
-        $list.html('<div class="pp-landing-empty">No plan lines to show for this filter.</div>');
-        ppSyncReviewToolbar();
-        return;
-    }
-    var html = rows.map(function (row) {
-        var idx = G_PP_ReviewRows.indexOf(row);
-        var canAct = ppReviewLineCanVerify(row) || ppReviewLineCanApprove(row);
-        var checked = row._ppReviewChecked === true;
-        var party = escapeHtmlAttr(String(getRowField(row, 'PartyName') || '').trim() || '—');
-        var bill = escapeHtmlAttr(String(getRowField(row, 'BillPoNo') || '').trim());
-        var due = formatIndianMoney(getRowField(row, 'DueAmount'));
-        var status = escapeHtmlAttr(ppReviewLineStatusText(row));
-        var statusCls = ppIsFlag(row, 'Approved') ? 'pp-review-pending done' : 'pp-review-pending';
-        var chkAttrs = ' type="checkbox" class="pp-review-chk" data-rowidx="' + idx + '"';
-        if (checked) {
-            chkAttrs += ' checked';
-        }
-        if (!canAct) {
-            chkAttrs += ' disabled';
-        }
-        return '<div class="pp-review-line' + (canAct ? ' pp-review-actionable' : '') + '">'
-            + '<input' + chkAttrs + ' aria-label="Select line" />'
-            + '<div class="pp-review-line-body">'
-            + '<div class="pp-review-line-top"><span class="pp-review-party">' + party + '</span>'
-            + '<span class="pp-review-amount">' + due + '</span></div>'
-            + (bill ? '<div class="pp-review-sub">Bill / PO: ' + bill + '</div>' : '')
-            + '<div class="pp-review-line-levels">' + ppBuildLineLevelStepsHtml(row) + '</div>'
-            + '<div class="' + statusCls + '">' + status + '</div>'
-            + '</div></div>';
-    }).join('');
-    $list.html(html);
-    ppSyncReviewSelectAll();
-    ppSyncReviewToolbar();
-}
-
-function ppSyncReviewToolbar() {
-    var showVerify = false;
-    var showApprove = false;
-    (G_PP_ReviewRows || []).forEach(function (row) {
-        if (ppReviewLineCanVerify(row)) {
-            showVerify = true;
-        }
-        if (ppReviewLineCanApprove(row)) {
-            showApprove = true;
-        }
-    });
-    var allow = G_PP_ReviewContext.allowActions;
-    $('#ppReviewToolbar').toggle(!!allow);
-    $('#btnPpReviewVerify').toggle(!!(allow && showVerify));
-    $('#btnPpReviewApprove').toggle(!!(allow && showApprove));
-}
-
-function ppSyncReviewMasterHeader() {
-    var ctx = G_PP_ReviewContext;
-    $('#ppReviewMasterTitle').text(
-        (ctx.payTypeDesp || 'Pay type') + ' — ' + formatDisplayDate(ctx.iso)
-    );
-    var lines = G_PP_ReviewRows.length;
-    var actionable = (G_PP_ReviewRows || []).filter(function (r) {
-        return ppReviewLineCanVerify(r) || ppReviewLineCanApprove(r);
-    }).length;
-    $('#ppReviewMasterMeta').text(lines + ' line' + (lines === 1 ? '' : 's')
-        + (actionable > 0 ? (' · ' + actionable + ' awaiting your action') : ''));
-}
-
-function loadPpReviewLines() {
-    var ctx = G_PP_ReviewContext;
-    if (!ctx.iso || ctx.payTypeCode <= 0) {
-        G_PP_ReviewRows = [];
-        ppRenderReviewLines();
-        return Promise.resolve();
-    }
-    if (typeof window.Showloader === 'function') {
-        window.Showloader();
-    }
-    return PaymentPlanService.GetPaymentPlanGrid(ctx.iso, 'Go', 0, '', '', ctx.payTypeCode)
-        .then(function (res) {
-            G_PP_ReviewRows = firstArray(res).filter(function (r) {
-                return ppIntField(r, 'PayTypeMaster_Code') === ctx.payTypeCode && !ppIsRowCancelled(r);
-            }).map(function (r) {
-                r._ppReviewChecked = false;
-                return r;
-            });
-            ppSyncReviewMasterHeader();
-            ppRenderReviewLines();
-        })
-        .catch(function () {
-            G_PP_ReviewRows = [];
-            ppRenderReviewLines();
-            if (typeof toastr !== 'undefined') {
-                toastr.error('Error loading plan lines.');
-            }
-        })
-        .finally(function () {
-            if (typeof window.HideLoader === 'function') {
-                window.HideLoader();
-            }
-        });
-}
-
-function openPpReviewScreen(iso, payTypeCode, payTypeDesp, allowActions) {
-    G_PP_ReviewContext = {
-        iso: paymentDateToIso(iso) || todayInputDate(),
-        payTypeCode: parseInt(payTypeCode, 10) || 0,
-        payTypeDesp: String(payTypeDesp || '').trim(),
-        allowActions: allowActions !== false
-    };
-    G_PP_PlanMode = 'view';
-    syncPlanModeClasses();
-    $('#dvPpLanding').addClass('pp-landing-hidden');
-    $('#dvPpLocate').addClass('pp-locate-hidden');
-    $('#dvPpPlan').removeClass('pp-plan-visible');
-    $('#dvPpReview').addClass('pp-review-visible').attr('aria-hidden', 'false');
-    $('#chkPpReviewMyPendingOnly').prop('checked', false);
-    $('#chkPpReviewSelectAll').prop('checked', false);
-    return loadPpReviewLines();
-}
-
-function closePpReviewScreen() {
-    $('#dvPpReview').removeClass('pp-review-visible').attr('aria-hidden', 'true');
-    G_PP_ReviewRows = [];
-    return showLandingPanel();
-}
-
-function buildPpReviewWorkflowPayload(filterFn) {
-    var lines = [];
-    (G_PP_ReviewRows || []).forEach(function (row) {
-        if (!row._ppReviewChecked || !filterFn(row)) {
-            return;
-        }
-        lines.push({
-            Code: ppIntField(row, 'Code'),
-            DueAmount: parseFloat(getRowField(row, 'DueAmount')) || 0,
-            PartyName: getRowField(row, 'PartyName') || '',
-            PartyBankName: getRowField(row, 'PartyBankName') || '',
-            ReferenceNo: getRowField(row, 'ReferenceNo') || '',
-            BankName: getRowField(row, 'BankName') || ''
-        });
-    });
-    return { Lines: lines };
-}
-
-function runPpReviewWorkflowApi(serviceFn, modalId, successDefault) {
-    if (typeof window.Showloader === 'function') {
-        window.Showloader();
-    }
-    serviceFn()
-        .then(function (res) {
-            var status = res && (res.Status || res.status);
-            var outMsg = (res && (res.Msg || res.msg)) || '';
-            if (String(status || '').toUpperCase() === 'Y') {
-                if (modalId) {
-                    closePpWorkflowConfirmModal(modalId);
-                }
-                if (typeof toastr !== 'undefined') {
-                    toastr.success(outMsg || successDefault);
-                }
-                return loadPpReviewLines();
-            }
-            if (typeof toastr !== 'undefined') {
-                toastr.error(outMsg || 'Action failed.');
-            }
-        })
-        .catch(function () {
-            if (typeof toastr !== 'undefined') {
-                toastr.error('Request failed.');
-            }
-        })
-        .finally(function () {
-            if (typeof window.HideLoader === 'function') {
-                window.HideLoader();
-            }
-        });
-}
-
 function openPpWorkflowConfirmModal(modalId) {
     var modalEl = document.getElementById(modalId);
     if (modalEl && window.bootstrap && window.bootstrap.Modal) {
@@ -1182,36 +961,6 @@ function closePpWorkflowConfirmModal(modalId) {
     } else if (modalEl && typeof $ !== 'undefined' && $.fn.modal) {
         $('#' + modalId).modal('hide');
     }
-}
-
-function executePpReviewVerify() {
-    var payload = buildPpReviewWorkflowPayload(function (row) {
-        return ppReviewLineCanVerify(row);
-    });
-    if (!payload.Lines.length) {
-        if (typeof toastr !== 'undefined') {
-            toastr.error('Select at least one line to verify.');
-        }
-        return;
-    }
-    runPpReviewWorkflowApi(function () {
-        return PaymentPlanService.VerifyPaymentPlan(payload);
-    }, 'dvPpVerifyConfirmModal', 'Data verified successful.');
-}
-
-function executePpReviewApprove() {
-    var payload = buildPpReviewWorkflowPayload(function (row) {
-        return ppReviewLineCanApprove(row);
-    });
-    if (!payload.Lines.length) {
-        if (typeof toastr !== 'undefined') {
-            toastr.error('Select at least one line to approve.');
-        }
-        return;
-    }
-    runPpReviewWorkflowApi(function () {
-        return PaymentPlanService.ApprovePaymentPlan(payload);
-    }, 'dvPpApproveConfirmModal', 'Data approved successful.');
 }
 
 function openInlinePlanForDate(iso, mode) {
@@ -2043,12 +1792,588 @@ function savePaymentPlan() {
     openPpSaveConfirmModal();
 }
 
+// =====================================================================================================
+//  Plan approval screen  -  party-wise / line-wise / full-plan approval
+//  data   : USP_PaymentPlanApprovalWorkFlow  PLANLEVELS + PLANLINES   (decision -> ACTION)
+//  action : A approve | N hold next plan | V hold vendor remark | R reject | P undo my decision
+// =====================================================================================================
+function ppRvMoney(v) {
+    var n = parseFloat(v);
+    if (isNaN(n)) return '0';
+    try {
+        return n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    } catch (e) {
+        return n.toFixed(2);
+    }
+}
+
+function ppRvDate(v) {
+    return String(v == null ? '' : v).trim().replace(/ /g, '-');
+}
+
+function ppRvAcct(line) {
+    return ppIntField(line, 'AccountMaster_Code');
+}
+
+function ppRvCan(line, act) {
+    return act === 'P' ? ppIntField(line, 'CanUndo') > 0 : ppIntField(line, 'CanAct') > 0;
+}
+
+function ppRvActionable(line) {
+    return ppIntField(line, 'CanAct') > 0 || ppIntField(line, 'CanUndo') > 0;
+}
+
+function ppRvLineCode(line) {
+    return ppIntField(line, 'Code');
+}
+
+function ppRvGroups(lines) {
+    var map = {};
+    var order = [];
+    (lines || []).forEach(function (l) {
+        var acct = ppRvAcct(l);
+        var name = String(getRowField(l, 'PartyName') || '');
+        var key = acct > 0 ? 'A' + acct : 'N' + name;
+        if (!map[key]) {
+            map[key] = { key: key, acct: acct, name: name, lines: [] };
+            order.push(key);
+        }
+        map[key].lines.push(l);
+    });
+    return order.map(function (k) { return map[k]; });
+}
+
+function ppRvVisibleGroups() {
+    var groups = ppRvGroups(G_PP_Rv.lines);
+    if (!G_PP_Rv.myOnly) {
+        return groups;
+    }
+    return groups.map(function (g) {
+        return { key: g.key, acct: g.acct, name: g.name, lines: g.lines.filter(ppRvActionable) };
+    }).filter(function (g) { return g.lines.length > 0; });
+}
+
+function ppRvFindLine(code) {
+    return (G_PP_Rv.lines || []).filter(function (l) { return ppRvLineCode(l) === code; })[0] || null;
+}
+
+function ppRvDirtyLines() {
+    return (G_PP_Rv.lines || []).filter(function (l) { return !!l._act; });
+}
+
+function ppRvLineTag(line) {
+    var s = String(getRowField(line, 'LineStatus') || '').toUpperCase();
+    if (s === 'APPROVED') return 'A';
+    if (s === 'REJECTED') return 'R';
+    if (s === 'HOLDNEXT' || s === 'HOLDVENDOR') return 'N';
+    return 'P';
+}
+
+function ppRvStatusSummary(lines) {
+    var cnt = { A: 0, R: 0, N: 0, P: 0 };
+    lines.forEach(function (l) { cnt[ppRvLineTag(l)]++; });
+    if (cnt.A === lines.length) return 'All approved';
+    if (cnt.P === lines.length) return 'Pending';
+    var parts = [];
+    if (cnt.A) parts.push(cnt.A + ' approved');
+    if (cnt.R) parts.push(cnt.R + ' rejected');
+    if (cnt.N) parts.push(cnt.N + ' on hold');
+    if (cnt.P) parts.push(cnt.P + ' pending');
+    return parts.join(', ');
+}
+
+function ppRvActionOptions(selected, canAct, canUndo, mixed) {
+    var opts = [{ v: '', t: 'Pending' }];
+    if (canAct) {
+        opts.push({ v: 'A', t: 'Approve' }, { v: 'N', t: 'Hold \u2013 next plan' }, { v: 'R', t: 'Reject' });
+    }
+    if (canUndo) {
+        opts.push({ v: 'P', t: 'Undo my decision' });
+    }
+    if (mixed) {
+        opts.push({ v: 'M', t: 'Mixed' });
+    }
+    return opts.map(function (o) {
+        return '<option value="' + o.v + '"' + (o.v === selected ? ' selected' : '') + (o.v === 'M' ? ' disabled' : '') + '>' + escapeHtmlAttr(o.t) + '</option>';
+    }).join('');
+}
+
+function ppRvRenderHeader() {
+    var lines = G_PP_Rv.lines || [];
+    var first = lines[0];
+    var payDesp = first ? String(getRowField(first, 'PayTypeDesp') || '') : G_PP_Rv.payTypeDesp;
+    var planDate = first ? String(getRowField(first, 'PaymentDate') || '').trim() : String(G_PP_Rv.iso || '');
+    $('#ppRvTitle').text((planDate ? planDate + ' \u00b7 ' : '') + (payDesp || 'Payment plan'));
+    if (first) {
+        var parties = ppRvGroups(lines).length;
+        $('#ppRvSub').text('Created by ' + (getRowField(first, 'CreatedByName') || '-') + ' on ' + ppRvDate(getRowField(first, 'PaymentDate'))
+            + ' \u00b7 ' + parties + ' part' + (parties === 1 ? 'y' : 'ies') + ' \u00b7 ' + lines.length + ' line' + (lines.length === 1 ? '' : 's'));
+    } else {
+        $('#ppRvSub').text('');
+    }
+    var sum = { total: 0, A: 0, N: 0, R: 0, P: 0 };
+    lines.forEach(function (l) {
+        var net = parseFloat(getRowField(l, 'NetAmount')) || 0;
+        sum.total += net;
+        sum[ppRvLineTag(l)] += net;
+    });
+    function card(lbl, val, cls) {
+        return '<div class="pp-rv-card ' + cls + '"><span class="lbl">' + lbl + '</span><span class="val">\u20b9 ' + ppRvMoney(val) + '</span></div>';
+    }
+    $('#ppRvSummary').html(card('Plan net total', sum.total, '') + card('Approved', sum.A, 'ok') + card('On hold', sum.N, 'hold')
+        + card('Rejected', sum.R, 'rej') + card('Pending', sum.P, ''));
+}
+
+function ppRvRenderLevels() {
+    var lv = G_PP_Rv.levels || [];
+    var done = lv.filter(function (x) { return String(getRowField(x, 'LevelState')) === 'DONE'; }).length;
+    $('#ppRvProgressTitle').text('Approval progress \u00b7 Level ' + done + ' of ' + lv.length + ' completed');
+    if (!lv.length) {
+        $('#ppRvLevels').html('<div class="pp-lvl-note">No approval levels are configured for this pay type.</div>');
+        return;
+    }
+    $('#ppRvLevels').html(lv.map(function (x) {
+        var st = String(getRowField(x, 'LevelState') || '');
+        var seq = ppIntField(x, 'LevelSeq');
+        var cls = st === 'DONE' ? ' done' : ((st === 'CURRENT' || st === 'PARTIAL') ? ' current' : '');
+        var hier = String(getRowField(x, 'ApprovalHierarchy') || '').trim();
+        var approvers = String(getRowField(x, 'ApproverNames') || '').trim();
+        var by = String(getRowField(x, 'ApprovedByName') || '').trim();
+        var on = String(getRowField(x, 'ApprovedOn') || '').trim();
+        var sub;
+        if (st === 'DONE') {
+            sub = 'Approved' + (by ? ' by ' + by : '') + (on ? ' \u00b7 ' + ppRvDate(on) : '');
+        } else if (st === 'CURRENT' || st === 'PARTIAL') {
+            sub = ppIntField(x, 'MyPendingLines') > 0 ? 'Pending with you' : 'Pending (' + ppIntField(x, 'PendingLines') + ' line' + (ppIntField(x, 'PendingLines') === 1 ? '' : 's') + ')';
+        } else if (st === 'STOPPED') {
+            sub = 'No active lines';
+        } else {
+            sub = 'Not started';
+        }
+        var counts = [];
+        if (ppIntField(x, 'ApprovedLines') > 0) counts.push(ppIntField(x, 'ApprovedLines') + ' approved');
+        if (ppIntField(x, 'RejectLines') > 0) counts.push(ppIntField(x, 'RejectLines') + ' rejected');
+        if (ppIntField(x, 'HoldLines') > 0) counts.push(ppIntField(x, 'HoldLines') + ' on hold');
+        return '<div class="pp-rv-level' + cls + '"><span class="dot">' + (st === 'DONE' ? '&#10003;' : seq) + '</span><div>'
+            + '<div class="t">Level ' + seq + (hier ? ' \u00b7 ' + escapeHtmlAttr(hier) : '') + '</div>'
+            + '<div class="s">' + escapeHtmlAttr(sub) + '</div>'
+            + (counts.length ? '<div class="s">' + escapeHtmlAttr(counts.join(' \u00b7 ')) + '</div>' : '')
+            + (approvers ? '<div class="s">Any one of: ' + escapeHtmlAttr(approvers) + '</div>' : '')
+            + '</div></div>';
+    }).join(''));
+}
+
+function ppRvRenderTable() {
+    var lines = G_PP_Rv.lines || [];
+    var groups = ppRvVisibleGroups();
+    var myLevel = lines.length ? ppIntField(lines[0], 'MyLevelSeq') : 0;
+    if (!lines.length) {
+        $('#ppRvTableWrap').html('<div class="pp-landing-empty">No lines found for this plan.</div>');
+        ppRvSyncToolbar();
+        return;
+    }
+    if (!groups.length) {
+        $('#ppRvTableWrap').html('<div class="pp-landing-empty">Nothing is pending on you in this plan.</div>');
+        ppRvSyncToolbar();
+        return;
+    }
+    var html = '<table class="pp-rv-table"><thead><tr>'
+        + '<th style="width:28px"></th><th>Party / Bill</th><th>Type</th><th>Due date</th>'
+        + '<th class="num">Pay amount (\u20b9)</th><th class="num">TDS (\u20b9)</th><th class="num">Net (\u20b9)</th>'
+        + '<th>Status</th><th>Your action' + (myLevel > 0 ? ' (Level ' + myLevel + ')' : '') + '</th></tr></thead><tbody>';
+
+    groups.forEach(function (g) {
+        var open = !!G_PP_Rv.open[g.key];
+        var act = g.lines.filter(ppRvActionable);
+        var pay = 0, tds = 0, net = 0;
+        g.lines.forEach(function (l) {
+            pay += parseFloat(getRowField(l, 'DueAmount')) || 0;
+            tds += parseFloat(getRowField(l, 'TDSAmount')) || 0;
+            net += parseFloat(getRowField(l, 'NetAmount')) || 0;
+        });
+        var selCnt = act.filter(function (l) { return G_PP_Rv.sel[ppRvLineCode(l)]; }).length;
+        var acts = act.filter(function (l) { return !!l._act; });
+        var uniform = acts.length === act.length && act.length > 0 && acts.every(function (l) { return l._act === acts[0]._act; });
+        var partySel = uniform ? acts[0]._act : '';
+        var mixed = !uniform && acts.length > 0;
+        html += '<tr class="party' + (uniform && partySel ? ' act-' + partySel : '') + '"><td>'
+            + (act.length ? '<input type="checkbox" class="pp-rv-chk-party" data-pkey="' + escapeHtmlAttr(g.key) + '"' + (selCnt === act.length ? ' checked' : '')
+                + (selCnt > 0 && selCnt < act.length ? ' data-ind="1"' : '') + ' />' : '')
+            + '</td><td><button type="button" class="toggle pp-rv-toggle" data-pkey="' + escapeHtmlAttr(g.key) + '">' + (open ? '&minus;' : '+') + '</button>'
+            + escapeHtmlAttr(g.name || '(no party)') + '<span class="sub">(' + g.lines.length + ' line' + (g.lines.length === 1 ? '' : 's') + ')</span></td>'
+            + '<td>Party total</td><td></td>'
+            + '<td class="num">' + ppRvMoney(pay) + '</td><td class="num">' + (tds ? ppRvMoney(tds) : '&mdash;') + '</td><td class="num">' + ppRvMoney(net) + '</td>'
+            + '<td>' + escapeHtmlAttr(ppRvStatusSummary(g.lines)) + '</td><td>'
+            + (act.length
+                ? '<select class="pp-rv-sel-party" data-pkey="' + escapeHtmlAttr(g.key) + '">'
+                    + ppRvActionOptions(mixed ? 'M' : partySel, act.some(function (l) { return ppIntField(l, 'CanAct') > 0; }),
+                        act.some(function (l) { return ppIntField(l, 'CanUndo') > 0; }), mixed) + '</select>'
+                : '<span class="pp-rv-tag P">&mdash;</span>')
+            + '</td></tr>';
+
+        if (!open) {
+            return;
+        }
+        g.lines.forEach(function (l) {
+            var code = ppRvLineCode(l);
+            var can = ppRvActionable(l);
+            var tag = ppRvLineTag(l);
+            var stopBy = String(getRowField(l, 'StopByName') || '').trim();
+            var bill = String(getRowField(l, 'BillPoNo') || '').trim();
+            var billDate = ppRvDate(getRowField(l, 'BillPoDate'));
+            html += '<tr class="line' + (l._act ? ' act-' + l._act : '') + '"><td>'
+                + (can ? '<input type="checkbox" class="pp-rv-chk-line" data-code="' + code + '"' + (G_PP_Rv.sel[code] ? ' checked' : '') + ' />' : '')
+                + '</td><td style="padding-left:34px">' + escapeHtmlAttr(bill + (billDate ? ' \u00b7 ' + billDate : '')) + '</td>'
+                + '<td>' + escapeHtmlAttr(getRowField(l, 'PaymentType') || '') + '</td>'
+                + '<td>' + escapeHtmlAttr(ppRvDate(getRowField(l, 'DueDate'))) + '</td>'
+                + '<td class="num">' + ppRvMoney(getRowField(l, 'DueAmount')) + '</td>'
+                + '<td class="num">' + ((parseFloat(getRowField(l, 'TDSAmount')) || 0) ? ppRvMoney(getRowField(l, 'TDSAmount')) : '&mdash;') + '</td>'
+                + '<td class="num">' + ppRvMoney(getRowField(l, 'NetAmount')) + '</td>'
+                + '<td><span class="pp-rv-tag ' + tag + '">' + escapeHtmlAttr(getRowField(l, 'StatusText') || '') + '</span>'
+                + (stopBy ? '<span class="sub">by ' + escapeHtmlAttr(stopBy) + '</span>' : '') + '</td><td>'
+                + (can
+                    ? '<select class="pp-rv-sel-line" data-code="' + code + '">'
+                        + ppRvActionOptions(l._act || '', ppIntField(l, 'CanAct') > 0, ppIntField(l, 'CanUndo') > 0, false) + '</select>'
+                    : '<span class="pp-rv-tag P">&mdash;</span>')
+                + '</td></tr>';
+        });
+    });
+    html += '</tbody></table>';
+    $('#ppRvTableWrap').html(html);
+    $('#ppRvTableWrap .pp-rv-chk-party[data-ind="1"]').prop('indeterminate', true);
+    ppRvSyncToolbar();
+}
+
+function ppRvSyncToolbar() {
+    var visibleAct = [];
+    ppRvVisibleGroups().forEach(function (g) {
+        g.lines.forEach(function (l) { if (ppRvActionable(l)) visibleAct.push(l); });
+    });
+    var selCnt = visibleAct.filter(function (l) { return G_PP_Rv.sel[ppRvLineCode(l)]; }).length;
+    $('#ppRvSelCount').text(selCnt + ' selected \u2192');
+    $('#chkPpRvAll').prop('checked', visibleAct.length > 0 && selCnt === visibleAct.length)
+        .prop('indeterminate', selCnt > 0 && selCnt < visibleAct.length)
+        .prop('disabled', visibleAct.length === 0);
+    $('#ppRvToolbar .pp-rv-btn[data-act]').prop('disabled', selCnt === 0);
+    var dirty = ppRvDirtyLines().length;
+    $('#btnPpRvSubmit').prop('disabled', dirty === 0).text(dirty > 0 ? 'Submit (' + dirty + ')' : 'Submit');
+    $('#btnPpRvReset').prop('disabled', dirty === 0 && selCnt === 0);
+}
+
+function ppRvRender() {
+    ppRvRenderHeader();
+    ppRvRenderLevels();
+    ppRvRenderTable();
+}
+
+function ppRvLoad() {
+    var iso = G_PP_Rv.iso;
+    var code = G_PP_Rv.payTypeCode;
+    if (typeof window.Showloader === 'function') window.Showloader();
+    return Promise.all([
+        PaymentPlanService.GetPaymentPlanApprovalLevels(iso, code),
+        PaymentPlanService.GetPaymentPlanApprovalLines(iso, code)
+    ]).then(function (res) {
+        G_PP_Rv.levels = firstArray(res[0]);
+        G_PP_Rv.lines = firstArray(res[1]).map(function (l) {
+            l._act = '';
+            return l;
+        });
+        G_PP_Rv.sel = {};
+        ppRvRender();
+    }).catch(function () {
+        G_PP_Rv.levels = [];
+        G_PP_Rv.lines = [];
+        ppRvRender();
+        if (typeof toastr !== 'undefined') toastr.error('Error loading plan approval details.');
+    }).finally(function () {
+        if (typeof window.HideLoader === 'function') window.HideLoader();
+    });
+}
+
+function openPpReviewScreen(iso, payTypeCode, payTypeDesp) {
+    G_PP_Rv = ppRvNewState(iso, payTypeCode, payTypeDesp);
+    $('#dvPpLanding').addClass('pp-landing-hidden');
+    $('#dvPpLocate').addClass('pp-locate-hidden');
+    $('#dvPpPlan').removeClass('pp-plan-visible');
+    $('#dvPpReview').addClass('pp-review-visible').attr('aria-hidden', 'false');
+    $('#chkPpRvMyOnly').prop('checked', false);
+    $('#btnPpRvExpand').text('Expand all');
+    $('#ppRvTitle').text('Loading...');
+    $('#ppRvSub').text('');
+    $('#ppRvSummary').empty();
+    $('#ppRvLevels').empty();
+    $('#ppRvTableWrap').empty();
+    return ppRvLoad();
+}
+
+function closePpReviewScreen() {
+    return showLandingPanel();
+}
+
+function ppRvApplyToolbarAction(act) {
+    var codes = Object.keys(G_PP_Rv.sel).filter(function (k) { return G_PP_Rv.sel[k]; });
+    if (!codes.length) {
+        if (typeof toastr !== 'undefined') toastr.warning('Select lines or parties first.');
+        return;
+    }
+    var applied = 0;
+    var skipped = 0;
+    codes.forEach(function (c) {
+        var l = ppRvFindLine(parseInt(c, 10));
+        if (!l) return;
+        if (ppRvCan(l, act)) {
+            l._act = act;
+            applied++;
+        } else {
+            skipped++;
+        }
+    });
+    if (typeof toastr !== 'undefined') {
+        if (!applied) toastr.warning('None of the selected lines can take this action.');
+        else if (skipped) toastr.info(skipped + ' selected line(s) skipped (not allowed for this action).');
+    }
+    ppRvRenderTable();
+}
+
+function ppRvResetDecisions() {
+    (G_PP_Rv.lines || []).forEach(function (l) {
+        l._act = '';
+    });
+    G_PP_Rv.sel = {};
+    ppRvRenderTable();
+}
+
+// Turn the per-line decisions into the fewest ACTION calls : PLAN if one decision covers every line the user can act on,
+// PARTY if it covers every such line of a party, otherwise LINE. Undo is always LINE and always last.
+function ppRvBuildItems() {
+    var lines = G_PP_Rv.lines || [];
+    var groups = {};
+    var order = [];
+    lines.forEach(function (l) {
+        if (!l._act) return;
+        var k = l._act;
+        if (!groups[k]) {
+            groups[k] = { act: l._act, lines: [] };
+            order.push(k);
+        }
+        groups[k].lines.push(l);
+    });
+    var items = [];
+    order.forEach(function (k) {
+        var g = groups[k];
+        var eligAll = lines.filter(function (l) { return ppRvCan(l, g.act); });
+        if (g.act !== 'P' && g.lines.length === eligAll.length) {
+            items.push({ Scope: 'PLAN', Action: g.act, lines: g.lines.slice(), Count: g.lines.length, Desc: 'Full plan' });
+            return;
+        }
+        var byParty = {};
+        g.lines.forEach(function (l) {
+            var a = ppRvAcct(l);
+            (byParty[a] = byParty[a] || []).push(l);
+        });
+        var rest = [];
+        Object.keys(byParty).forEach(function (a) {
+            var acct = parseInt(a, 10);
+            var partyElig = eligAll.filter(function (l) { return ppRvAcct(l) === acct; });
+            if (g.act !== 'P' && acct > 0 && byParty[a].length === partyElig.length) {
+                items.push({ Scope: 'PARTY', Action: g.act, lines: byParty[a].slice(), Count: byParty[a].length,
+                    Desc: 'Party: ' + String(getRowField(byParty[a][0], 'PartyName') || '') });
+            } else {
+                rest = rest.concat(byParty[a]);
+            }
+        });
+        if (rest.length) {
+            items.push({ Scope: 'LINE', Action: g.act, lines: rest.slice(), Count: rest.length,
+                Desc: rest.length + ' individual line' + (rest.length === 1 ? '' : 's') });
+        }
+    });
+    return items.filter(function (i) { return i.Action !== 'P'; }).concat(items.filter(function (i) { return i.Action === 'P'; }));
+}
+
+var PP_RV_ACTION_TEXT = { A: 'Approve', N: 'Hold \u2013 next plan', V: 'Hold \u2013 vendor remark', R: 'Reject', P: 'Undo my decision' };
+var PP_RV_API_ACTION = { A: 'A', N: 'N', V: 'V', R: 'R', P: 'P' };
+
+function ppRvApiLine(l) {
+    return {
+        code: ppRvLineCode(l),
+        accountMasterCode: ppRvAcct(l),
+        partyName: String(getRowField(l, 'PartyName') || ''),
+        dueAmount: parseFloat(getRowField(l, 'DueAmount')) || 0,
+        remarks: ''
+    };
+}
+
+function ppRvToRequest(item) {
+    return {
+        paymentDate: G_PP_Rv.iso,
+        payTypeMasterCode: G_PP_Rv.payTypeCode,
+        action: PP_RV_API_ACTION[item.Action] || '',
+        scope: item.Scope,
+        remarks: '',
+        lines: (item.lines || []).map(ppRvApiLine)
+    };
+}
+
+function ppRvOnSubmitClick() {
+    var dirty = ppRvDirtyLines();
+    if (!dirty.length) {
+        if (typeof toastr !== 'undefined') toastr.warning('Nothing to submit. Choose an action for at least one line.');
+        return;
+    }
+    MenuService.CheckModuleOptionRight(getPpModuleName(), 'Approve', 'Y', getFinancialYear()).then(function (response) {
+        if (!response || response.CheckModuleOptionRight === 'N') {
+            if (typeof toastr !== 'undefined') toastr.error((response && response.Msg) || 'Permission denied.');
+            return;
+        }
+        G_PP_Rv.pendingItems = ppRvBuildItems();
+        $('#ppApproveConfirmList').html(G_PP_Rv.pendingItems.map(function (it) {
+            return '<li><strong>' + escapeHtmlAttr(PP_RV_ACTION_TEXT[it.Action] || it.Action) + '</strong> &ndash; ' + escapeHtmlAttr(it.Desc)
+                + ' (' + it.Count + ' line' + (it.Count === 1 ? '' : 's') + ')'
+                + '</li>';
+        }).join(''));
+        openPpWorkflowConfirmModal('dvPpApproveConfirmModal');
+    });
+}
+
+function ppRvExecuteSubmit() {
+    var items = (G_PP_Rv.pendingItems || []).filter(function (i) { return PP_RV_API_ACTION[i.Action] && (i.lines || []).length; });
+    if (!items.length) {
+        if (typeof toastr !== 'undefined') toastr.warning('Nothing to submit. Approve, hold or reject at least one line.');
+        return;
+    }
+    closePpWorkflowConfirmModal('dvPpApproveConfirmModal');
+    G_PP_Rv.pendingItems = [];
+    if (typeof window.Showloader === 'function') window.Showloader();
+    var idx = 0;
+    var lastMsg = '';
+    function next() {
+        if (idx >= items.length) {
+            if (typeof window.HideLoader === 'function') window.HideLoader();
+            if (typeof toastr !== 'undefined') toastr.success(lastMsg || 'Approval saved.');
+            ppRvLoad();
+            return;
+        }
+        PaymentPlanService.SubmitPaymentPlanApproval(ppRvToRequest(items[idx]))
+            .then(function (res) {
+                var status = String((res && (res.Status || res.status)) || '').toUpperCase();
+                lastMsg = (res && (res.Msg || res.msg)) || '';
+                if (status !== 'Y') {
+                    if (typeof window.HideLoader === 'function') window.HideLoader();
+                    if (typeof toastr !== 'undefined') toastr.error(lastMsg || 'Approval could not be saved.');
+                    ppRvLoad();
+                    return;
+                }
+                idx++;
+                next();
+            })
+            .catch(function () {
+                if (typeof window.HideLoader === 'function') window.HideLoader();
+                if (typeof toastr !== 'undefined') toastr.error('Error saving approval.');
+                ppRvLoad();
+            });
+    }
+    next();
+}
+
+function ppRvBindEvents() {
+    $('#btnPpBackFromReview, #btnPpRvBackLink').on('click', function () {
+        closePpReviewScreen();
+    });
+
+    $('#chkPpRvMyOnly').on('change', function () {
+        G_PP_Rv.myOnly = $(this).prop('checked');
+        ppRvRenderTable();
+    });
+
+    $('#chkPpRvAll').on('change', function () {
+        var checked = $(this).prop('checked');
+        ppRvVisibleGroups().forEach(function (g) {
+            g.lines.forEach(function (l) {
+                if (ppRvActionable(l)) G_PP_Rv.sel[ppRvLineCode(l)] = checked;
+            });
+        });
+        ppRvRenderTable();
+    });
+
+    $('#btnPpRvExpand').on('click', function () {
+        G_PP_Rv.allOpen = !G_PP_Rv.allOpen;
+        ppRvGroups(G_PP_Rv.lines).forEach(function (g) { G_PP_Rv.open[g.key] = G_PP_Rv.allOpen; });
+        $(this).text(G_PP_Rv.allOpen ? 'Collapse all' : 'Expand all');
+        ppRvRenderTable();
+    });
+
+    $('#btnPpRvReset').on('click', ppRvResetDecisions);
+    $('#btnPpRvSubmit').on('click', ppRvOnSubmitClick);
+    $('#ppRvToolbar').on('click', '.pp-rv-btn[data-act]', function () {
+        ppRvApplyToolbarAction($(this).attr('data-act'));
+    });
+
+    $('#btnPpApproveConfirmYes').on('click', ppRvExecuteSubmit);
+    $('#btnPpApproveConfirmCancel').on('click', function () {
+        closePpWorkflowConfirmModal('dvPpApproveConfirmModal');
+    });
+
+    var $wrap = $('#ppRvTableWrap');
+
+    $wrap.on('click', '.pp-rv-toggle', function () {
+        var key = $(this).attr('data-pkey');
+        G_PP_Rv.open[key] = !G_PP_Rv.open[key];
+        ppRvRenderTable();
+    });
+
+    $wrap.on('change', '.pp-rv-chk-party', function () {
+        var key = $(this).attr('data-pkey');
+        var checked = $(this).prop('checked');
+        ppRvVisibleGroups().forEach(function (g) {
+            if (g.key !== key) return;
+            g.lines.forEach(function (l) {
+                if (ppRvActionable(l)) G_PP_Rv.sel[ppRvLineCode(l)] = checked;
+            });
+        });
+        ppRvRenderTable();
+    });
+
+    $wrap.on('change', '.pp-rv-chk-line', function () {
+        G_PP_Rv.sel[parseInt($(this).attr('data-code'), 10)] = $(this).prop('checked');
+        ppRvRenderTable();
+    });
+
+    // one line : own decision
+    $wrap.on('change', '.pp-rv-sel-line', function () {
+        var l = ppRvFindLine(parseInt($(this).attr('data-code'), 10));
+        if (!l) return;
+        var act = $(this).val();
+        l._act = act;
+        ppRvRenderTable();
+    });
+
+    // whole party : same decision for every line the user can act on
+    $wrap.on('change', '.pp-rv-sel-party', function () {
+        var key = $(this).attr('data-pkey');
+        var act = $(this).val();
+        if (act === 'M') return;
+        ppRvGroups(G_PP_Rv.lines).forEach(function (g) {
+            if (g.key !== key) return;
+            g.lines.forEach(function (l) {
+                if (!ppRvActionable(l)) return;
+                l._act = act && ppRvCan(l, act) ? act : '';
+            });
+            G_PP_Rv.open[key] = true;
+        });
+        ppRvRenderTable();
+    });
+
+}
+
 function loadTableStructures() {
     return Promise.all([
         PaymentPlanService.GetTableStructure('LOCATE'),
         PaymentPlanService.GetTableStructure('GRID')
     ]).then(function (results) {
-        G_PP_LocateStructure = normalizeStructureRows(firstArray(results[0]));
+        G_PP_LocateStructure = normalizeStructureRows(firstArray(results[0])).filter(function (col) {
+            return col.ColumnName !== 'PlanNo';
+        });
         G_PP_GridStructure = normalizeStructureRows(firstArray(results[1])).filter(function (col) {
             var name = col.ColumnName;
             return name !== 'Verify' && name !== 'Approved'
@@ -2068,6 +2393,7 @@ function initPaymentPlanPage() {
     $('#txtPpLocateDate').val(todayInputDate());
     $('#txtPpLandingFrom').val(monthStartInputDate());
     $('#txtPpLandingTo').val(todayInputDate());
+    $('#txtPpAsOnDate').val(todayInputDate());
     syncPpPaymentDateFields(todayInputDate());
     ppResetMasterAccountSelect();
     syncPpMasterAccountToolbar();
@@ -2113,14 +2439,14 @@ function initPaymentPlanPage() {
         if (!r) {
             return;
         }
-        var iso = paymentDateToIso(getRowField(r, 'PaymentDate'));
+        var iso = getRowField(r, 'PaymentDateIso') || paymentDateToIso(getRowField(r, 'PaymentDate'));
         if (!iso) {
             return;
         }
         var payTypeCode = ppIntField(r, 'PayTypeMaster_Code');
         var payTypeDesp = getRowField(r, 'PayTypeDesp') || '';
         if (payTypeCode > 0) {
-            openPpReviewScreen(iso, payTypeCode, payTypeDesp, false);
+            openPpReviewScreen(iso, payTypeCode, payTypeDesp);
             return;
         }
         openInlinePlanForDate(iso, 'edit');
@@ -2132,72 +2458,14 @@ function initPaymentPlanPage() {
         var cardIdx = parseInt($(this).attr('data-card-idx') || '-1', 10);
         var card = cardIdx >= 0 ? G_PP_LandingCards[cardIdx] : null;
         var payTypeDesp = card ? getRowField(card, 'PayTypeDesp') : '';
-        var isReview = $(this).attr('data-review') === '1';
         if (payTypeCode > 0) {
-            openPpReviewScreen(iso, payTypeCode, payTypeDesp, isReview);
+            openPpReviewScreen(iso, payTypeCode, payTypeDesp);
             return;
         }
         openInlinePlanForDate(iso, 'edit');
     });
 
-    $('#btnPpBackFromReview').on('click', function () {
-        closePpReviewScreen();
-    });
-
-    $('#chkPpReviewMyPendingOnly').on('change', function () {
-        ppRenderReviewLines();
-    });
-
-    $('#chkPpReviewSelectAll').on('change', function () {
-        var checked = $(this).prop('checked');
-        (G_PP_ReviewRows || []).forEach(function (row) {
-            if (ppReviewLineCanVerify(row) || ppReviewLineCanApprove(row)) {
-                row._ppReviewChecked = checked;
-            }
-        });
-        ppRenderReviewLines();
-    });
-
-    $('#ppReviewLineList').on('change', '.pp-review-chk', function () {
-        var idx = parseInt($(this).attr('data-rowidx') || '-1', 10);
-        if (idx >= 0 && G_PP_ReviewRows[idx]) {
-            G_PP_ReviewRows[idx]._ppReviewChecked = $(this).prop('checked');
-            ppSyncReviewSelectAll();
-        }
-    });
-
-    $('#btnPpReviewVerify').on('click', function () {
-        MenuService.CheckModuleOptionRight(getPpModuleName(), 'Approve', 'Y', getFinancialYear()).then(function (response) {
-            if (!response || response.CheckModuleOptionRight === 'N') {
-                if (typeof toastr !== 'undefined') {
-                    toastr.error((response && response.Msg) || 'Permission denied.');
-                }
-                return;
-            }
-            openPpWorkflowConfirmModal('dvPpVerifyConfirmModal');
-        });
-    });
-
-    $('#btnPpReviewApprove').on('click', function () {
-        MenuService.CheckModuleOptionRight(getPpModuleName(), 'Approve', 'Y', getFinancialYear()).then(function (response) {
-            if (!response || response.CheckModuleOptionRight === 'N') {
-                if (typeof toastr !== 'undefined') {
-                    toastr.error((response && response.Msg) || 'Permission denied.');
-                }
-                return;
-            }
-            openPpWorkflowConfirmModal('dvPpApproveConfirmModal');
-        });
-    });
-
-    $('#btnPpVerifyConfirmYes').on('click', executePpReviewVerify);
-    $('#btnPpVerifyConfirmCancel').on('click', function () {
-        closePpWorkflowConfirmModal('dvPpVerifyConfirmModal');
-    });
-    $('#btnPpApproveConfirmYes').on('click', executePpReviewApprove);
-    $('#btnPpApproveConfirmCancel').on('click', function () {
-        closePpWorkflowConfirmModal('dvPpApproveConfirmModal');
-    });
+    ppRvBindEvents();
 
     $('#btnPpBackToLanding').on('click', function () {
         showLandingPanel();
