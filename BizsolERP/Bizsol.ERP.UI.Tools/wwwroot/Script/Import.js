@@ -12,6 +12,16 @@ var G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' 
 var SELECT_COLUMN = 'Select';
 var SERIAL_COLUMN = 'S.No.';
 
+function isOtherClientImportSession() {
+    try {
+        return !!(window.BizsolImportConnection
+            && typeof window.BizsolImportConnection.isActive === 'function'
+            && window.BizsolImportConnection.isActive());
+    } catch (e) {
+        return false;
+    }
+}
+
 var ITEM_GST_ALIASES = ['GST Rate', 'GSTRate', 'GST'];
 var ITEM_OPBAL_ALIASES = ['OP Bal', 'Opening Balance', 'Opening Bal', 'OPBal', 'Opening Balance Qty'];
 var EMP_ESINO_ALIASES = ['ESINo', 'ESI No', 'ESINumber', 'ESI'];
@@ -102,6 +112,44 @@ function isItemMasterTable(tableName) {
 
 function isEmployeeMasterTable(tableName) {
     return isImportTable(tableName, 'employeemaster');
+}
+
+function isEmployeeAllowancesTable(tableName) {
+    return String(tableName || '').toLowerCase() === 'employeeallowancesimport';
+}
+
+function isAllowanceStagingCodeColumn(colName) {
+    var n = trim(colName);
+    if (!n) return true;
+    if (/_Code$/i.test(n)) return true;
+    if (normalizeHeader(n) === 'employeemaster code') return true;
+    return false;
+}
+
+/** Excel-only allowance headers -> grid + save XML (F_AllowncesMaser insert is in USP_ImportEmployeeAllownces). */
+function mergeEmployeeAllowanceColumnsFromExcel(columns, headerRow) {
+    var merged = (columns || []).slice();
+    var known = {};
+    merged.forEach(function (col) {
+        known[normalizeHeader(col.ColumnName)] = true;
+    });
+    var nextSort = 2000;
+    (headerRow || []).forEach(function (cell) {
+        var name = trim(cell);
+        if (!name) return;
+        if (isRemarksColumn(name) || isAllowanceStagingCodeColumn(name)) return;
+        var key = normalizeHeader(name);
+        if (known[key]) return;
+        known[key] = true;
+        merged.push({
+            ColumnName: name,
+            SortOrder: nextSort++,
+            DataType: 'float',
+            MaxLength: null,
+            IsNullable: true
+        });
+    });
+    return merged.sort(function (a, b) { return a.SortOrder - b.SortOrder; });
 }
 
 function isAccountMasterVendorImport(templateItem) {
@@ -373,6 +421,14 @@ function refreshImportTransferContext() {
     var sel = selectedTemplate();
     hideImportTransferBlocked();
     hideImportBranchSection();
+
+    if (isOtherClientImportSession()) {
+        G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
+        G_BranchList = [];
+        G_SelectedBranchCodes = [];
+        G_BranchInfo = null;
+        return Promise.resolve();
+    }
 
     if (!sel) {
         G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
@@ -1037,6 +1093,24 @@ function syncGridToRows() {
     });
 }
 
+function resetImportPageForConnectionChange() {
+    hideResult();
+    resetGrid();
+    hideImportTransferBlocked();
+    hideImportBranchSection();
+    G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
+    G_BranchList = [];
+    G_SelectedBranchCodes = [];
+    G_BranchInfo = null;
+    G_FileError = '';
+    $('#ddlImportTemplate').val('');
+    $('#fileImportUpload').val('');
+    $('#lblImportFileName').text('No file chosen').addClass('is-empty');
+    $('#impFileValidation').hide().text('');
+    $('#impFileField').removeClass('imp-file-invalid');
+    loadTemplates();
+}
+
 function loadTemplates() {
     Showloader();
     ImportExportService.GetImportTemplateConfigurationList()
@@ -1263,6 +1337,10 @@ function onImportData() {
         .then(function (response) {
             G_Columns = mapColumns(response);
             return readExcel(file).then(function (sheetRows) {
+                var headerRow = sheetRows && sheetRows.length ? sheetRows[0] : [];
+                if (isEmployeeAllowancesTable(getTableName(sel.item))) {
+                    G_Columns = mergeEmployeeAllowanceColumnsFromExcel(G_Columns, headerRow);
+                }
                 G_Rows = parseExcelRows(sheetRows, G_Columns);
             });
         })
@@ -1409,6 +1487,11 @@ $(document).ready(function () {
     $(document).on('change', '#impBranchListContainer .imp-branch-item-check', function () {
         syncBranchSelectionFromDom();
         updateBranchSelectAllCheckbox();
+    });
+
+    window.addEventListener('bizsol-import-connection-changed', function (ev) {
+        if (!ev || !ev.detail || !ev.detail.active) return;
+        resetImportPageForConnectionChange();
     });
 
     loadTemplates();
