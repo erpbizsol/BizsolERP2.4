@@ -15,8 +15,62 @@ let actionList = [];
 let locatedTabs = null;
 let locatedDetailCodes = [];
 let periodicityOptions = [];
+let priorityOptions = [];
 let monthOptions = [];
 const MSM_MODULE_NAME = 'Maintenance Schedule Master';
+
+/** Global ERP overlay loader (_Layout Showloader / HideLoader), with nested call support. */
+let msmLoaderDepth = 0;
+
+function msmShowLoader() {
+    msmLoaderDepth += 1;
+    if (msmLoaderDepth !== 1) return;
+    if (typeof window.Showloader === 'function') window.Showloader();
+    else if (typeof window.ShowLoader === 'function') window.ShowLoader();
+}
+
+function msmHideLoader() {
+    if (msmLoaderDepth <= 0) {
+        msmLoaderDepth = 0;
+        return;
+    }
+    msmLoaderDepth -= 1;
+    if (msmLoaderDepth === 0 && typeof window.HideLoader === 'function') window.HideLoader();
+}
+
+const MSM_TOAST_OPTIONS = {
+    timeOut: 5000,
+    extendedTimeOut: 1000,
+    preventDuplicates: true
+};
+
+const MSM_TOAST_OPTIONS_COPY_SUCCESS = {
+    timeOut: 3000,
+    extendedTimeOut: 1000,
+    preventDuplicates: true
+};
+
+function msmToastBeforeShow() {
+    if (typeof toastr !== 'undefined' && typeof toastr.clear === 'function') toastr.clear();
+}
+
+function msmToastSuccess(message, title, options) {
+    if (typeof toastr === 'undefined') return;
+    msmToastBeforeShow();
+    toastr.success(message, title || '', options || MSM_TOAST_OPTIONS);
+}
+
+function msmToastWarning(message, title) {
+    if (typeof toastr === 'undefined') return;
+    msmToastBeforeShow();
+    toastr.warning(message, title || '', MSM_TOAST_OPTIONS);
+}
+
+function msmToastError(message, title) {
+    if (typeof toastr === 'undefined') return;
+    msmToastBeforeShow();
+    toastr.error(message, title || '', MSM_TOAST_OPTIONS);
+}
 
 function msmModuleName() {
     try {
@@ -30,19 +84,357 @@ function checkMsmOptionRight(optionName) {
     return MenuService.CheckModuleOptionRight(msmModuleName(), optionName, 'Y', BizSolHelperFunction.getFinancialYear())
         .then(function (response) {
             if (response && (response.CheckModuleOptionRight === 'N' || response.checkModuleOptionRight === 'N')) {
-                toastr.error((response.Msg || response.msg) || ('No rights for ' + optionName));
+                msmToastError((response.Msg || response.msg) || ('No rights for ' + optionName));
                 return false;
             }
             return true;
         })
         .catch(function () {
-            toastr.error('Unable to verify module rights.');
+            msmToastError('Unable to verify module rights.');
             return false;
         });
 }
 
 function msmSelect2DropdownParent() {
     return $(document.body);
+}
+
+function msmCopyScheduleSelect2Parent() {
+    return msmSelect2DropdownParent();
+}
+
+function msmCopyScheduleDropdownClass($select) {
+    if ($select && $select.is('#Schedule')) return 'msm-copy-schedule-s2-dropdown';
+    if ($select && $select.is('#ddlCopyScheduleMaintenanceType')) return 'msm-copy-maint-type-s2-dropdown';
+    return '';
+}
+
+function msmCopyScheduleOpenDropdown($select) {
+    const cssClass = msmCopyScheduleDropdownClass($select);
+    if (cssClass) {
+        let $dropdown = $('.select2-dropdown.' + cssClass + ':visible').last();
+        if (!$dropdown.length) $dropdown = $('.select2-dropdown.' + cssClass).last();
+        return $dropdown;
+    }
+    return $('.select2-dropdown:visible').last();
+}
+
+function msmPositionCopyScheduleDropdownBelow($select) {
+    if (!$select || !$select.length) return;
+    const $container = $select.next('.select2-container');
+    if (!$container.length) return;
+    const node = $container.get(0);
+    if (!node || typeof node.getBoundingClientRect !== 'function') return;
+    const rect = node.getBoundingClientRect();
+    const width = Math.ceil(rect.width || $container.outerWidth() || 0);
+    const $dropdown = msmCopyScheduleOpenDropdown($select);
+    if (!$dropdown.length) return;
+
+    const gap = 4;
+    const viewportPad = 12;
+    const viewportH = window.innerHeight || document.documentElement.clientHeight || 600;
+    let top = Math.round(rect.bottom + gap);
+    const spaceBelow = viewportH - top - viewportPad;
+    const resultsMax = Math.min(220, Math.max(100, spaceBelow - 48));
+
+    $dropdown.removeClass('select2-dropdown--above').addClass('select2-dropdown--below msm-s2-fixed-below');
+    $dropdown.css({
+        position: 'fixed',
+        left: Math.round(rect.left) + 'px',
+        top: top + 'px',
+        bottom: 'auto',
+        marginTop: '0',
+        transform: 'none',
+        width: width ? width + 'px' : '',
+        minWidth: width ? width + 'px' : '',
+        maxWidth: width ? width + 'px' : '',
+        zIndex: 1095
+    });
+    $dropdown.find('.select2-results > .select2-results__options').css('max-height', resultsMax + 'px');
+}
+
+function msmClearCopyScheduleDropdownPosition() {
+    $('.select2-dropdown.msm-copy-schedule-s2-dropdown, .select2-dropdown.msm-copy-maint-type-s2-dropdown')
+        .removeClass('msm-s2-fixed-below')
+        .css({
+            position: '',
+            left: '',
+            top: '',
+            bottom: '',
+            marginTop: '',
+            transform: '',
+            width: '',
+            minWidth: '',
+            maxWidth: '',
+            zIndex: ''
+        })
+        .find('.select2-results > .select2-results__options').css('max-height', '');
+}
+
+function msmCopyModalCloseOtherSelect2($select) {
+    if (!$select || !$select.length) return;
+    const id = $select.attr('id');
+    if (id === 'Schedule') {
+        const $other = $('#ddlCopyScheduleMaintenanceType');
+        if ($other.length && $other.hasClass('select2-hidden-accessible')) $other.select2('close');
+    } else if (id === 'ddlCopyScheduleMaintenanceType') {
+        const $other = $('#Schedule');
+        if ($other.length && $other.hasClass('select2-hidden-accessible')) $other.select2('close');
+    }
+}
+
+function msmBindCopyScheduleDropdownPosition($select) {
+    if (!$select || !$select.length) return;
+    const ns = 'msmCopySchedDropPos_' + ($select.attr('id') || 'pick');
+    const reposition = function () { msmPositionCopyScheduleDropdownBelow($select); };
+
+    let alignTimer = null;
+
+    $select.off('select2:open.' + ns + ' select2:close.' + ns + ' select2:opening.' + ns)
+        .on('select2:opening.' + ns, function () {
+            const $el = $(this);
+            msmCopyModalCloseOtherSelect2($el);
+            const $hover = $el.closest('.msm-copy-schedule-machine-hover, .msm-copy-modal-maint-wrap');
+            $('.msm-copy-schedule-machine-hover, .msm-copy-modal-maint-wrap').removeClass('msm-copy-field-open');
+            if ($hover.length) $hover.addClass('msm-copy-field-open');
+            setTimeout(function () { msmPositionCopyScheduleDropdownBelow($el); }, 0);
+        })
+        .on('select2:open.' + ns, function () {
+            const $el = $(this);
+            const run = function () { msmPositionCopyScheduleDropdownBelow($el); };
+            run();
+            setTimeout(run, 0);
+            setTimeout(run, 30);
+            setTimeout(run, 80);
+            requestAnimationFrame(function () {
+                run();
+                requestAnimationFrame(run);
+            });
+            if (alignTimer) clearInterval(alignTimer);
+            let ticks = 0;
+            alignTimer = setInterval(function () {
+                run();
+                ticks += 1;
+                if (ticks >= 12) {
+                    clearInterval(alignTimer);
+                    alignTimer = null;
+                }
+            }, 40);
+            $(window).off('resize.' + ns + ' scroll.' + ns).on('resize.' + ns + ' scroll.' + ns, run);
+        })
+        .on('select2:close.' + ns, function () {
+            $(this).closest('.msm-copy-schedule-machine-hover, .msm-copy-modal-maint-wrap').removeClass('msm-copy-field-open');
+            if (alignTimer) {
+                clearInterval(alignTimer);
+                alignTimer = null;
+            }
+            $(window).off('resize.' + ns + ' scroll.' + ns);
+            msmClearCopyScheduleDropdownPosition();
+        });
+}
+
+function msmSelect2Options(options) {
+    return Object.assign({
+        width: '100%',
+        dropdownCssClass: 'msm-select2-dropdown',
+        selectionCssClass: 'msm-select2-selection msm-si-select2-selection'
+    }, options || {});
+}
+
+function msmNormalizeSelect2SearchTerm(term) {
+    return String(term || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function msmSelect2ContainsMatcher(params, data) {
+    if ($.trim(params.term) === '') return data;
+    if (typeof data.text === 'undefined') return null;
+    const term = msmNormalizeSelect2SearchTerm(params.term);
+    const text = msmNormalizeSelect2SearchTerm(data.text);
+    if (!term) return data;
+    if (text.indexOf(term) >= 0) return data;
+    const compactText = text.replace(/[^a-z0-9]/g, '');
+    const compactTerm = term.replace(/[^a-z0-9]/g, '');
+    if (compactTerm && compactText.indexOf(compactTerm) >= 0) return data;
+    return null;
+}
+
+function msmBindSelect2SearchFieldOnOpen($select, placeholder) {
+    if (!$select || !$select.length) return;
+    $select.off('select2:open.msmSearchEnhance').on('select2:open.msmSearchEnhance', function () {
+        const openSelect = $(this);
+        setTimeout(function () {
+            const $container = openSelect.next('.select2-container');
+            let $search = $container.find('.select2-search__field');
+            if (!$search.length) {
+                const ddClass = msmCopyScheduleDropdownClass(openSelect);
+                const scope = ddClass
+                    ? '.select2-dropdown.' + ddClass + ' .select2-search__field'
+                    : '.select2-dropdown.select2-container--open .select2-search__field';
+                $search = $(scope).filter(':visible').first();
+            }
+            if (!$search.length) return;
+            if (placeholder) $search.attr('placeholder', placeholder);
+            $search.attr('aria-label', placeholder || 'Search');
+            $search.val('');
+            const field = $search.get(0);
+            if (field) {
+                field.focus();
+                if (typeof field.select === 'function') field.select();
+            }
+            $search.trigger('input');
+        }, 0);
+    });
+}
+
+function msmMachineSelect2Language() {
+    return {
+        noResults: function () { return 'No matching machine'; },
+        searching: function () { return 'Filtering…'; },
+        inputTooShort: function () { return 'Type to filter the machine list'; }
+    };
+}
+
+function msmOpenEffectiveDatePicker(input) {
+    if (!input || String(input.type).toLowerCase() !== 'date') return;
+    if (typeof input.showPicker === 'function') {
+        try {
+            input.showPicker();
+            return;
+        } catch (e) { /* fall back to focus */ }
+    }
+    input.focus();
+}
+
+function msmTodayForDateInput() {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+}
+
+function setMsmDefaultEffectiveDate() {
+    const input = document.getElementById('txtEffectiveDate');
+    if (!input || input.disabled || input.readOnly) return;
+    input.value = msmTodayForDateInput();
+}
+
+function msmBindEffectiveDatePicker() {
+    const $date = $('#txtEffectiveDate');
+    if (!$date.length) return;
+    $date.off('click.msmEffDate mousedown.msmEffDate')
+        .on('click.msmEffDate', function () {
+            msmOpenEffectiveDatePicker(this);
+        })
+        .on('mousedown.msmEffDate', function (event) {
+            if (event.button !== 0) return;
+            msmOpenEffectiveDatePicker(this);
+        });
+
+    $('.msm-effective-date-field').off('click.msmEffDate').on('click.msmEffDate', function (event) {
+        if (event.target && event.target.id === 'txtEffectiveDate') return;
+        const input = this.querySelector('#txtEffectiveDate');
+        if (input && !input.disabled) msmOpenEffectiveDatePicker(input);
+    });
+
+    $('.msm-effective-date-trigger').off('click.msmEffDate').on('click.msmEffDate', function (event) {
+        event.preventDefault();
+        const wrap = this.closest('.msm-effective-date-field');
+        const input = wrap && wrap.querySelector('#txtEffectiveDate');
+        if (input && !input.disabled) msmOpenEffectiveDatePicker(input);
+    });
+}
+
+function machineOptionDisplayLabel(item) {
+    const desp = String((item && (item.Desp || item.desp)) || '').trim();
+    const machineNo = String((item && item.MachineNo) || '').trim();
+    const machineName = String((item && (item.MachineName || item.machineName)) || '').trim();
+    const code = String((item && item.Code != null ? item.Code : '') || '').trim();
+
+    if (machineName && machineNo) {
+        return machineName + ' (' + machineNo + ')';
+    }
+    if (desp && machineNo && desp !== machineNo) {
+        if (desp.indexOf(machineNo) >= 0 || desp.indexOf('(') >= 0) return desp;
+        return desp + ' (' + machineNo + ')';
+    }
+    if (desp && /^\d+$/.test(desp) && machineNo && desp !== machineNo) {
+        return machineNo + ' (' + desp + ')';
+    }
+    if (desp) return desp;
+    if (machineNo) return machineNo;
+    return code ? 'Machine #' + code : 'Machine';
+}
+
+/** Machine dropdown label: use API text as returned (no client-side reformatting). */
+function machineOptionLabelFromResponse(item) {
+    const desp = String((item && (item.Desp || item.desp)) || '').trim();
+    if (desp) return desp;
+    const machineName = String((item && (item.MachineName || item.machineName)) || '').trim();
+    if (machineName) return machineName;
+    const machineNo = String((item && item.MachineNo) || '').trim();
+    if (machineNo) return machineNo;
+    const code = String((item && item.Code != null ? item.Code : '') || '').trim();
+    return code ? String(code) : '';
+}
+
+function msmMachineSelect2DropdownParent() {
+    const machine = document.getElementById('ddlMachineNo');
+    if (machine) {
+        const col = machine.closest('.col-md-3') || machine.closest('[class*="col-"]');
+        if (col) return $(col);
+    }
+    return msmSelect2DropdownParent();
+}
+
+function msmSyncMachineSelect2DropdownWidth($select) {
+    if (!$select || !$select.length) return;
+    const $container = $select.next('.select2-container');
+    if (!$container.length) return;
+    const width = Math.ceil($container.outerWidth() || 0);
+    if (!width) return;
+    const $dropdown = $('.select2-dropdown.msm-machine-s2-dropdown.select2-container--open');
+    if ($dropdown.length) $dropdown.css('width', width + 'px');
+}
+
+function uniqueMachinesForDropdown(list) {
+    const byCode = {};
+    (list || []).forEach(function (item) {
+        const code = String(item && item.Code != null ? item.Code : '').trim();
+        if (!code) return;
+        byCode[code] = item;
+    });
+    return Object.keys(byCode).map(function (code) { return byCode[code]; });
+}
+
+function buildMachineDropdownOptionsHtml(list) {
+    const unique = uniqueMachinesForDropdown(list);
+    const sorted = unique.slice().sort(function (a, b) {
+        const aLabel = machineOptionLabelFromResponse(a) || String(a.Code);
+        const bLabel = machineOptionLabelFromResponse(b) || String(b.Code);
+        return aLabel.localeCompare(bLabel, undefined, { sensitivity: 'base' });
+    });
+    return sorted.map(function (item) {
+        const code = String(item.Code);
+        const label = machineOptionLabelFromResponse(item) || String(item.MachineNo || '').trim() || code;
+        return '<option value="' + escapeHtml(code) + '">' + escapeHtml(label) + '</option>';
+    }).join('');
+}
+
+function msmSyncMaintenanceTypeSelect2EmptyState() {
+    const el = document.getElementById('ddlMaintenanceType');
+    if (!el) return;
+    const $container = $(el).next('.select2-container');
+    if (!$container.length) return;
+    const val = $(el).val();
+    const selected = Array.isArray(val) ? val.filter(Boolean) : (val ? [val] : []);
+    const empty = selected.length === 0;
+    $container.toggleClass('msm-maint-type-empty', empty);
+    const labels = selected.map(function (code) {
+        const opt = Array.from(el.options).find(function (o) { return String(o.value) === String(code); });
+        return opt ? String(opt.text || '').trim() : String(code);
+    }).filter(Boolean);
+    $container.find('.select2-selection--multiple').attr('title', labels.join(', '));
 }
 
 function closeOpenSelect2Dropdowns() {
@@ -56,7 +448,10 @@ function closeOpenSelect2Dropdowns() {
 function scrollEventInsideSelect2(event) {
     const target = event && (event.target || event.srcElement);
     if (!target || !target.closest) return false;
-    return !!target.closest('.select2-container--open, .select2-dropdown, .select2-results, .select2-results__options');
+    if (target.closest('.select2-container--open, .select2-dropdown, .select2-results, .select2-results__options')) return true;
+    const copyModal = document.getElementById('msmCopyScheduleModalBackdrop');
+    if (copyModal && copyModal.classList.contains('show') && target.closest('#msmCopyScheduleModalBackdrop')) return true;
+    return false;
 }
 
 function initMsmSelect2ScrollFix() {
@@ -72,30 +467,38 @@ function initMsmSelect2ScrollFix() {
 
 $(document).ready(function () {
     initMsmSelect2ScrollFix();
-    loadMaintenanceList();
-    loadMachineList();
-    loadPeriodicityList();
-    loadMonthList();
-    loadMaintenanceLookups();
-    loadActionList();
-    loadItemList();
+    msmShowLoader();
+    Promise.all([
+        loadMaintenanceList(),
+        loadMachineList(),
+        loadPeriodicityList(),
+        loadPriorityList(),
+        loadMonthList(),
+        loadMaintenanceLookups(),
+        loadActionList(),
+        loadItemList()
+    ]).finally(function () {
+        msmHideLoader();
+    });
     generateTabsFromOccurrence();
 
-    $('#txtLocation').prop('readonly', true).prop('disabled', false).attr('autocomplete', 'off').val('')
-        .on('focus.msmLocation click.msmLocation', function () {
-            this.scrollLeft = 0;
-            try { this.setSelectionRange(0, 0); } catch (e) { }
-        });
+    $('#txtLocation').prop('readonly', true).prop('disabled', true).attr({ autocomplete: 'off', 'aria-disabled': 'true', tabindex: '-1' }).val('');
 
     $('#deleteConfirmBackdrop').on('click', function (event) {
         if (event.target === this) CloseModalDelete();
     });
 
-    $(document).on('keydown.msmDeleteModal', function (event) {
-        if (event.key === 'Escape' && $('#deleteConfirmBackdrop').hasClass('show')) {
-            CloseModalDelete();
-        }
+    $('#msmCopyScheduleModalBackdrop').on('click', function (event) {
+        if (event.target === this) closeMsmCopyScheduleModal();
     });
+
+    $(document).on('keydown.msmDeleteModal', function (event) {
+        if (event.key !== 'Escape') return;
+        if ($('#deleteConfirmBackdrop').hasClass('show')) CloseModalDelete();
+        else if ($('#msmCopyScheduleModalBackdrop').hasClass('show')) closeMsmCopyScheduleModal();
+    });
+
+    msmBindEffectiveDatePicker();
 
     $('#txtEffectiveDate').on('change', function () {
         document.querySelectorAll('.occurrence-tab-pane').forEach(function (pane) {
@@ -137,13 +540,17 @@ document.addEventListener('keydown', function (event) {
     const now = Date.now();
     if (now - numericWarningAt > 1500) {
         numericWarningAt = now;
-        toastr.warning('Please enter only number value.');
+        msmToastWarning('Please enter only number value.');
     }
 });
 
 document.addEventListener('input', function (event) {
     if (event.target.classList && event.target.classList.contains('tab-occurrence')) {
         const pane = event.target.closest('.occurrence-tab-pane');
+        if (pane && isDailyPeriodicityCode(panePeriodicity(pane))) {
+            event.target.value = '1';
+            return;
+        }
         if (pane && event.isTrusted) pane._msmChecklistLocked = false;
         if (pane) renderOccurrenceRows(pane);
     }
@@ -159,28 +566,41 @@ document.addEventListener('input', function (event) {
 });
 
 function loadMachineList() {
-    MaintenanceScheduleMasterService.GetMachineMasterList().then(function (response) {
+    return MaintenanceScheduleMasterService.GetMachineMasterList().then(function (response) {
         const list = Array.isArray(response) ? response : ((response && response.$values) || []);
         if (list.length > 0) {
-            machineList = list;
+            machineList = uniqueMachinesForDropdown(list);
             const machineSelect = $('#ddlMachineNo')[0];
-            machineSelect.innerHTML = '<option value=""></option>' + list.map(function (item) {
-                return '<option value="' + escapeHtml(item.Code) + '">' + escapeHtml(item.Desp || item.MachineNo || '') + '</option>';
-            }).join('');
+            machineSelect.innerHTML = '<option value=""></option>' + buildMachineDropdownOptionsHtml(machineList);
 
-            $('#ddlMachineNo').select2({
-                width: '100%',
-                minimumResultsForSearch: Infinity,
-                placeholder: '',
-                dropdownParent: msmSelect2DropdownParent()
-            });
+            const $machine = $('#ddlMachineNo');
+            if ($machine.hasClass('select2-hidden-accessible')) $machine.select2('destroy');
+            $machine.select2(msmSelect2Options({
+                placeholder: 'Select machine',
+                allowClear: true,
+                dropdownParent: msmMachineSelect2DropdownParent(),
+                minimumResultsForSearch: 0,
+                dropdownCssClass: 'msm-select2-dropdown msm-machine-s2-dropdown',
+                dropdownAutoWidth: false,
+                matcher: msmSelect2ContainsMatcher,
+                language: msmMachineSelect2Language()
+            }));
+            msmBindSelect2SearchFieldOnOpen($machine, 'Type machine name or number…');
+            $machine.off('select2:open.msmMachineWidth select2:close.msmMachineWidth')
+                .on('select2:open.msmMachineWidth', function () {
+                    msmSyncMachineSelect2DropdownWidth($(this));
+                    setTimeout(function () { msmSyncMachineSelect2DropdownWidth($machine); }, 0);
+                })
+                .on('select2:close.msmMachineWidth', function () {
+                    $('.select2-dropdown.msm-machine-s2-dropdown').css('width', '');
+                });
 
             $('#ddlMachineNo').off('change.machineLocation').on('change.machineLocation', function () {
                 bindMachineLocation($(this).val());
+                syncMsmCopyScheduleTabVisibility();
             });
-            if ($('#dvGrid').is(':visible')) loadMaintenanceList();
         } else {
-            toastr.error('No data received or empty response');
+            msmToastError('No data received or empty response');
         }
     }).catch(function (error) {
         console.log('Error fetching Machine Name data:', error);
@@ -271,7 +691,7 @@ function loadMaintenanceLookups() {
     function loadLookup(request, emptyMessage) {
         return request.then(function (response) {
             const list = normalizeLookupList(response).map(toLookupOption).filter(Boolean);
-            if (!list.length) toastr.error(emptyMessage);
+            if (!list.length) msmToastError(emptyMessage);
             return list;
         }).catch(function (error) {
             console.log(emptyMessage, error);
@@ -279,7 +699,7 @@ function loadMaintenanceLookups() {
         });
     }
 
-    Promise.all([
+    return Promise.all([
         loadLookup(MaintenanceScheduleMasterService.GetMaintenanceTypeList(), 'No maintenance type data received'),
         loadLookup(MaintenanceScheduleMasterService.GetMaintenanceChecklist(), 'No maintenance checklist data received')
     ]).then(function (results) {
@@ -408,7 +828,7 @@ function applyDayLimit(dayInput, notify) {
     const day = Number(dayInput.value || 0);
     if (dayInput.value && (day < 1 || day > limit.maxDay)) {
         dayInput.value = '';
-        if (notify) toastr.warning((limit.monthName || 'The selected month') + ' allows days 1 to ' + limit.maxDay + '.');
+        if (notify) msmToastWarning((limit.monthName || 'The selected month') + ' allows days 1 to ' + limit.maxDay + '.');
     }
 }
 
@@ -433,7 +853,7 @@ function monthNameOnly(item) {
 }
 
 function loadMonthList() {
-    MaintenanceScheduleMasterService.GetMonthslist().then(function (response) {
+    return MaintenanceScheduleMasterService.GetMonthslist().then(function (response) {
         const seen = {};
         monthOptions = unwrapMonthPayload(response, 0).map(function (item) {
             const text = monthNameOnly(item);
@@ -447,7 +867,7 @@ function loadMonthList() {
             };
         }).filter(Boolean);
         if (!monthOptions.length) {
-            toastr.error('No month data received');
+            msmToastError('No month data received');
             return;
         }
         document.querySelectorAll('.occurrence-tab-pane').forEach(renderOccurrenceRows);
@@ -486,15 +906,49 @@ function monthAt(index, periodicityText) {
     return monthOptions[Math.min(monthOptions.length - 1, at)] || null;
 }
 
-function loadPeriodicityList() {    
-    MaintenanceScheduleMasterService.GetPeriodicityMasterList().then(function (response) {
+function toPriorityOption(item) {
+    if (item == null) return null;
+    if (typeof item === 'string' || typeof item === 'number') {
+        const text = String(item).trim();
+        return text ? { value: text, text: text } : null;
+    }
+    const label = String(lookupField(item, [
+        'PriorityName', 'Priority', 'Desp', 'DESP', 'Name', 'Value'
+    ]) || '').trim();
+    if (!label) return null;
+    return { value: label, text: label };
+}
+
+function resolvePrioritySelection(saved) {
+    const text = String(saved || '').trim();
+    if (!text) return '';
+    const lower = text.toLowerCase();
+    const hit = (priorityOptions || []).find(function (opt) {
+        return opt.value === text || opt.text === text || String(opt.text).toLowerCase() === lower;
+    });
+    return hit ? hit.value : text;
+}
+
+function loadPriorityList() {
+    return MaintenanceScheduleMasterService.GetPriorityList().then(function (response) {
+        priorityOptions = normalizeLookupList(response).map(toPriorityOption).filter(Boolean);
+        applyTabPriorityLookups();
+    }).catch(function (error) {
+        console.log('Error fetching priority data:', error);
+        priorityOptions = [];
+        applyTabPriorityLookups();
+    });
+}
+
+function loadPeriodicityList() {
+    return MaintenanceScheduleMasterService.GetPeriodicityMasterList().then(function (response) {
         const list = normalizeLookupList(response).map(function (item) {
             const option = toLookupOption(item);
             return option ? { Code: option.value, Desp: option.text } : null;
         }).filter(Boolean);
 
         if (!list.length) {
-            toastr.error('No periodicity data received');
+            msmToastError('No periodicity data received');
             return;
         }
 
@@ -506,10 +960,10 @@ function loadPeriodicityList() {
 }
 
 function loadActionList() {
-    MaintenanceScheduleMasterService.GetActionMasterList().then(function (response) {
+    return MaintenanceScheduleMasterService.GetActionMasterList().then(function (response) {
         actionList = normalizeLookupList(response).map(toLookupOption).filter(Boolean);
         if (!actionList.length) {
-            toastr.error('No action data received');
+            msmToastError('No action data received');
             return;
         }
         applyActionLookups();
@@ -536,7 +990,7 @@ function applyActionLookups() {
     });
 }
 function loadItemList() {
-    MaintenanceScheduleMasterService.GetItemMasterList().then(function (response) {
+    return MaintenanceScheduleMasterService.GetItemMasterList().then(function (response) {
         itemList = normalizeLookupList(response);
         itemNameList = itemList.slice();
         applyItemLookups();
@@ -748,7 +1202,7 @@ function renumberItemRows(tbody) {
 function showScheduleItemObjectList(row, value, filterColumn) {
     const list = scheduleItemObjectRows();
     if (!list.length) {
-        toastr.warning('No item data available.');
+        msmToastWarning('No item data available.');
         return;
     }
     const typed = String(value || '').trim();
@@ -855,7 +1309,7 @@ document.addEventListener('keydown', function (event) {
     if ($('#' + scheduleItemModalId).hasClass('show')) return;
     const typed = String(input.value || '');
     if (!typed.trim()) {
-        toastr.warning('Type .. and press Enter to open the item list.');
+        msmToastWarning('Type .. and press Enter to open the item list.');
         return;
     }
     const selectedCode = row.dataset.itemMasterCode || '';
@@ -865,6 +1319,18 @@ document.addEventListener('keydown', function (event) {
         return;
     }
     focusNextScheduleItemField(input);
+});
+
+document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    const el = event.target;
+    if (!el.classList || !el.classList.contains('item-action-select')) return;
+    const form = document.getElementById('dvFromNEW');
+    if (form && form.classList.contains('msm-view-mode')) return;
+    const tbody = el.closest('tbody');
+    if (!tbody || tbody.id.indexOf('items-') !== 0) return;
+    event.preventDefault();
+    focusNextScheduleItemField(el);
 });
 
 function applyItemLookups() {
@@ -914,6 +1380,7 @@ function getScheduleRows() {
             Day: dayInput ? String(dayInput.value || '').trim() : '',
             Periodicity: panePeriodicity(pane),
             Occurrence: paneOccurrence(pane),
+            Priority: panePriority(pane),
             ChecklistItems: Array.from(pane.querySelectorAll('.maintenance-checkbox:checked')).map(item => item.value)
         };
     });
@@ -944,6 +1411,7 @@ function getMaintenanceTypes() {
             MaintenanceType: (pane.querySelector('.occurrence-type') && pane.querySelector('.occurrence-type').value) || '',
             Periodicity: panePeriodicity(pane),
             Occurrence: paneOccurrence(pane),
+            Priority: panePriority(pane),
             Items: items
         }, tabEmailValues(pane));
         if (!generated.length) {
@@ -970,6 +1438,8 @@ function getMaintenanceTypes() {
     return rows;
 }
 
+
+
 function activeSchedulePane() {
     return document.querySelector('.occurrence-tab-pane.active') || document.querySelector('.occurrence-tab-pane');
 }
@@ -982,6 +1452,14 @@ function panePeriodicity(pane) {
 function paneOccurrence(pane) {
     const input = pane && pane.querySelector('.tab-occurrence');
     return Number((input && input.value) || 0);
+}
+
+function panePriority(pane) {
+    const select = pane && pane.querySelector('.tab-priority');
+    if (!select) return '';
+    const $select = $(select);
+    const value = $select.hasClass('select2-hidden-accessible') ? $select.val() : select.value;
+    return String(value || '').trim();
 }
 
 function getFormPayload() {
@@ -1011,7 +1489,10 @@ document.addEventListener('change', function (event) {
     if (event.target.classList.contains('tab-periodicity')) {
         const pane = event.target.closest('.occurrence-tab-pane');
         if (pane && event.isTrusted) pane._msmChecklistLocked = false;
-        if (pane) renderOccurrenceRows(pane);
+        if (pane) {
+            syncOccurrenceForPeriodicity(pane);
+            renderOccurrenceRows(pane);
+        }
         return;
     }
 
@@ -1071,12 +1552,439 @@ function clearForm() {
     locatedTabs = null;
     locatedDetailCodes = [];
     $('#ddlMachineNo').val(null).trigger('change');
-    $('#txtEffectiveDate, #txtLocation').val('');
+    $('#txtLocation').val('');
+    setMsmDefaultEffectiveDate();
     suppressMaintenanceTypeChange = true;
     $('#ddlMaintenanceType').val(null).trigger('change');
     suppressMaintenanceTypeChange = false;
     window.currentMaintenanceSchedules = [];
     generateTabsFromOccurrence();
+    hideMsmCopyScheduleTab();
+}
+
+function scheduleMasterDisplayLabel(master) {
+    const machineName = String(fieldValue(master, 'machineName', 'MachineName') || '').trim();
+    const machineNo = String(fieldValue(master, 'machineNo', 'MachineNo') || '').trim();
+    const scheduleCode = String(fieldValue(master, 'code', 'Code') || '').trim();
+    if (machineName && machineNo) return machineName + ' (' + machineNo + ')' + (scheduleCode ? ' — #' + scheduleCode : '');
+    if (machineName) return machineName + (scheduleCode ? ' — #' + scheduleCode : '');
+    if (machineNo) return machineNo + (scheduleCode ? ' — #' + scheduleCode : '');
+    return scheduleCode ? 'Schedule #' + scheduleCode : 'Schedule';
+}
+
+function scheduleMasterMachineNameLabel(master) {
+    const machineName = String(fieldValue(master, 'machineName', 'MachineName') || '').trim();
+    if (machineName) return machineName;
+    const machineNo = String(fieldValue(master, 'machineNo', 'MachineNo') || '').trim();
+    return machineNo || 'Machine';
+}
+
+function hideMsmCopySchedulePicker() {
+    const pane = document.querySelector('.msm-copy-schedule-pane');
+    if (pane) {
+        pane.classList.add('msm-copy-schedule-picker-hidden');
+        pane.classList.remove('msm-copy-schedule-picker-open');
+    }
+}
+
+function showMsmCopySchedulePicker() {
+    const pane = document.querySelector('.msm-copy-schedule-pane');
+    if (pane) {
+        pane.classList.remove('msm-copy-schedule-picker-hidden');
+        pane.classList.add('msm-copy-schedule-picker-open');
+    }
+}
+
+function hideMsmCopyScheduleTab() {
+    closeMsmCopyScheduleModal();
+    const wrap = document.getElementById('msmCopyScheduleTabWrap');
+    if (wrap) {
+        wrap.classList.remove('msm-copy-schedule-tab-open');
+        wrap.setAttribute('aria-hidden', 'true');
+    }
+    hideMsmCopySchedulePicker();
+    msmScheduleAllDataUsesListFallback = false;
+    const $schedules = $('#Schedule');
+    if ($schedules.length) {
+        if ($schedules.hasClass('select2-hidden-accessible')) $schedules.select2('destroy');
+        $schedules.empty();
+    }
+}
+
+function showMsmCopyScheduleTab() {
+    const wrap = document.getElementById('msmCopyScheduleTabWrap');
+    if (wrap) {
+        wrap.classList.add('msm-copy-schedule-tab-open');
+        wrap.setAttribute('aria-hidden', 'false');
+    }
+    hideMsmCopySchedulePicker();
+}
+
+function msmSelectedMachineCode() {
+    const code = $('#ddlMachineNo').val();
+    if (!code || code === '0') return '';
+    return String(code);
+}
+
+function syncMsmCopyScheduleTabVisibility() {
+    if (!$('#dvFromNEW').is(':visible') || $('#dvFromNEW').hasClass('msm-view-mode')) {
+        hideMsmCopyScheduleTab();
+        return;
+    }
+    if (msmSelectedMachineCode()) showMsmCopyScheduleTab();
+    else hideMsmCopyScheduleTab();
+}
+
+function bindMsmSchedulesSelect2() {
+    const $select = $('#Schedule');
+    if (!$select.length) return;
+    if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+    $select.select2(msmSelect2Options({
+        placeholder: 'Select machine name',
+        allowClear: true,
+        dropdownParent: msmCopyScheduleSelect2Parent(),
+        minimumResultsForSearch: 0,
+        dropdownCssClass: 'msm-select2-dropdown msm-machine-s2-dropdown msm-copy-schedule-s2-dropdown',
+        dropdownAutoWidth: false,
+        matcher: msmSelect2ContainsMatcher,
+        language: msmMachineSelect2Language(),
+        templateSelection: function (state) {
+            if (!state.id) {
+                return state.text;
+            }
+            const el = state.element;
+            const machineLabel = (el && el.getAttribute('data-machine-name')) || state.text || '';
+            const detailLabel = (el && el.getAttribute('data-full-label')) || machineLabel;
+            return $('<span class="msm-schedule-s2-selection"></span>')
+                .text(machineLabel)
+                .attr('title', detailLabel);
+        },
+        templateResult: function (state) {
+            if (!state.id) {
+                return state.text;
+            }
+            const el = state.element;
+            const machineLabel = (el && el.getAttribute('data-machine-name')) || state.text || '';
+            const detailLabel = (el && el.getAttribute('data-full-label')) || machineLabel;
+            return $('<span class="msm-schedule-s2-option"></span>')
+                .text(machineLabel)
+                .attr('title', detailLabel);
+        }
+    }));
+    $select.off('change.msmSchedulePick select2:select.msmSchedulePick')
+        .on('select2:select.msmSchedulePick', function () {
+            const $sched = $(this);
+            setTimeout(function () {
+                $sched.trigger('change');
+                $sched.select2('close');
+            }, 0);
+        })
+        .on('change.msmSchedulePick', function () {
+            onMsmSchedulePickChange();
+        });
+    msmBindSelect2SearchFieldOnOpen($select, 'Type machine name…');
+    msmBindCopyScheduleDropdownPosition($select);
+}
+
+function resetMsmCopyModalMaintenanceType() {
+    const wrap = document.getElementById('msmCopyModalMaintTypeWrap');
+    const applyBtn = document.getElementById('btnMsmCopyScheduleApply');
+    if (wrap) wrap.hidden = true;
+    if (applyBtn) applyBtn.disabled = true;
+    const $type = $('#ddlCopyScheduleMaintenanceType');
+    if (!$type.length) return;
+    if ($type.hasClass('select2-hidden-accessible')) $type.select2('destroy');
+    $type.empty();
+}
+
+function uniqueMaintenanceTypeCodesFromTransactions(transactions) {
+    const seen = {};
+    const codes = [];
+    (transactions || []).forEach(function (row) {
+        const code = String(fieldValue(row, 'maintenanceTypeMaster_Code', 'MaintenanceTypeMaster_Code') || '').trim();
+        if (!code || seen[code]) return;
+        seen[code] = true;
+        codes.push(code);
+    });
+    return codes;
+}
+
+function maintenanceTypeLabelForCopyCode(code, transactions) {
+    const match = maintenanceTabNames.find(function (type) { return String(type.value) === String(code); });
+    if (match) return match.text;
+    const txn = (transactions || []).find(function (row) {
+        return String(fieldValue(row, 'maintenanceTypeMaster_Code', 'MaintenanceTypeMaster_Code')) === String(code);
+    });
+    const name = fieldValue(txn, 'maintenanceTypeName', 'MaintenanceTypeName');
+    return name ? String(name) : ('Type ' + code);
+}
+
+function bindMsmCopyModalMaintenanceType(typeCodes, transactions) {
+    const wrap = document.getElementById('msmCopyModalMaintTypeWrap');
+    const applyBtn = document.getElementById('btnMsmCopyScheduleApply');
+    const $type = $('#ddlCopyScheduleMaintenanceType');
+    if (!wrap || !$type.length || !typeCodes || !typeCodes.length) {
+        resetMsmCopyModalMaintenanceType();
+        return;
+    }
+    if ($type.hasClass('select2-hidden-accessible')) $type.select2('destroy');
+    let html = '';
+    typeCodes.forEach(function (code) {
+        html += '<option value="' + escapeHtml(code) + '">' + escapeHtml(maintenanceTypeLabelForCopyCode(code, transactions)) + '</option>';
+    });
+    $type.html(html);
+    $type.select2(msmSelect2Options({
+        closeOnSelect: false,
+        allowClear: true,
+        placeholder: 'Select maintenance type',
+        dropdownParent: msmCopyScheduleSelect2Parent(),
+        minimumResultsForSearch: Infinity,
+        dropdownCssClass: 'msm-select2-dropdown msm-copy-maint-type-s2-dropdown',
+        selectionCssClass: 'msm-select2-selection msm-maint-type-s2'
+    }));
+    msmBindCopyScheduleDropdownPosition($type);
+    $type.val(typeCodes.slice()).trigger('change');
+    wrap.hidden = false;
+    if (applyBtn) applyBtn.disabled = false;
+}
+
+function getTransactionsForCopySchedule(scheduleCode) {
+    const parsed = msmScheduleAllDataCache ? parseMaintenanceScheduleAllData(msmScheduleAllDataCache) : null;
+    if (parsed && !msmScheduleAllDataUsesListFallback) {
+        const txns = rowsForScheduleMasterCode(parsed.transactions, scheduleCode);
+        if (txns.length) return Promise.resolve(txns);
+    }
+    return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
+        .then(function (response) {
+            return responseList(response, 'transactions', 'Transactions');
+        });
+}
+
+function loadCopyModalMaintenanceTypesForSchedule(scheduleCode) {
+    return getTransactionsForCopySchedule(scheduleCode)
+        .then(function (transactions) {
+            const typeCodes = uniqueMaintenanceTypeCodesFromTransactions(transactions);
+            if (!typeCodes.length) {
+                msmToastWarning('No maintenance types found for the selected schedule.');
+                resetMsmCopyModalMaintenanceType();
+                return false;
+            }
+            bindMsmCopyModalMaintenanceType(typeCodes, transactions);
+            return true;
+        })
+        .catch(function () {
+            resetMsmCopyModalMaintenanceType();
+            msmToastWarning('Unable to load maintenance types for the selected schedule.');
+            return false;
+        });
+}
+
+function onMsmSchedulePickChange() {
+    if ($('#dvFromNEW').hasClass('msm-view-mode')) return;
+    if (msmCopyInProgress) return;
+    const scheduleCode = $('#Schedule').val();
+    if (!scheduleCode) {
+        resetMsmCopyModalMaintenanceType();
+        return;
+    }
+    msmShowLoader();
+    loadCopyModalMaintenanceTypesForSchedule(scheduleCode)
+        .finally(function () {
+            msmHideLoader();
+        });
+}
+
+function bindMsmSchedulesOptions(masters) {
+    const $select = $('#Schedule');
+    if (!$select.length) return;
+    const sorted = (masters || []).slice().sort(function (a, b) {
+        return Number(fieldValue(b, 'code', 'Code') || 0) - Number(fieldValue(a, 'code', 'Code') || 0);
+    });
+    if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+    let html = '<option value=""></option>';
+    sorted.forEach(function (master) {
+        const code = String(fieldValue(master, 'code', 'Code') || '');
+        if (!code) return;
+        const machineLabel = scheduleMasterMachineNameLabel(master);
+        const fullLabel = scheduleMasterDisplayLabel(master);
+        html += '<option value="' + escapeHtml(code) + '"'
+            + ' data-machine-name="' + escapeHtml(machineLabel) + '"'
+            + ' data-full-label="' + escapeHtml(fullLabel) + '">'
+            + escapeHtml(machineLabel) + '</option>';
+    });
+    $select.html(html);
+    bindMsmSchedulesSelect2();
+}
+
+function mastersFromScheduleListForDropdown(response) {
+    const rows = Array.isArray(response) ? response
+        : (response && Array.isArray(response.$values) ? response.$values : []);
+    return rows.map(function (row) {
+        return {
+            Code: fieldValue(row, 'code', 'Code'),
+            MachineNo: fieldValue(row, 'machineNo', 'MachineNo') || fieldValue(row, 'machine No', 'Machine No'),
+            MachineName: fieldValue(row, 'machineName', 'MachineName') || fieldValue(row, 'machine Name', 'Machine Name'),
+            MachineMaster_Code: fieldValue(row, 'machineMaster_Code', 'MachineMaster_Code')
+        };
+    }).filter(function (row) { return row.Code; });
+}
+
+function loadMsmSchedulesDropdown() {
+    return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterAllData()
+        .then(function (response) {
+            msmScheduleAllDataCache = response;
+            const parsed = parseMaintenanceScheduleAllData(response);
+            if (parsed.masters && parsed.masters.length) {
+                msmScheduleAllDataUsesListFallback = false;
+                bindMsmSchedulesOptions(parsed.masters);
+                return true;
+            }
+            return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterList()
+                .then(function (listResponse) {
+                    const masters = mastersFromScheduleListForDropdown(listResponse);
+                    bindMsmSchedulesOptions(masters);
+                    msmScheduleAllDataUsesListFallback = true;
+                    return masters.length > 0;
+                });
+        })
+        .catch(function () {
+            return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterList()
+                .then(function (listResponse) {
+                    const masters = mastersFromScheduleListForDropdown(listResponse);
+                    bindMsmSchedulesOptions(masters);
+                    msmScheduleAllDataUsesListFallback = true;
+                    return masters.length > 0;
+                });
+        });
+}
+
+function openMsmCopyScheduleModal() {
+    const backdrop = document.getElementById('msmCopyScheduleModalBackdrop');
+    if (!backdrop) return;
+    backdrop.classList.add('show');
+    backdrop.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('msm-copy-schedule-modal-open');
+    resetMsmCopyModalMaintenanceType();
+
+    const $schedules = $('#Schedule');
+    if ($schedules.length) {
+        if ($schedules.hasClass('select2-hidden-accessible')) $schedules.val(null).trigger('change.select2');
+        else $schedules.val('');
+    }
+}
+
+function closeMsmCopyScheduleModal() {
+    const backdrop = document.getElementById('msmCopyScheduleModalBackdrop');
+    if (backdrop) {
+        backdrop.classList.remove('show');
+        backdrop.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('msm-copy-schedule-modal-open');
+    hideMsmCopySchedulePicker();
+    resetMsmCopyModalMaintenanceType();
+    const $schedules = $('#Schedule');
+    if ($schedules.length) {
+        if ($schedules.hasClass('select2-hidden-accessible')) $schedules.select2('close');
+        $schedules.val(null).trigger('change.select2');
+    }
+    msmClearCopyScheduleDropdownPosition();
+}
+
+function openMsmCopyScheduleTab() {
+    if ($('#dvFromNEW').hasClass('msm-view-mode')) return;
+
+    const targetMachineCode = $('#ddlMachineNo').val();
+    if (!targetMachineCode || targetMachineCode === '0') {
+        msmToastError('Please select Machine Name.');
+        if ($('#ddlMachineNo').hasClass('select2-hidden-accessible')) $('#ddlMachineNo').select2('open');
+        return;
+    }
+
+    showMsmCopyScheduleTab();
+    openMsmCopyScheduleModal();
+    msmShowLoader();
+    loadMsmSchedulesDropdown()
+        .then(function (ok) {
+            if (!ok) {
+                msmToastWarning('No maintenance schedules found.');
+                closeMsmCopyScheduleModal();
+            }
+        })
+        .finally(function () {
+            msmHideLoader();
+        });
+}
+
+function applyScheduleCopyByCode(scheduleCode, targetMachineCode, copyAsNew, maintenanceTypeCodes) {
+    if (!scheduleCode) return Promise.resolve(false);
+    const parsed = msmScheduleAllDataCache ? parseMaintenanceScheduleAllData(msmScheduleAllDataCache) : { masters: [], transactions: [], checkLists: [], items: [] };
+    const master = (parsed.masters || []).find(function (row) {
+        return String(fieldValue(row, 'code', 'Code')) === String(scheduleCode);
+    });
+
+    if (master && !msmScheduleAllDataUsesListFallback) {
+        const scheduleMasterId = Number(fieldValue(master, 'code', 'Code') || 0);
+        const transactions = rowsForScheduleMasterCode(parsed.transactions, scheduleMasterId);
+        if (transactions.length) {
+            const transactionCodes = transactions.map(function (row) { return fieldValue(row, 'code', 'Code'); });
+            const checkLists = rowsForTransactionCodes(parsed.checkLists, transactionCodes);
+            const items = rowsForTransactionCodes(parsed.items, transactionCodes);
+            const applied = applyCopyScheduleData(master, transactions, checkLists, items, targetMachineCode, copyAsNew, maintenanceTypeCodes);
+            if (applied) return Promise.resolve(true);
+        }
+    }
+    return applyCopyFromByCodeSchedule(scheduleCode, targetMachineCode, copyAsNew, maintenanceTypeCodes);
+}
+
+function confirmMsmCopyScheduleModal() {
+    if ($('#dvFromNEW').hasClass('msm-view-mode')) return;
+    if (msmCopyInProgress) return;
+
+    const scheduleCode = $('#Schedule').val();
+    if (!scheduleCode) {
+        msmToastError('Please select a machine name.');
+        return;
+    }
+
+    const selectedTypes = $('#ddlCopyScheduleMaintenanceType').val() || [];
+    const typeCodes = Array.isArray(selectedTypes) ? selectedTypes.filter(Boolean) : [selectedTypes].filter(Boolean);
+    if (!typeCodes.length) {
+        msmToastError('Please select at least one maintenance type.');
+        if ($('#ddlCopyScheduleMaintenanceType').hasClass('select2-hidden-accessible')) $('#ddlCopyScheduleMaintenanceType').select2('open');
+        return;
+    }
+
+    const targetMachineCode = $('#ddlMachineNo').val();
+    if (!targetMachineCode || targetMachineCode === '0') {
+        msmToastError('Please select Machine Name.');
+        return;
+    }
+    if (currentCode > 0) {
+        if (!window.confirm('Copy the selected schedule into this form? Unsaved changes will be replaced.')) return;
+    }
+
+    const copyAsNew = !(currentCode > 0);
+    msmCopyInProgress = true;
+    msmShowLoader();
+    applyScheduleCopyByCode(scheduleCode, targetMachineCode, copyAsNew, typeCodes)
+        .then(function (applied) {
+            if (applied) {
+                msmToastSuccess(copyAsNew
+                    ? 'Schedule copied. Review the details and click Save.'
+                    : 'Schedule data applied.', '', copyAsNew ? MSM_TOAST_OPTIONS_COPY_SUCCESS : undefined);
+                closeMsmCopyScheduleModal();
+            } else {
+                msmToastWarning('Unable to copy the selected schedule.');
+            }
+        })
+        .finally(function () {
+            msmCopyInProgress = false;
+            msmHideLoader();
+        });
+}
+
+function onMsmScheduleSelected() {
+    confirmMsmCopyScheduleModal();
 }
 
 function setFormReadOnly(readOnly) {
@@ -1085,7 +1993,7 @@ function setFormReadOnly(readOnly) {
     form.find('input, select, textarea, button')
         .not('.msm-btn-back, .maintenance-tab, #btnSubmitMaintenance, #txtLocation')
         .prop('disabled', readOnly);
-    $('#txtLocation').prop('readonly', true).prop('disabled', false).attr('autocomplete', 'off');
+    $('#txtLocation').prop('readonly', true).prop('disabled', true).attr({ autocomplete: 'off', 'aria-disabled': 'true', tabindex: '-1' });
     $('#btnSubmitMaintenance').prop('disabled', readOnly);
 }
 
@@ -1114,6 +2022,8 @@ function showMsmForm(mode) {
     $('#dvFromNEW').show();
     $('#msmFloatBar').css('display', 'flex');
     syncMsmFloatBar(mode);
+    if (String(mode || '').toUpperCase() === 'VIEW') hideMsmCopyScheduleTab();
+    else syncMsmCopyScheduleTabVisibility();
 }
 
 function hideMsmForm() {
@@ -1133,7 +2043,10 @@ function CreateNew() {
 
 function BackMaster() {
     hideMsmForm();
-    loadMaintenanceList();
+    msmShowLoader();
+    loadMaintenanceList().finally(function () {
+        msmHideLoader();
+    });
 }
 
 function loadMaintenanceList() {
@@ -1178,7 +2091,7 @@ function loadMaintenanceList() {
             );
         })
         .catch(function () {
-            toastr.error('Unable to load maintenance schedule list.');
+            msmToastError('Unable to load maintenance schedule list.');
         });
 }
 
@@ -1211,112 +2124,112 @@ function focusOccurrenceTab(tabName) {
 
 function validatePayload(payload) {
     if (!payload.MachineMaster_Code || payload.MachineMaster_Code === '0') {
-        toastr.error('Please select a machine.');
+        msmToastError('Please select a machine.');
         $('#ddlMachineNo').focus();
         return false;
     }
 
     if (!payload.EffectiveDate) {
-        toastr.error('Please select an effective date.');
+        msmToastError('Please select an effective date.');
         $('#txtEffectiveDate').focus();
         return false;
     }
 
     const selectedTypes = $('#ddlMaintenanceType').val() || [];
     if (!selectedTypes.length) {
-        toastr.error('Please select maintenance type.');
+        msmToastError('Please select maintenance type.');
         if ($('#ddlMaintenanceType').hasClass('select2-hidden-accessible')) $('#ddlMaintenanceType').select2('open');
         return false;
     }
 
     const tabs = payload.MaintenanceTypes || [];
     if (!tabs.length) {
-        toastr.error('Please add at least one occurrence tab.');
+        msmToastError('Please add at least one occurrence tab.');
         return false;
     }
 
     for (const tab of tabs) {
         if (!tab.Periodicity || tab.Periodicity === '0') {
-            toastr.error('Please select periodicity for ' + tab.Type + '.');
+            msmToastError('Please select periodicity for ' + tab.Type + '.');
             openOccurrenceTab(tab.Type);
             return false;
         }
         if (!tab.Occurrence || tab.Occurrence < 1 || tab.Occurrence > 20) {
-            toastr.error('Occurrence for ' + tab.Type + ' must be between 1 and 20.');
+            msmToastError('Occurrence for ' + tab.Type + ' must be between 1 and 20.');
+            openOccurrenceTab(tab.Type);
+            return false;
+        }
+        if (!String(tab.Priority || '').trim()) {
+            msmToastError('Please select priority for ' + tab.Type + '.');
             openOccurrenceTab(tab.Type);
             return false;
         }
         const tabDaily = isDailyPeriodicityCode(tab.Periodicity);
         const tabMonthly = isMonthlyPeriodicityCode(tab.Periodicity);
         if (!tab.ChecklistItems || !tab.ChecklistItems.length) {
-            toastr.error('Please select a maintenance checklist for ' + tab.Type + '.');
+            msmToastError('Please select a maintenance checklist for ' + tab.Type + '.');
             openOccurrenceTab(tab.Type);
             return false;
         }
         if (!tabDaily) {
             if (!tab.Day) {
-                toastr.error('Please enter day for ' + (tab.Month || tab.Type) + '.');
+                msmToastError('Please enter day for ' + (tab.Month || tab.Type) + '.');
                 openOccurrenceTab(tab.Type);
                 return false;
             }
             const maxDay = tabMonthly ? daysInMonthName(effectiveDateMonthName()) : daysInMonthName(tab.Month);
             if (Number(tab.Day) < 1 || Number(tab.Day) > maxDay) {
                 const monthLabel = tabMonthly ? effectiveDateMonthName() : (tab.Month || 'Selected month');
-                toastr.error(monthLabel + ' allows days 1 to ' + maxDay + '.');
+                msmToastError(monthLabel + ' allows days 1 to ' + maxDay + '.');
                 openOccurrenceTab(tab.Type);
                 return false;
             }
         }
         if (!tab.Items || !tab.Items.length) {
-            toastr.error('Please add at least one item for ' + tab.Type + '.');
+            msmToastError('Please add at least one item for ' + tab.Type + '.');
             focusOccurrenceTab(tab.Type);
             return false;
         }
         for (const item of tab.Items) {
             if (!item.ItemMaster_Code && !item.ItemCode) {
-                toastr.error('Please select item code for ' + tab.Type + '.');
-                focusOccurrenceTab(tab.Type);
-                return false;
-            }
-            if (!item.ItemName) {
-                toastr.error('Please select item name for ' + tab.Type + '.');
+                msmToastError('Please select item code for ' + tab.Type + '.');
                 focusOccurrenceTab(tab.Type);
                 return false;
             }
             if (!item.Quantity || item.Quantity <= 0) {
-                toastr.error('Please enter quantity for ' + tab.Type + '.');
+                msmToastError('Please enter quantity for ' + tab.Type + '.');
                 focusOccurrenceTab(tab.Type);
                 return false;
             }
             if (!item.Action) {
-                toastr.error('Please select action for ' + tab.Type + '.');
+                msmToastError('Please select action for ' + tab.Type + '.');
                 focusOccurrenceTab(tab.Type);
                 return false;
             }
         }
 
         if (!isValidEmailList(tab.Recipients)) {
-            toastr.error('Please enter a valid recipients email id for ' + tab.Type + '.');
+            msmToastError('Please enter a valid recipients email id for ' + tab.Type + '.');
             focusOccurrenceTab(tab.Type);
             return false;
         }
 
         const estimatedMsg = isPositiveDayCount(tab.EstimatedStartDate, 'Estimated day for starting mail');
         if (estimatedMsg) {
-            toastr.error(estimatedMsg + ' (' + tab.Type + ').');
+            msmToastError(estimatedMsg + ' (' + tab.Type + ').');
             focusOccurrenceTab(tab.Type);
             return false;
         }
 
         if (!isValidEmailList(tab.EscalationMail)) {
-            toastr.error('Please enter a valid escalation mail id for ' + tab.Type + '.');
+            msmToastError('Please enter a valid escalation mail id for ' + tab.Type + '.');
             focusOccurrenceTab(tab.Type);
             return false;
         }
 
         const escalationGapMsg = isPositiveDayCount(tab.EscalationGap, 'Escalation gap for mail (days)');
         if (escalationGapMsg) {
-            toastr.error(escalationGapMsg + ' (' + tab.Type + ').');
+            msmToastError(escalationGapMsg + ' (' + tab.Type + ').');
             focusOccurrenceTab(tab.Type);
             return false;
         }
@@ -1384,6 +2297,7 @@ function getSaveRequest(payload) {
                 maintenanceTypeMaster_Code: Number(tab.MaintenanceType || 0),
                 periodicity: periodicityLabel(tab.Periodicity),
                 occurrence: Number(tab.Occurrence || 0),
+                priority: String(tab.Priority || '').trim(),
                 recipientEmail: tab.Recipients || '',
                 estimatedDays: Number(tab.EstimatedStartDate || 0) || 0,
                 escalationMail: tab.EscalationMail || '',
@@ -1431,61 +2345,297 @@ function SaveMachineMaintenance() {
         if (!validatePayload(payload)) return;
 
         saveInProgress = true;
+        msmShowLoader();
         MaintenanceScheduleMasterService.SaveMaintenanceScheduleMaster(getSaveRequest(payload))
         .then(function (response) {
             const result = Array.isArray(response) ? response[0] : response;
             if (result && (result.Status === 'Y' || result.status === 'Y')) {
                 currentCode = Number(result.Code || result.code || currentCode || 0);
-                toastr.success(result.Msg || result.msg || 'Maintenance schedule saved successfully.');
+                msmToastSuccess(result.Msg || result.msg || 'Maintenance schedule saved successfully.');
                 BackMaster();
             } else {
-                toastr.error((result && (result.Msg || result.msg)) || 'Unable to save maintenance schedule.');
+                msmToastError((result && (result.Msg || result.msg)) || 'Unable to save maintenance schedule.');
             }
         })
         .catch(function (err) {
             const serverMessage = err && err.xhr && err.xhr.responseText ? String(err.xhr.responseText).trim() : '';
-            toastr.error(serverMessage || 'An error occurred while saving the maintenance schedule.');
+            msmToastError(serverMessage || 'An error occurred while saving the maintenance schedule.');
         })
         .finally(function () {
             saveInProgress = false;
+            msmHideLoader();
         });
     });
 }
 
 let locateInProgress = false;
+let msmCopyInProgress = false;
+let msmScheduleAllDataCache = null;
+let msmScheduleAllDataUsesListFallback = false;
+
+function selectedMachineDisplayText() {
+    const $machine = $('#ddlMachineNo');
+    try {
+        const data = $machine.select2('data');
+        if (data && data[0] && data[0].text) return String(data[0].text).trim();
+    } catch (e) { /* select2 not initialized */ }
+    return String($machine.find('option:selected').text() || '').trim();
+}
+
+function normalizeMachineKey(text) {
+    return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function parseMaintenanceScheduleAllData(response) {
+    if (!response || typeof response === 'string') {
+        return { masters: [], transactions: [], checkLists: [], items: [] };
+    }
+    const payload = response.data || response.Data || response;
+    return {
+        masters: responseList(payload, 'maintenanceScheduleMaster', 'MaintenanceScheduleMaster'),
+        transactions: responseList(payload, 'maintenanceScheduleTransaction', 'MaintenanceScheduleTransaction'),
+        checkLists: responseList(payload, 'maintenanceScheduleCheckListDetails', 'MaintenanceScheduleCheckListDetails'),
+        items: responseList(payload, 'maintenanceScheduleItemDetails', 'MaintenanceScheduleItemDetails')
+    };
+}
+
+function masterRowMatchesMachine(master, machineCode, displayText) {
+    const machineKey = String(machineCode || '');
+    const rowMachine = String(fieldValue(master, 'machineMaster_Code', 'MachineMaster_Code') || '');
+    if (machineKey && rowMachine && rowMachine === machineKey) return true;
+
+    const normDisplay = normalizeMachineKey(displayText);
+    const machineName = normalizeMachineKey(fieldValue(master, 'machineName', 'MachineName'));
+    const machineNo = normalizeMachineKey(fieldValue(master, 'machineNo', 'MachineNo'));
+    if (normDisplay && machineName && (normDisplay === machineName || normDisplay.indexOf(machineName) >= 0)) return true;
+    if (normDisplay && machineNo && (normDisplay === machineNo || normDisplay.indexOf(machineNo) >= 0)) return true;
+
+    const selected = machineList.find(function (item) { return String(item.Code) === machineKey; });
+    if (selected) {
+        const desp = normalizeMachineKey(selected.Desp || '');
+        if (desp && machineName && desp.indexOf(machineName) >= 0) return true;
+        if (desp && machineNo && desp.indexOf(machineNo) >= 0) return true;
+    }
+    return false;
+}
+
+function masterScheduleForMachine(masters, machineCode, displayText) {
+    const matched = (masters || []).filter(function (row) {
+        return masterRowMatchesMachine(row, machineCode, displayText);
+    });
+    if (!matched.length) return null;
+    matched.sort(function (a, b) {
+        return Number(fieldValue(b, 'code', 'Code') || 0) - Number(fieldValue(a, 'code', 'Code') || 0);
+    });
+    return matched[0];
+}
+
+function rowsForScheduleMasterCode(rows, masterCode) {
+    const masterKey = String(masterCode || '');
+    return (rows || []).filter(function (row) {
+        return String(fieldValue(row, 'maintenanceScheduleMaster_Code', 'MaintenanceScheduleMaster_Code')) === masterKey;
+    });
+}
+
+function rowsForTransactionCodes(rows, transactionCodes) {
+    const codeSet = {};
+    (transactionCodes || []).forEach(function (code) { codeSet[String(code)] = true; });
+    return (rows || []).filter(function (row) {
+        const txnCode = String(fieldValue(row, 'maintenanceScheduleTransaction_Code', 'MaintenanceScheduleTransaction_Code'));
+        return codeSet[txnCode];
+    });
+}
+
+function applyCopyScheduleData(master, transactions, checkLists, items, targetMachineCode, copyAsNew, maintenanceTypeCodes) {
+    if (!master) return false;
+    if (copyAsNew) {
+        currentCode = 0;
+        locatedDetailCodes = [];
+        syncMsmFloatBar('NEW');
+    } else {
+        currentCode = Number(fieldValue(master, 'code', 'Code') || 0);
+        locatedDetailCodes = [];
+        syncMsmFloatBar('EDIT');
+    }
+
+    $('#ddlMachineNo').val(String(targetMachineCode || fieldValue(master, 'machineMaster_Code', 'MachineMaster_Code'))).trigger('change');
+    const masterLocation = fieldValue(master, 'location', 'Location');
+    if (masterLocation) showLocationValue(masterLocation);
+    $('#txtEffectiveDate').val(formatDateForInput(fieldValue(master, 'effectiveDate', 'EffectiveDate')));
+
+    let txns = transactions || [];
+    if (maintenanceTypeCodes && maintenanceTypeCodes.length) {
+        const typeSet = {};
+        maintenanceTypeCodes.forEach(function (code) { typeSet[String(code)] = true; });
+        txns = txns.filter(function (row) {
+            return typeSet[String(fieldValue(row, 'maintenanceTypeMaster_Code', 'MaintenanceTypeMaster_Code'))];
+        });
+    }
+    const transactionCodes = txns.map(function (row) { return fieldValue(row, 'code', 'Code'); });
+    const filteredCheckLists = rowsForTransactionCodes(checkLists || [], transactionCodes);
+    const filteredItems = rowsForTransactionCodes(items || [], transactionCodes);
+
+    const tabs = editTabsFromResponse(txns, filteredCheckLists, filteredItems);
+    if (!tabs.length) {
+        msmToastWarning('No maintenance type details found to copy.');
+        return false;
+    }
+
+    suppressMaintenanceTypeChange = true;
+    $('#ddlMaintenanceType').val(tabs.map(function (tab) { return tab.MaintenanceType; })).trigger('change');
+    suppressMaintenanceTypeChange = false;
+
+    locatedTabs = tabs;
+    window.currentMaintenanceSchedules = [];
+    generateTabsFromOccurrence();
+    tabs.forEach(fillEditTabPane);
+    return true;
+}
+
+function applyCopyFromByCodeSchedule(scheduleCode, targetMachineCode, copyAsNew, maintenanceTypeCodes) {
+    return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
+        .then(function (response) {
+            const master = scheduleMasterRow(response);
+            if (!master) return false;
+            const transactions = responseList(response, 'transactions', 'Transactions');
+            const checkLists = responseList(response, 'checkLists', 'CheckLists');
+            const items = responseList(response, 'items', 'Items');
+            return applyCopyScheduleData(master, transactions, checkLists, items, targetMachineCode, copyAsNew, maintenanceTypeCodes);
+        });
+}
+
+function findScheduleCodeFromList(machineCode, displayText) {
+    return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterList()
+        .then(function (response) {
+            const rows = Array.isArray(response) ? response
+                : (response && Array.isArray(response.$values) ? response.$values : []);
+            const normDisplay = normalizeMachineKey(displayText);
+            const matched = rows.filter(function (row) {
+                const listNo = normalizeMachineKey(fieldValue(row, 'machine No', 'Machine No') || fieldValue(row, 'machineNo', 'MachineNo'));
+                if (normDisplay && listNo && (normDisplay === listNo || normDisplay.indexOf(listNo) >= 0)) return true;
+                const selected = machineList.find(function (item) { return String(item.Code) === String(machineCode); });
+                if (selected && listNo) {
+                    const selectedNo = normalizeMachineKey(selected.MachineNo || '');
+                    return selectedNo && selectedNo === listNo;
+                }
+                return false;
+            });
+            if (!matched.length) return 0;
+            matched.sort(function (a, b) {
+                return Number(fieldValue(b, 'code', 'Code') || 0) - Number(fieldValue(a, 'code', 'Code') || 0);
+            });
+            return Number(fieldValue(matched[0], 'code', 'Code') || 0);
+        });
+}
+
+function copyMaintenanceScheduleFromMachine() {
+    if ($('#dvFromNEW').hasClass('msm-view-mode')) return;
+    if (msmCopyInProgress) return;
+
+    const targetMachineCode = $('#ddlMachineNo').val();
+    if (!targetMachineCode || targetMachineCode === '0') {
+        msmToastError('Please select Machine Name.');
+        if ($('#ddlMachineNo').hasClass('select2-hidden-accessible')) $('#ddlMachineNo').select2('open');
+        return;
+    }
+    if (currentCode > 0) {
+        if (!window.confirm('Copy the saved schedule for this machine into the form? Unsaved changes will be replaced.')) return;
+    }
+
+    const machineLabel = selectedMachineDisplayText();
+    const copyAsNew = !(currentCode > 0);
+    msmCopyInProgress = true;
+    msmShowLoader();
+
+    MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterAllData()
+        .then(function (response) {
+            const parsed = parseMaintenanceScheduleAllData(response);
+            const master = masterScheduleForMachine(parsed.masters, targetMachineCode, machineLabel);
+            if (master) {
+                const scheduleCode = Number(fieldValue(master, 'code', 'Code') || 0);
+                const transactions = rowsForScheduleMasterCode(parsed.transactions, scheduleCode);
+                const transactionCodes = transactions.map(function (row) { return fieldValue(row, 'code', 'Code'); });
+                const checkLists = rowsForTransactionCodes(parsed.checkLists, transactionCodes);
+                const items = rowsForTransactionCodes(parsed.items, transactionCodes);
+                if (transactions.length) {
+                    const applied = applyCopyScheduleData(master, transactions, checkLists, items, targetMachineCode, copyAsNew);
+                    return applied ? true : findScheduleCodeFromList(targetMachineCode, machineLabel)
+                        .then(function (code) { return code ? applyCopyFromByCodeSchedule(code, targetMachineCode, copyAsNew) : false; });
+                }
+                return applyCopyFromByCodeSchedule(scheduleCode, targetMachineCode, copyAsNew);
+            }
+            return findScheduleCodeFromList(targetMachineCode, machineLabel)
+                .then(function (code) {
+                    if (!code) return false;
+                    return applyCopyFromByCodeSchedule(code, targetMachineCode, copyAsNew);
+                });
+        })
+        .then(function (applied) {
+            if (applied) {
+                msmToastSuccess(copyAsNew
+                    ? 'Schedule copied. Review the details and click Save.'
+                    : 'Schedule loaded for the selected machine.', '', copyAsNew ? MSM_TOAST_OPTIONS_COPY_SUCCESS : undefined);
+            } else {
+                msmToastWarning('No maintenance schedule found for the selected machine.');
+            }
+        })
+        .catch(function (err) {
+            return findScheduleCodeFromList(targetMachineCode, machineLabel)
+                .then(function (code) {
+                    if (!code) {
+                        msmToastError(apiErrorMessage(err, 'Unable to copy maintenance schedule.'));
+                        return false;
+                    }
+                    return applyCopyFromByCodeSchedule(code, targetMachineCode, copyAsNew);
+                })
+                .then(function (applied) {
+                    if (applied) {
+                        msmToastSuccess(copyAsNew
+                            ? 'Schedule copied. Review the details and click Save.'
+                            : 'Schedule loaded for the selected machine.', '', copyAsNew ? MSM_TOAST_OPTIONS_COPY_SUCCESS : undefined);
+                    }
+                });
+        })
+        .finally(function () {
+            msmCopyInProgress = false;
+            msmHideLoader();
+        });
+}
 
 function LocateMaintenanceSchedule() {
     if (locateInProgress) return;
 
     const machineCode = $('#ddlMachineNo').val();
     if (!machineCode || machineCode === '0') {
-        toastr.error('Please select a machine.');
+        msmToastError('Please select a machine.');
         if ($('#ddlMachineNo').hasClass('select2-hidden-accessible')) $('#ddlMachineNo').select2('open');
         return;
     }
 
     locateInProgress = true;
+    msmShowLoader();
     MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterLocate(machineCode)
         .then(function (response) {
             applyLocatedSchedule(response, machineCode);
         })
         .catch(function () {
-            toastr.error('Unable to locate the maintenance schedule.');
+            msmToastError('Unable to locate the maintenance schedule.');
         })
         .finally(function () {
             locateInProgress = false;
+            msmHideLoader();
         });
 }
 
 function applyLocatedSchedule(response, selectedMachine) {
     if (typeof response === 'string') {
-        toastr.error(response || 'Unable to locate the maintenance schedule.');
+        msmToastError(response || 'Unable to locate the maintenance schedule.');
         return;
     }
 
     const status = response && (response.Status || response.status);
     if (response && status === 'N' && !response.master && !response.Master && !response.details && !response.Details) {
-        toastr.warning(response.Msg || response.msg || 'No maintenance schedule found.');
+        msmToastWarning(response.Msg || response.msg || 'No maintenance schedule found.');
         return;
     }
 
@@ -1507,7 +2657,7 @@ function applyLocatedSchedule(response, selectedMachine) {
 
     const scheduleCode = Number(fieldValue(master, 'code', 'Code') || 0);
     if (!scheduleCode && !details.length && !fieldValue(master, 'periodicity', 'Periodicity') && !fieldValue(master, 'occurrence', 'Occurrence')) {
-        toastr.warning('No maintenance schedule found for the selected machine.');
+        msmToastWarning('No maintenance schedule found for the selected machine.');
         return;
     }
 
@@ -1556,7 +2706,7 @@ function applyLocatedSchedule(response, selectedMachine) {
     locatedTabs = groups;
     window.currentMaintenanceSchedules = groups;
     generateTabsFromOccurrence();
-    toastr.success('Maintenance schedule located.');
+    msmToastSuccess('Maintenance schedule located.');
 }
 
 function tabsFromDetails(details) {
@@ -1649,6 +2799,7 @@ function editTabsFromResponse(transactions, checkLists, items) {
             MaintenanceType: typeCode,
             Periodicity: periodicityValueFromLabel(fieldValue(transaction, 'periodicity', 'Periodicity')),
             Occurrence: Number(fieldValue(transaction, 'occurrence', 'Occurrence') || 0),
+            Priority: String(fieldValue(transaction, 'priority', 'Priority') || '').trim(),
             Recipients: fieldValue(transaction, 'recipientEmail', 'RecipientEmail'),
             EstimatedStartDate: estimatedDays === 0 || estimatedDays === '0' ? '' : String(estimatedDays),
             EscalationMail: fieldValue(transaction, 'escalationMail', 'EscalationMail'),
@@ -1765,17 +2916,18 @@ function scheduleMasterRow(response) {
 }
 
 function openMaintenanceSchedule(code, viewOnly) {
+    msmShowLoader();
     MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(code)
         .then(function (response) {
             const failed = response && (response.Status === 'N' || response.status === 'N')
                 && !response.master && !response.Master;
             if (failed) {
-                toastr.error(response.Msg || response.msg || 'Maintenance schedule was not found.');
+                msmToastError(response.Msg || response.msg || 'Maintenance schedule was not found.');
                 return;
             }
             const master = scheduleMasterRow(response);
             if (!master) {
-                toastr.error('Maintenance schedule was not found.');
+                msmToastError('Maintenance schedule was not found.');
                 return;
             }
             const transactions = responseList(response, 'transactions', 'Transactions');
@@ -1802,7 +2954,10 @@ function openMaintenanceSchedule(code, viewOnly) {
             setFormReadOnly(viewOnly === true);
         })
         .catch(function (err) {
-            toastr.error(apiErrorMessage(err, 'Unable to load the maintenance schedule.'));
+            msmToastError(apiErrorMessage(err, 'Unable to load the maintenance schedule.'));
+        })
+        .finally(function () {
+            msmHideLoader();
         });
 }
 
@@ -1827,22 +2982,23 @@ function SaveModalDelete() {
 
 function deleteMaintenanceSchedule(code) {
     deleteInProgress = true;
+    msmShowLoader();
     MaintenanceScheduleMasterService.DeleteMaintenanceScheduleMaster(code)
         .then(function (response) {
             const result = Array.isArray(response) ? response[0] : response;
             if (result && (result.Status === 'Y' || result.status === 'Y')) {
-                toastr.success(result.Msg || result.msg || 'Maintenance schedule deleted successfully.');
+                msmToastSuccess(result.Msg || result.msg || 'Maintenance schedule deleted successfully.');
                 CloseModalDelete();
-                loadMaintenanceList();
-            } else {
-                toastr.error((result && (result.Msg || result.msg)) || 'Unable to delete maintenance schedule.');
+                return loadMaintenanceList();
             }
+            msmToastError((result && (result.Msg || result.msg)) || 'Unable to delete maintenance schedule.');
         })
         .catch(function (err) {
-            toastr.error(apiErrorMessage(err, 'An error occurred while deleting the maintenance schedule.'));
+            msmToastError(apiErrorMessage(err, 'An error occurred while deleting the maintenance schedule.'));
         })
         .finally(function () {
             deleteInProgress = false;
+            msmHideLoader();
         });
 }
 
@@ -1931,6 +3087,15 @@ function periodicityOptionMarkup(selected) {
     }).join('');
 }
 
+function priorityOptionMarkup(selected) {
+    const current = resolvePrioritySelection(selected);
+    return '<option value=""></option>' + (priorityOptions || []).map(function (item) {
+        const val = String(item.value || item.text || '').trim();
+        const text = String(item.text || val);
+        return '<option value="' + escapeHtml(val) + '"' + (current === val ? ' selected' : '') + '>' + escapeHtml(text) + '</option>';
+    }).join('');
+}
+
 function monthStepFromLabel(label) {
     const text = String(label || '').toLowerCase();
     if (text.indexOf('half') !== -1) return 6;
@@ -1980,6 +3145,36 @@ function isDailyPeriodicityCode(code) {
 
 function isMonthlyPeriodicityCode(code) {
     return isMonthlyPeriodicityLabel(periodicityLabel(code));
+}
+
+function syncOccurrenceForPeriodicity(pane) {
+    if (!pane) return;
+    const select = pane.querySelector('.tab-periodicity');
+    const input = pane.querySelector('.tab-occurrence');
+    if (!input) return;
+    const formView = $('#dvFromNEW').hasClass('msm-view-mode');
+    const code = select ? (select.value || '') : '';
+    const daily = isDailyPeriodicityCode(code);
+    if (daily) {
+        input.value = '1';
+        input.disabled = true;
+        input.readOnly = true;
+        input.classList.add('msm-occurrence-daily-locked');
+        input.title = 'Occurrence is fixed to 1 for Daily periodicity';
+    } else if (!formView) {
+        input.disabled = false;
+        input.readOnly = false;
+        input.classList.remove('msm-occurrence-daily-locked');
+        input.removeAttribute('title');
+    } else {
+        input.classList.remove('msm-occurrence-daily-locked');
+    }
+}
+
+function syncAllOccurrenceForPeriodicity() {
+    document.querySelectorAll('.occurrence-tab-pane').forEach(function (pane) {
+        syncOccurrenceForPeriodicity(pane);
+    });
 }
 
 function occurrenceScheduleMode(pane) {
@@ -2112,15 +3307,36 @@ function renderOccurrenceRows(pane) {
         (showDay ? '<th class="occurrence-col-day">Day</th>' : '') +
         '<th class="occurrence-col-checklist">Maintenance Checklist <span class="text-danger">*</span></th>';
     const compactClass = (dailyMode || monthlyMode) ? ' occurrence-schedule-compact' : '';
+    const tabKey = (pane && pane.dataset && pane.dataset.occurrenceTab) ? pane.dataset.occurrenceTab : 'tab';
+    const scheduleTableId = msmScheduleGridId(tabKey);
     host.className = 'occurrence-generated occurrence-schedule-host-mode-' + scheduleMode + compactClass;
     host.innerHTML = '<div class="occurrence-generated-table-wrap occurrence-schedule-mode-' + scheduleMode + compactClass + '">' +
-        '<table class="occurrence-generated-table occurrence-schedule-mode-' + scheduleMode + compactClass + '">' +
+        '<table id="' + escapeHtml(scheduleTableId) + '" class="occurrence-generated-table fixed-width-table bizsol-col-expand occurrence-schedule-mode-' + scheduleMode + compactClass + '">' +
         '<thead><tr class="occurrence-generated-head">' + headCols +
         '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
     host.querySelectorAll('.occurrence-day').forEach(function (dayInput) { applyDayLimit(dayInput, false); });
     applyOccurrencePaneLayout(pane);
     refreshChecklistButtons(host);
     lockGeneratedRows(pane);
+    bindMsmScheduleGridColumnExpand(host);
+}
+
+function applyTabPriorityLookups() {
+    document.querySelectorAll('.tab-priority').forEach(function (select) {
+        const saved = select.value || '';
+        const current = resolvePrioritySelection(saved);
+        const $select = $(select);
+        if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
+        select.innerHTML = priorityOptionMarkup(current);
+        select.value = current || '';
+        $select.select2(msmSelect2Options({
+            minimumResultsForSearch: Infinity,
+            placeholder: 'Select',
+            allowClear: true,
+            dropdownParent: msmSelect2DropdownParent()
+        }));
+        if (!current) $select.val(null).trigger('change.select2');
+    });
 }
 
 function applyTabPeriodicityLookups() {
@@ -2131,19 +3347,22 @@ function applyTabPeriodicityLookups() {
         if ($select.hasClass('select2-hidden-accessible')) $select.select2('destroy');
         select.innerHTML = periodicityOptionMarkup(current);
         select.value = current || '';
-        $select.select2({
-            width: '100%',
+        $select.select2(msmSelect2Options({
             minimumResultsForSearch: Infinity,
             placeholder: 'Select',
             allowClear: true,
             dropdownParent: msmSelect2DropdownParent()
-        });
+        }));
         if (!current) $select.val(null).trigger('change.select2');
         $select.off('select2:select.msmPeriodicity select2:clear.msmPeriodicity change.msmPeriodicity')
             .on('select2:select.msmPeriodicity select2:clear.msmPeriodicity change.msmPeriodicity', function () {
                 const tabPane = this.closest('.occurrence-tab-pane');
-                if (tabPane) renderOccurrenceRows(tabPane);
+                if (tabPane) {
+                    syncOccurrenceForPeriodicity(tabPane);
+                    renderOccurrenceRows(tabPane);
+                }
             });
+        syncOccurrenceForPeriodicity(pane);
     });
 }
 
@@ -2188,18 +3407,19 @@ function applyMaintenanceLookups() {
         }).join('');
         suppressMaintenanceTypeChange = true;
         $select.val(Array.isArray(current) ? current.filter(Boolean) : (current ? [current] : []));
-        $select.select2({
-            width: '100%',
-            placeholder: 'Select Type',
+        $select.select2(msmSelect2Options({
             closeOnSelect: true,
-            allowClear: true,
+            allowClear: false,
             dropdownParent: msmSelect2DropdownParent(),
-            minimumResultsForSearch: Infinity
-        });
-        $select.off('select2:select.msmClose select2:unselect.msmClose')
+            minimumResultsForSearch: Infinity,
+            selectionCssClass: 'msm-select2-selection msm-maint-type-s2'
+        }));
+        $select.off('select2:select.msmClose select2:unselect.msmClose change.msmMaintTypeEmpty select2:clear.msmMaintTypeEmpty')
             .on('select2:select.msmClose select2:unselect.msmClose', function () {
                 $(this).select2('close');
-            });
+            })
+            .on('change.msmMaintTypeEmpty select2:clear.msmMaintTypeEmpty', msmSyncMaintenanceTypeSelect2EmptyState);
+        msmSyncMaintenanceTypeSelect2EmptyState();
         suppressMaintenanceTypeChange = false;
     }
 
@@ -2246,7 +3466,11 @@ function getOccurrenceScheduleMarkup(tabName, schedule) {
                         </div>
                         <div class="occurrence-occurrence-group" style="display:flex !important;flex-direction:column !important;justify-content:flex-end !important;align-items:stretch !important;width:160px !important;max-width:160px !important;flex:0 0 160px !important;margin:0 !important;padding:0 !important;">
                             <label class="msm-field-lbl">Occurrence <span class="msm-req">*</span></label>
-                            <input type="text" class="form-control form-control-sm box_border numeric-only tab-occurrence" inputmode="numeric mb-1" maxlength="2" autocomplete="off" value="${escapeHtml(value.Occurrence ? value.Occurrence : '')}" />
+                            <input type="text" class="form-control form-control-sm box_border numeric-only tab-occurrence" inputmode="numeric" maxlength="2" autocomplete="off" value="${escapeHtml(value.Occurrence ? value.Occurrence : '')}" />
+                        </div>
+                        <div class="occurrence-priority-group" style="display:flex !important;flex-direction:column !important;justify-content:flex-end !important;align-items:stretch !important;width:160px !important;max-width:160px !important;flex:0 0 160px !important;margin:0 !important;padding:0 !important;">
+                            <label class="msm-field-lbl">Priority <span class="msm-req">*</span></label>
+                            <select class="form-control form-control-sm box_border tab-priority">${priorityOptionMarkup(value.Priority || '')}</select>
                         </div>
                     </div>
                 </div>
@@ -2290,23 +3514,73 @@ function getTabEmailMarkup(schedule) {
         </div>`;
 }
 
+function msmItemsTableId(tabName) {
+    const safe = String(tabName || 'tab').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+    return 'msmItemsGrid_' + (safe || 'tab');
+}
+
+function msmScheduleGridId(tabName) {
+    const safe = String(tabName || 'tab').trim().replace(/[^a-zA-Z0-9_-]+/g, '_');
+    return 'msmScheduleGrid_' + (safe || 'tab');
+}
+
+function bindMsmScheduleGridColumnExpand(root) {
+    const scope = root && root.querySelectorAll
+        ? root
+        : document;
+    if (typeof window.bizsolScanManualColumnTables === 'function') {
+        scope.querySelectorAll('table.occurrence-generated-table.bizsol-col-expand').forEach(function (table) {
+            if (!table.id) {
+                table.id = msmScheduleGridId(table.closest('.occurrence-tab-pane') &&
+                    table.closest('.occurrence-tab-pane').dataset.occurrenceTab);
+            }
+        });
+        window.bizsolScanManualColumnTables();
+        return;
+    }
+    scope.querySelectorAll('#dvFromNEW table.occurrence-generated-table.bizsol-col-expand').forEach(function (table) {
+        if (!table.id) return;
+        if (typeof window.bizsolEnableManualColumnExpand === 'function') {
+            window.bizsolEnableManualColumnExpand(table.id);
+        }
+    });
+}
+
+function bindMsmItemGridColumnExpand() {
+    if (typeof window.bizsolScanManualColumnTables === 'function') {
+        window.bizsolScanManualColumnTables();
+        return;
+    }
+    document.querySelectorAll('#dvFromNEW table.msm-items-grid.bizsol-col-expand').forEach(function (table) {
+        if (!table.id) return;
+        if (typeof window.bizsolEnableManualColumnExpand === 'function') {
+            window.bizsolEnableManualColumnExpand(table.id);
+        } else if (typeof window.bizsolBindManualColumnExpand === 'function') {
+            window.bizsolBindManualColumnExpand(table.id);
+        }
+    });
+}
+
 function getItemsMarkup(tabName) {
+    const tableId = msmItemsTableId(tabName);
     return `<div class="msm-step-card msm-tab-items" style="--step-clr:#10b981;">
             <div class="msm-step-header">
                 <div class="msm-step-num" style="background:#10b981;">2</div>
                 <span class="msm-step-title">Item Details</span>
-                <button type="button" class="msm-add-item-btn ms-auto" onclick="addItemRow('${escapeJs(tabName)}')">
-                    <i class="fas fa-plus me-1" aria-hidden="true"></i>Add Item
-                </button>
             </div>
             <div class="msm-step-body" style="padding-top:10px;">
             <div class="table-responsive">
-            <table class="maintenance-table msm-items-grid">
-            <thead><tr><th class="col-sno">#</th><th>Item Code</th><th>Item Name <span class="msm-head-req">*</span></th><th class="col-qty">Qty</th><th class="col-action">Action</th><th class="col-delete"></th></tr></thead>
+            <table id="${tableId}" class="maintenance-table msm-items-grid fixed-width-table bizsol-col-expand">
+            <thead><tr><th class="col-sno">#</th><th>Item Code</th><th>Item Name</th><th class="col-qty">Qty</th><th class="col-action">Action</th><th class="col-delete"></th></tr></thead>
             <tbody id="items-${tabName}">${createItemRowMarkup(tabName, 0)}</tbody>
             </table>
-        </div>
-        </div>
+            </div>
+            <div class="msm-items-table-footer">
+                <button type="button" class="msm-add-item-btn" onclick="addItemRow('${escapeJs(tabName)}')">
+                    <i class="fas fa-plus me-1" aria-hidden="true"></i>Add Item
+                </button>
+            </div>
+            </div>
         </div>`;
 }
 
@@ -2314,6 +3588,10 @@ function addItemRow(tabName) {
     const tbody = document.getElementById(`items-${tabName}`);
     tbody.insertAdjacentHTML('beforeend', createItemRowMarkup(tabName, tbody.rows.length));
     updateDeleteButtons(tbody);
+    if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+        const table = tbody.closest('table');
+        if (table && table.id) window.bizsolApplyManualColumnWidths(table.id);
+    }
 }
 
 function createItemRowMarkup(tabName, index, item) {
@@ -2405,6 +3683,8 @@ function generateTabs(tabData) {
         updateDeleteButtons(tbody);
     });
     applyTabPeriodicityLookups();
+    applyTabPriorityLookups();
+    syncAllOccurrenceForPeriodicity();
     content.querySelectorAll('.occurrence-tab-pane').forEach(renderOccurrenceRows);
     Object.keys(savedByType).forEach(function (type) {
         const pane = content.querySelector(`.occurrence-tab-pane[data-occurrence-tab="${type}"]`)
@@ -2441,6 +3721,9 @@ function generateTabs(tabData) {
     syncHeaderMaintenanceType();
     if (itemList.length || itemNameList.length) applyItemLookups();
     if (actionList.length) applyActionLookups();
+    window.requestAnimationFrame(function () {
+        bindMsmItemGridColumnExpand();
+    });
 }
 
 function findOccurrencePane(name) {
@@ -2454,6 +3737,7 @@ function readPaneScheduleSnapshot(pane) {
     return {
         periodicity: panePeriodicity(pane),
         occurrence: String((pane.querySelector('.tab-occurrence') || {}).value || ''),
+        priority: panePriority(pane),
         rows: Array.from(pane.querySelectorAll('.occurrence-generated-row')).map(function (row) {
             const dayInput = row.querySelector('.occurrence-day');
             const monthInput = row.querySelector('.occurrence-month');
@@ -2543,11 +3827,11 @@ function confirmCopySchedule() {
     const from = fromEl ? fromEl.value : '';
     const to = toEl ? toEl.value : '';
     if (!from || !to) {
-        toastr.warning('Select the maintenance types to copy from and to.');
+        msmToastWarning('Select the maintenance types to copy from and to.');
         return;
     }
     if (from === to) {
-        toastr.warning('Choose a different maintenance type to copy into.');
+        msmToastWarning('Choose a different maintenance type to copy into.');
         return;
     }
     const target = findOccurrencePane(to);
@@ -2566,18 +3850,25 @@ function copyOccurrenceSchedule(sourceName, targetName) {
     const source = findOccurrencePane(sourceName);
     const target = findOccurrencePane(targetName);
     if (!source || !target) {
-        toastr.warning('Select both maintenance types before copying.');
+        msmToastWarning('Select both maintenance types before copying.');
         return false;
     }
     const data = readPaneScheduleSnapshot(source);
     const periodicity = target.querySelector('.tab-periodicity');
     const occurrence = target.querySelector('.tab-occurrence');
+    const priority = target.querySelector('.tab-priority');
     if (periodicity) {
         periodicity.value = data.periodicity || '';
         const $periodicity = $(periodicity);
         if ($periodicity.hasClass('select2-hidden-accessible')) $periodicity.val(periodicity.value).trigger('change.select2');
     }
     if (occurrence) occurrence.value = data.occurrence || '';
+    if (priority) {
+        const next = resolvePrioritySelection(data.priority || '');
+        priority.value = next || '';
+        const $priority = $(priority);
+        if ($priority.hasClass('select2-hidden-accessible')) $priority.val(next || null).trigger('change.select2');
+    }
     renderOccurrenceRows(target);
     const generated = target.querySelectorAll('.occurrence-generated-row');
     data.rows.forEach(function (saved, index) {
@@ -2616,7 +3907,7 @@ function copyOccurrenceSchedule(sourceName, targetName) {
     setValue('.tab-escalation-gap', email.EscalationGap);
 
     openOccurrenceTab(tabName);
-    toastr.success(sourceName + ' data copied to ' + targetName + '.');
+    msmToastSuccess(sourceName + ' data copied to ' + targetName + '.');
     return true;
 }
 
@@ -2689,6 +3980,13 @@ Object.assign(window, {
     BackMaster,
     SaveMachineMaintenance,
     LocateMaintenanceSchedule,
+    copyMaintenanceScheduleFromMachine,
+    openMsmCopyScheduleTab,
+    openMsmSchedulesColumn: openMsmCopyScheduleTab,
+    openMsmCopyScheduleModal,
+    closeMsmCopyScheduleModal,
+    confirmMsmCopyScheduleModal,
+    onMsmScheduleSelected,
     Edit,
     Delete,
     SaveModalDelete,
