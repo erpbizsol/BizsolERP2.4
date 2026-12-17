@@ -31,6 +31,7 @@ let UrlService = {
     API_ENDPOINT_SPECIFICATION: `${environment.BASE_URL}/ItemSize`,
     API_ENDPOINT_PAYMENT_TERMS_MASTER: `${environment.BASE_URL}/PaymentTerms`,
     API_ENDPOINT_BANK_MASTER: `${environment.BASE_URL}/Bank`,
+    API_ENDPOINT_LOAN_MASTER: `${environment.BASE_URL}/LoanMaster`,
     API_ENDPOINT_PAY_TYPE_MASTER: `${environment.BASE_URL}/PayTypeMaster`,
     API_ENDPOINT_PAYMENT_PLAN: `${environment.BASE_URL}/PaymentPlan`,
     API_ENDPOINT_DROPDOWN: `${environment.BASE_URL}/Dropdown`,
@@ -159,6 +160,7 @@ let UrlService = {
     API_ENDPOINT_GRNPaymentLevelsApproval: `${environment.BASE_URL}/GRNPaymentLevelsApproval`,
     API_ENDPOINT_IMPORT_EXPORT: `${environment.BASE_URL}/ImportExport`,
     API_ENDPOINT_IMPORT_CONNECTION: `${environment.BASE_URL}/ImportConnection`,
+    API_ENDPOINT_DELIVERY_SCHEDULE: `${environment.BASE_URL}/DeliverySchedule`,
     API_ENDPOINT_MRNMasterLevelsApproval: `${environment.BASE_URL}/MRNMasterLevelsApproval`,//
     API_ENDPOINT_CompanyInformation: `${environment.BASE_URL}/CompanyInformation`,
     API_ENDPOINT_EWayBill: `${environment.BASE_URL}/EwayBill`,
@@ -195,6 +197,7 @@ let UrlService = {
     API_ENDPOINT_SalesPersonDashboard: `${environment.BASE_URL}/SalesPersonDashboard`,
     API_ENDPOINT_ExpenseDashboard: `${environment.BASE_URL}/ExpenseDashboard`,
     API_ENDPOINT_IndentMaster: `${environment.BASE_URL}/IndentMaster`,
+    API_ENDPOINT_RMOrderBooking: `${environment.BASE_URL}/RMOrderBooking`,
     API_ENDPOINT_IndentMasterApprovalConfig: `${environment.BASE_URL}/IndentMasterApprovalConfig`,
     API_ENDPOINT_IndentMasterLevelsApproval: `${environment.BASE_URL}/IndentMasterLevelsApproval`,
     API_ENDPOINT_TEMPLETE_REPORT: `${environment.BASE_URL}/OrderLoadReport`,
