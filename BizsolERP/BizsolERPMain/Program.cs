@@ -164,6 +164,11 @@ namespace BizsolERPMain
                areaName: "MarketingMasters",
                pattern: "MarketingMasters/{controller=DealerTargetMaster}/{action=DealerTargetMaster}/{id?}");
 
+            app.MapAreaControllerRoute(
+               name: "CommonTransactions",
+               areaName: "CommonTransactions",
+               pattern: "CommonTransactions/{controller=DeliverySchedule}/{action=DeliverySchedule}/{id?}");
+
             
 
             app.Run();
