@@ -130,6 +130,16 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
+    GetRootCauseList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetRootCauseList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
+    GetDispositionList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetDispositionList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
     GetProductionLineStoppedList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetProductionLineStoppedList';
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
@@ -146,7 +156,7 @@ const MaintenanceRequestService = {
     },
 
     GetEmployeeTechnicianList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetEmployeeTechnicianList';
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetEmployeeTechnicianList';                    
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -159,11 +169,6 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetItemMasterList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + '/GetItemMasterList';
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
-
     GetClosureItemStock: function (maintenanceRequestCode, godownMaster_Code) {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest
             + '/GetClosureItemStock?code=' + encodeURIComponent(maintenanceRequestCode || 0)
@@ -173,6 +178,11 @@ const MaintenanceRequestService = {
 
     GetActionMasterList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + '/GetActionMasterList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
+    GetItemMasterList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetItemMasterList';
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -191,12 +201,22 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(data || {}), { suppressErrorToast: true });
     },
 
-    GetCostStockReport: function (fromDate, toDate, machineCode) {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest
-            + '/GetCostStockReport?fromDate=' + encodeURIComponent(fromDate || '')
+    GetCostStockReport: function (fromDate, toDate, machineCode, groupBy) {
+        var mc = machineCode == null || machineCode === '' ? 0 : machineCode;
+        var query = '?fromDate=' + encodeURIComponent(fromDate || '')
             + '&toDate=' + encodeURIComponent(toDate || '')
-            + '&machineCode=' + encodeURIComponent(machineCode || '');
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+            + '&machineCode=' + encodeURIComponent(mc)
+            + '&groupBy=' + encodeURIComponent(groupBy || 'Machine');
+        var base = UrlService.API_ENDPOINT_MaintenanceRequest;
+        var primary = base + '/GetCostStockReport' + query;
+        return promiseAjaxCallApi.CallAPI('GET', primary, '', { suppressErrorToast: true }).catch(function (err) {
+            var status = err && err.xhr ? err.xhr.status : 0;
+            if (status !== 404 && status !== 405) {
+                throw err;
+            }
+            var alias = base + '/CostStockReport' + query;
+            return promiseAjaxCallApi.CallAPI('GET', alias, '', { suppressErrorToast: true });
+        });
     }
 };
 

@@ -1112,6 +1112,42 @@
                 border-color: transparent;
             }
 
+        /* Side menu button — same strong purple treatment as the Beyora button */
+        #vertical-menu-btn.header-icon-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+            color: #fff;
+            border: none;
+            box-shadow: 0 8px 18px rgba(67, 56, 202, 0.5), 0 0 0 3px #fff, 0 0 0 5px rgba(79, 70, 229, 0.3);
+            font-size: 1.15rem;
+        }
+
+        #vertical-menu-btn.header-icon-btn i {
+            position: relative;
+            z-index: 1;
+        }
+
+        #vertical-menu-btn.header-icon-btn::before {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 18px;
+            border: 2px solid rgba(79, 70, 229, 0.75);
+            animation: beyoraPulse 2.2s ease-out infinite;
+            pointer-events: none;
+        }
+
+        #vertical-menu-btn.header-icon-btn:hover {
+            background: linear-gradient(135deg, #3730a3 0%, #5b21b6 55%, #1d4ed8 100%);
+            color: #fff;
+            border-color: transparent;
+            box-shadow: 0 10px 22px rgba(67, 56, 202, 0.6), 0 0 0 3px #fff;
+        }
+
+        /* Above .modal (100013), nested backdrops, and Select2 (100060) so the spinner
+           covers notification/approval dialogs instead of sitting behind them. */
         .loader-overlay {
             position: fixed;
             top: 0;
@@ -1122,7 +1158,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 9999;
+            z-index: 100100 !important;
             visibility: hidden;
         }
 
@@ -1164,6 +1200,236 @@
 
         .modern-sidebar.collapsed ~ .modern-footer {
             margin-left: var(--sidebar-width-collapsed);
+        }
+
+        /* Beyora assistant — floating on every page, docks into the copyright line when minimized */
+        .beyora-fab {
+            position: fixed;
+            right: 18px;
+            bottom: calc(var(--erp-footer-height) + 16px);
+            z-index: 1040;
+            height: 58px;
+            padding: 5px 16px 5px 5px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+            box-shadow: 0 10px 28px rgba(67, 56, 202, 0.55), 0 0 0 3px #fff, 0 0 0 6px rgba(79, 70, 229, 0.35);
+            border: none;
+            display: flex;
+            align-items: center;
+            animation: beyoraFloat 3.2s ease-in-out infinite;
+        }
+
+        .beyora-fab::before {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border-radius: 999px;
+            border: 3px solid rgba(79, 70, 229, 0.7);
+            animation: beyoraPulse 2.2s ease-out infinite;
+            pointer-events: none;
+        }
+
+        .beyora-fab:hover,
+        .beyora-fab:focus-within {
+            animation-play-state: paused;
+        }
+
+        @@keyframes beyoraFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-7px); }
+        }
+
+        @@keyframes beyoraPulse {
+            0% { transform: scale(0.92); opacity: 0.7; }
+            100% { transform: scale(1.4); opacity: 0; }
+        }
+
+        .beyora-tip {
+            position: absolute;
+            right: calc(100% + 14px);
+            top: 50%;
+            transform: translateY(-50%) translateX(8px);
+            background: #312e81;
+            color: #fff;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.35;
+            letter-spacing: 0.1px;
+            white-space: nowrap;
+            padding: 8px 12px;
+            border-radius: 10px;
+            box-shadow: 0 8px 22px rgba(49, 46, 129, 0.32);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
+            z-index: 2;
+        }
+
+        .beyora-tip::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: -6px;
+            transform: translateY(-50%);
+            border-width: 6px 0 6px 6px;
+            border-style: solid;
+            border-color: transparent transparent transparent #312e81;
+        }
+
+        .beyora-fab:hover .beyora-tip,
+        .beyora-fab:focus-within .beyora-tip,
+        .beyora-fab.beyora-tip-show .beyora-tip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        body.beyora-minimized .beyora-fab {
+            display: none;
+        }
+
+        .beyora-fab-link {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 100%;
+            text-decoration: none;
+            color: #fff;
+        }
+
+        .beyora-fab-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 0 1px rgba(67, 56, 202, 0.15);
+        }
+
+        .beyora-fab-link img {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .beyora-fab-label {
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            line-height: 1.1;
+            white-space: nowrap;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .beyora-fab-min {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            z-index: 2;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            background: #4f46e5;
+            color: #fff;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+            font-size: 10px;
+            line-height: 1;
+        }
+
+        .beyora-fab-min:hover,
+        .beyora-dock-expand:hover {
+            background: #3730a3;
+            color: #fff;
+        }
+
+        .modern-footer .desktop-footer > div.beyora-copyright-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.35rem;
+            overflow: visible;
+        }
+
+        .beyora-dock {
+            display: none;
+            align-items: center;
+            gap: 1px;
+            flex-shrink: 0;
+            vertical-align: middle;
+        }
+
+        body.beyora-minimized .beyora-dock {
+            display: inline-flex;
+        }
+
+        .beyora-dock-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            border: 1px solid rgba(99, 102, 241, 0.5);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+            overflow: hidden;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
+
+        .beyora-dock-link img {
+            width: 14px;
+            height: 14px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .beyora-dock-expand {
+            width: 16px;
+            height: 16px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: #4f46e5;
+            padding: 0;
+            cursor: pointer;
+            font-size: 9px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        @@media (max-width: 768px) {
+            .beyora-tip {
+                white-space: normal;
+                width: 168px;
+                font-size: 11.5px;
+                right: calc(100% + 10px);
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .beyora-fab,
+            .beyora-fab::before,
+            #vertical-menu-btn.header-icon-btn::before {
+                animation: none;
+            }
         }
 
         /* Fixed content pane — same top as sidebar; scroll inside pane only (no body scroll) */
@@ -1531,9 +1797,13 @@
             }
 
             .modern-header #vertical-menu-btn {
-                width: 36px;
-                height: 36px;
+                width: 40px;
+                height: 40px;
                 margin-right: 0.45rem !important;
+                border-radius: 12px;
+                background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+                color: #fff;
+                box-shadow: 0 6px 14px rgba(67, 56, 202, 0.5), 0 0 0 2px #fff, 0 0 0 4px rgba(79, 70, 229, 0.3);
             }
 
             .app-logo {
@@ -1711,6 +1981,44 @@
                 white-space: normal;
             }
 
+            .beyora-fab {
+                height: 50px;
+                right: 10px;
+                bottom: 112px;
+                padding: 4px 12px 4px 4px;
+            }
+
+            .beyora-fab-icon {
+                width: 40px;
+                height: 40px;
+            }
+
+            .beyora-fab-link img {
+                width: 28px;
+                height: 28px;
+            }
+
+            .beyora-fab-label {
+                font-size: 13px;
+            }
+
+            .beyora-fab-min {
+                width: 20px;
+                height: 20px;
+                top: -4px;
+                right: -4px;
+            }
+
+            .beyora-dock-link {
+                width: 18px;
+                height: 18px;
+            }
+
+            .beyora-dock-link img {
+                width: 12px;
+                height: 12px;
+            }
+
             .app-logo span {
                 font-size: 1.2rem;
             }
@@ -1768,6 +2076,11 @@
 
             #modern-content.modern-content {
                 bottom: calc(var(--erp-footer-height) + 28px) !important;
+            }
+
+            .beyora-fab {
+                right: 8px;
+                bottom: 104px;
             }
 
             .mobile-nav-item i {
@@ -2174,7 +2487,9 @@
         body.erp-embedded .modern-sidebar,
         body.erp-embedded footer.modern-footer,
         body.erp-embedded .mobile-bottom-nav,
-        body.erp-embedded #sidebar-overlay {
+        body.erp-embedded #sidebar-overlay,
+        body.erp-embedded .beyora-fab,
+        body.erp-embedded .beyora-dock {
             display: none !important;
         }
 
@@ -2752,8 +3067,8 @@
         <header class="modern-header">
             <div class="d-flex justify-content-between align-items-center">
                 <div class="d-flex align-items-center">
-                    <button type="button" class="header-icon-btn me-3" id="vertical-menu-btn">
-                        <i class="fa fa-bars"></i>
+                    <button type="button" class="header-icon-btn me-3" id="vertical-menu-btn" aria-label="Open side menu" title="Menu">
+                        <i class="fa fa-bars" aria-hidden="true"></i>
                     </button>
                     <a id="appLogoBtn" href="#" title="Home" aria-label="Home" style="text-decoration:none;color:inherit;">
                         <div class="app-logo">
@@ -2933,6 +3248,19 @@
             })();
         </script>
 
+        <div id="beyoraFab" class="beyora-fab">
+            <span class="beyora-tip" role="tooltip">Open Beyora AI+ Beyond ERP.</span>
+            <a class="beyora-fab-link" href="https://web.bizsol.in/Beyora" target="_blank" rel="noopener noreferrer" aria-label="Open Beyora AI+ Beyond ERP.">
+                <span class="beyora-fab-icon">
+                    <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="34" height="34">
+                </span>
+                <span class="beyora-fab-label">Beyora</span>
+            </a>
+            <button type="button" class="beyora-fab-min" aria-label="Minimize Beyora" title="Minimize">
+                <i class="fas fa-minus" aria-hidden="true"></i>
+            </button>
+        </div>
+
         <!-- Modern Footer -->
         <footer class="modern-footer">
             <div class="d-flex justify-content-between align-items-center flex-wrap desktop-footer" style="gap: 0.5rem;">
@@ -2940,8 +3268,18 @@
                     <span class="fw-bold text-truncate" id="ERPUserName" style="color: var(--accent-primary);">Connecting..</span>
                     <span class="text-muted ms-2 text-truncate" id="ERPCompanyCode">(ERP2.4 DEV)</span>
                 </div>
-                <div class="text-truncate">
-                    <span class="text-muted" style="font-size: 0.875rem;">Copyright © 2025 <a href="https://bizsol.in" target="_blank" style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-decoration: none; font-weight: 600;">BizSol Technologies Pvt. Ltd.</a> All rights reserved.</span>
+                <div class="beyora-copyright-wrap">
+                    <span class="beyora-dock" hidden>
+                        <a class="beyora-dock-link" href="https://web.bizsol.in/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                            <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="14" height="14">
+                        </a>
+                        <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
+                            <i class="fas fa-chevron-up" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                    <div class="text-truncate">
+                        <span class="text-muted" style="font-size: 0.875rem;">Copyright © 2025 <a href="https://bizsol.in" target="_blank" style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-decoration: none; font-weight: 600;">BizSol Technologies Pvt. Ltd.</a> All rights reserved.</span>
+                    </div>
                 </div>
             </div>
             <div class="mobile-footer-compact" style="display: none;">
@@ -2949,11 +3287,62 @@
                     <div style="font-size: 0.65rem;">
                         <span class="fw-bold" id="mobileERPUserName" style="color: var(--accent-primary);"></span>
                         <span class="text-muted" id="mobileERPCompanyCode" style="margin: 0 0.25rem;"></span>
+                        <span class="beyora-dock" hidden>
+                            <a class="beyora-dock-link" href="https://web.bizsol.in/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                                <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="12" height="12">
+                            </a>
+                            <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
+                                <i class="fas fa-chevron-up" aria-hidden="true"></i>
+                            </button>
+                        </span>
                         <span class="text-muted" style="margin-left: 0.25rem;">© 2025 <a href="https://bizsol.in" target="_blank" style="color: var(--accent-primary); text-decoration: none; font-weight: 600;">BizSol</a></span>
                     </div>
                 </div>
             </div>
         </footer>
+
+        <script>
+            (function () {
+                var KEY = 'beyoraFabMinimized';
+
+                function applyMinimized(minimized) {
+                    document.body.classList.toggle('beyora-minimized', minimized);
+                    var docks = document.querySelectorAll('.beyora-dock');
+                    for (var i = 0; i < docks.length; i++) {
+                        if (minimized) docks[i].removeAttribute('hidden');
+                        else docks[i].setAttribute('hidden', '');
+                    }
+                }
+
+                var minimized = false;
+                try { minimized = localStorage.getItem(KEY) === '1'; } catch (e) { }
+                applyMinimized(minimized);
+
+                var fab = document.getElementById('beyoraFab');
+                var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (fab && !reduceMotion) {
+                    var showTip = function () {
+                        if (document.body.classList.contains('beyora-minimized')) return;
+                        fab.classList.add('beyora-tip-show');
+                        setTimeout(function () { fab.classList.remove('beyora-tip-show'); }, 3800);
+                    };
+                    setTimeout(showTip, 700);
+                    setInterval(showTip, 14000);
+                }
+
+                document.addEventListener('click', function (e) {
+                    if (e.target.closest('.beyora-fab-min')) {
+                        e.preventDefault();
+                        try { localStorage.setItem(KEY, '1'); } catch (err) { }
+                        applyMinimized(true);
+                    } else if (e.target.closest('.beyora-dock-expand')) {
+                        e.preventDefault();
+                        try { localStorage.removeItem(KEY); } catch (err) { }
+                        applyMinimized(false);
+                    }
+                });
+            })();
+        </script>
 
         <!-- Mobile Bottom Navigation -->
         <nav class="mobile-bottom-nav">
@@ -3111,11 +3500,18 @@
 
     <script>
         function Showloader() {
-            document.getElementById('loader').style.visibility = 'visible';
+            var loader = document.getElementById('loader');
+            if (!loader) return;
+            if (loader.parentElement !== document.body || loader.nextElementSibling) {
+                document.body.appendChild(loader);
+            }
+            loader.style.visibility = 'visible';
         }
         function HideLoader() {
-            document.getElementById('loader').style.visibility = 'hidden';
-            document.getElementById('layout-wrapper').classList.remove('content-hidden');
+            var loader = document.getElementById('loader');
+            if (loader) loader.style.visibility = 'hidden';
+            var wrap = document.getElementById('layout-wrapper');
+            if (wrap) wrap.classList.remove('content-hidden');
         }
 
         window.Showloader = Showloader;
