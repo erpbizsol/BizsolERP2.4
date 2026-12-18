@@ -6,7 +6,7 @@
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v77"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v111"></script>
 
 <style>
     #dsPage.ds-page {
@@ -14,6 +14,50 @@
         max-width: 100%;
         padding: 4px 12px 32px;
         box-sizing: border-box;
+    }
+
+    #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+    #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+    #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg,
+    #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
+    @@media (min-width: 992px) {
+        #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg {
+            width: 25%;
+            max-width: 25%;
+        }
+
+        #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+        #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+            width: 25%;
+            max-width: 25%;
+        }
+    }
+
+    @@media (max-width: 991.98px) {
+        #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+        #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+            width: 100%;
+            max-width: 100%;
+        }
+    }
+
+    /* Buyer PO / PO (RM, Store): party fields use object-list lookup only (no Select2) */
+    #dsPage[data-schedule-mode="BUYER"] #ddlClient,
+    #dsPage[data-schedule-mode="BUYER"] #ddlPendingOrderNo,
+    #dsPage[data-schedule-mode="BUYER"] #dsClientCol .select2-container,
+    #dsPage[data-schedule-mode="BUYER"] #dsOrderNoCol .select2-container,
+    #dsPage[data-schedule-mode="PO"] #ddlVendor,
+    #dsPage[data-schedule-mode="PO"] #ddlPendingOrderNo,
+    #dsPage[data-schedule-mode="PO"] #dsVendorCol .select2-container,
+    #dsPage[data-schedule-mode="PO"] #dsOrderNoCol .select2-container {
+        display: none !important;
     }
 
     #dsPage .ds-ci-po-list-header {
@@ -194,6 +238,16 @@
         white-space: nowrap;
     }
 
+    #dsPage .ds-items-table.bizsol-col-expand thead th {
+        position: relative;
+    }
+
+    #dsPage .ds-items-table.bizsol-col-expand .bizsol-col-resize:hover,
+    #dsPage .ds-items-table.bizsol-col-expand th.bizsol-col-active .bizsol-col-resize,
+    body.bizsol-col-resizing #dsPage .ds-items-table.bizsol-col-expand .bizsol-col-resize {
+        background: rgba(255, 255, 255, 0.35);
+    }
+
     #dsPage .ds-items-table tbody tr:nth-child(even) {
         background: #f8fafc;
     }
@@ -277,6 +331,81 @@
     .ds-list-btn-verify i { font-size: 15px; }
     .ds-list-btn-verified-mark { cursor: default; background: transparent; color: #16a34a; pointer-events: none; }
     .ds-list-btn-verified-mark i { font-size: 16px; }
+
+    #DeliveryScheduleListGrid.fixed-width-table {
+        width: max-content;
+        min-width: 100%;
+        table-layout: auto;
+    }
+
+    #dsListPanel .ds-list-table-wrap.ds-list-scroll-x {
+        overflow-x: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    @@media (max-width: 767.98px) {
+        #dsListPanel.ds-list-page { padding: 0 4px calc(var(--erp-mobile-nav-height, 56px) + 12px); }
+        #dsListPanel .ds-list-card-body { padding: 10px 8px 16px; }
+        #dsListPanel .ds-list-card-header {
+            padding: 10px 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        #dsListPanel .ds-list-header-left { gap: 10px; min-width: 0; flex: 1 1 auto; }
+        #dsListPanel .ds-list-header-icon { width: 38px; height: 38px; font-size: 16px; flex-shrink: 0; }
+        #dsListPanel .ds-list-header-title {
+            font-size: 14px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        #dsListPanel .ds-list-btn-new { padding: 8px 14px; font-size: 12px; flex-shrink: 0; }
+        #dsListPanel .ds-list-table-wrap {
+            height: auto;
+            max-height: min(58vh, 480px);
+            border-radius: 10px;
+        }
+        #DeliveryScheduleListGrid { min-width: 900px; }
+        #DeliveryScheduleListGrid th,
+        #DeliveryScheduleListGrid td {
+            white-space: nowrap;
+            padding: 7px 9px !important;
+            font-size: 11.5px !important;
+        }
+        #DeliveryScheduleListGrid.ds-list-grid-buyer th:nth-child(4),
+        #DeliveryScheduleListGrid.ds-list-grid-buyer td:nth-child(4) {
+            min-width: 120px;
+            max-width: 160px;
+            white-space: normal;
+            line-height: 1.25;
+        }
+        #DeliveryScheduleListGrid th:last-child,
+        #DeliveryScheduleListGrid td:last-child {
+            position: sticky;
+            right: 0;
+            z-index: 4;
+            box-shadow: -6px 0 10px rgba(15, 23, 42, 0.08);
+        }
+        #DeliveryScheduleListGrid thead th:last-child {
+            z-index: 12;
+            background: linear-gradient(90deg, #6f5bf5 0%, #7c6ef7 100%) !important;
+        }
+        #DeliveryScheduleListGrid tbody td:last-child { background: #fff; }
+        #DeliveryScheduleListGrid tbody tr:nth-child(even) td:last-child { background: #f8f9ff; }
+        .ds-list-btn-view, .ds-list-btn-edit, .ds-list-btn-delete, .ds-list-btn-verify,
+        .ds-list-btn-preview, .ds-list-btn-print {
+            width: 30px;
+            height: 30px;
+            font-size: 12px;
+            margin-right: 3px;
+        }
+        #global-search-wrap-DeliveryScheduleListGrid input {
+            font-size: 16px;
+        }
+        #dsPage .ds-ci-po-list-header { padding: 12px 14px; }
+        #dsPage .ds-ci-entry-title { font-size: 0.95rem; }
+        #dsPage .btn-ds-save, #dsPage .ds-ci-po-back-btn { padding: 8px 14px; font-size: 0.8rem; }
+    }
 
     #dsPage.ds-readonly .form-control,
     #dsPage.ds-readonly .form-select,
@@ -441,8 +570,8 @@
         </div>
         <div class="ds-list-card-body">
             <div id="tblDeliveryScheduleList">
-                <div class="ds-list-table-wrap table-wrapper">
-                    <table id="DeliveryScheduleListGrid" style="width:100%;border-collapse:collapse;font-size:13px;">
+                <div class="ds-list-table-wrap table-wrapper ds-list-scroll-x">
+                    <table id="DeliveryScheduleListGrid" class="fixed-width-table bizsol-col-expand" data-col-expand="true" style="width:100%;border-collapse:collapse;font-size:13px;">
                         <thead id="DeliveryScheduleList-header"></thead>
                         <tbody id="DeliveryScheduleList-body"></tbody>
                     </table>
@@ -487,20 +616,14 @@
     <div class="ds-ci-po-step-card box_border">
         <div class="ds-section-title"><i class="fas fa-file-alt"></i> Schedule details</div>
         <div class="row g-3" id="dsScheduleRowPrimary">
-            <div class="col-12 col-sm-6 col-md-3 ds-fg">
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsEntryNoCol">
                 <label for="txtEntryNo">Entry No <span class="text-danger">*</span></label>
                 <input type="text" id="txtEntryNo" class="form-control box_border" placeholder="Auto-Generated" disabled />
             </div>
-            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsOrderDateCol" style="display:none;">
-                <label for="txtOrderDate">Order Date</label>
-                <input type="date" id="txtOrderDate" class="form-control box_border" disabled />
-            </div>
-            
-            <div class="col-12 col-sm-6 col-md-3 ds-fg">
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsEntryDateCol">
                 <label for="txtEntryDate">Entry Date <span class="text-danger">*</span></label>
                 <input type="date" id="txtEntryDate" class="form-control box_border" />
             </div>
-
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsBuyerPoNoCol" style="display:none;">
                 <label for="txtBuyerPoNo">Buyer PO No</label>
                 <input type="text" id="txtBuyerPoNo" class="form-control box_border" disabled />
@@ -510,23 +633,37 @@
                 <input type="date" id="txtBuyerPoDate" class="form-control box_border" disabled />
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsVendorCol" style="display:none;">
-                <label for="ddlVendor">Vendor <span class="text-danger">*</span></label>
+                <label for="txtDsVendorLookup">Vendor <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsVendorLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
                 <select id="ddlVendor" class="form-select box_border">
                     <option value="">-- Select vendor --</option>
                 </select>
             </div>
-            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsClientCol">
-                <label for="ddlClient">Client <span class="text-danger">*</span></label>
-                <select id="ddlClient" class="form-select box_border">
-                    <option value="">-- Select client --</option>
-                </select>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsPoDateCol" style="display:none;">
+                <label for="txtPoDate">PO Date</label>
+                <input type="date" id="txtPoDate" class="form-control box_border" disabled />
             </div>
         </div>
         <div class="row g-3 align-items-end" id="dsScheduleRowSecondary">
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsOrderNoCol">
-                <label for="ddlPendingOrderNo" id="lblPartyOrder">Order No <span class="text-danger">*</span></label>
+                <label for="txtDsOrderLookup" id="lblPartyOrder">Order No <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsOrderLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
                 <select id="ddlPendingOrderNo" class="form-select box_border"></select>
                 <p class="ds-hint" id="dsPartyHint"></p>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsOrderDateCol" style="display:none;">
+                <label for="txtOrderDate">Order Date</label>
+                <input type="date" id="txtOrderDate" class="form-control box_border" disabled />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsClientCol">
+                <label for="txtDsClientLookup">Client <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsClientLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
+                <select id="ddlClient" class="form-select box_border">
+                    <option value="">-- Select client --</option>
+                </select>
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsScheduleTypeCol">
                 <label for="ddlScheduleType">Schedule Type <span class="text-danger">*</span></label>
@@ -550,9 +687,10 @@
             </div>
         </div>
 
+        <div id="dsOrderLinesBlock">
         <div class="ds-section-title mt-3"><i class="fas fa-list-ul"></i> Order lines</div>
         <div class="ds-table-wrap">
-            <table class="ds-items-table" id="tblDsItems">
+            <table class="ds-items-table fixed-width-table bizsol-col-expand" id="tblDsItems" data-col-expand="true">
                 <thead id="theadDsItems">
                     <tr></tr>
                 </thead>
@@ -563,6 +701,7 @@
                 </tbody>
                 <tfoot id="tfootDsItems" style="display:none;"></tfoot>
             </table>
+        </div>
         </div>
     </div>
 </div>
