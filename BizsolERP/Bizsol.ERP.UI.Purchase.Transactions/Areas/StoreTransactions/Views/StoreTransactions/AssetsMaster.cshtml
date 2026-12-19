@@ -4,7 +4,7 @@
 
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v26"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/AssetsMaster.js?v=amm-v41"></script>
 
 <style>
     #AssetsMasterPage.amm-page {
@@ -439,6 +439,32 @@
 
     .amm-btn-modal.secondary { background: #f1f5f9; color: #475569; }
     .amm-btn-modal.danger { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; }
+    .amm-btn-modal.print { background: #1f2937; color: #fff; }
+
+    .amm-print-list-btn {
+        display: inline-flex; align-items: center; gap: 6px;
+        margin-left: auto;
+        background: #1f2937; color: #fff; border: none;
+        border-radius: 10px; padding: 8px 16px; font-weight: 800;
+        cursor: pointer; font-size: .85rem;
+    }
+    .amm-print-list-btn:hover { background: #111827; }
+
+    .amm-print-modal .modal-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: #fff; border: none;
+    }
+    .amm-print-modal .modal-title { font-weight: 700; color: #fff; }
+    .amm-print-choice {
+        display: flex; gap: 12px; align-items: flex-start;
+        border: 1.5px solid #e2e8f0; border-radius: 12px;
+        padding: 12px 14px; margin-bottom: 10px; cursor: pointer;
+    }
+    .amm-print-choice:has(input:checked) {
+        border-color: #667eea; background: #f5f3ff;
+    }
+    .amm-print-choice b { display: block; color: #1e293b; font-size: 14px; }
+    .amm-print-choice small { color: #64748b; font-size: 12px; }
 
     #ammDepYearSection .amm-table-wrap {
         overflow: visible;
@@ -569,6 +595,9 @@
                     <i class="fas fa-search"></i>
                     <input type="text" id="ammSearch" placeholder="Search ref no, tag, location…" autocomplete="off" />
                 </div>
+                <button type="button" class="amm-print-list-btn" id="btnPrintAssetList">
+                    <i class="fa fa-print"></i> Print
+                </button>
             </div>
             <div class="amm-table-wrap table-wrapper">
                 <table class="amm-table" id="tblAssetList">
@@ -653,11 +682,11 @@
                     <input type="date" class="form-control" id="txtPurchaseDate" autocomplete="off" />
                 </div>
                 <div class="col-12 col-sm-6 col-md-3 amm-fg">
-                    <label for="txtApplicableDateOfDep">Put To Use Date <span class="text-danger">*</span></label>
+                    <label for="txtApplicableDateOfDep">Put To Use Date</label>
                     <input type="date" class="form-control" id="txtApplicableDateOfDep" autocomplete="off" />
                 </div>
                 <div class="col-12 col-sm-6 col-md-3 amm-fg">
-                    <label for="txtStartOfUsingDate">Start of Using Date <span class="text-danger">*</span></label>
+                    <label for="txtStartOfUsingDate">Start of Using Date</label>
                     <input type="date" class="form-control" id="txtStartOfUsingDate" autocomplete="off" />
                 </div>
             </div>
@@ -765,6 +794,50 @@
                 </button>
                 <button type="button" class="amm-btn-modal danger" id="btnAMMConfirmDelete">
                     <i class="fas fa-trash-alt"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade amm-print-modal" id="modalAssetListPrint" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:440px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-print me-2"></i>Print</h5>
+                <button type="button" class="amm-modal-close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body" style="padding:22px 22px 8px;">
+                <div style="font-size:13px; color:#64748b; margin-bottom:14px;">
+                    Choose how to print the asset QR labels.
+                </div>
+                <label class="amm-print-choice">
+                    <input type="radio" name="ammListPrintMode" value="one" checked />
+                    <span>
+                        <b>QR in Single Page</b>
+                        <small>One QR label on a single page.</small>
+                    </span>
+                </label>
+                <label class="amm-print-choice">
+                    <input type="radio" name="ammListPrintMode" value="many" />
+                    <span>
+                        <b>Multiple QR in Single Page</b>
+                        <small>21 QR labels on one A4 page, 3 columns and 7 rows.</small>
+                    </span>
+                </label>
+            </div>
+            <div class="modal-footer justify-content-center gap-2">
+                <button type="button" class="amm-btn-modal secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-ban"></i> Cancel
+                </button>
+                <button type="button" class="amm-btn-modal print" id="btnConfirmAssetListDownload">
+                    <i class="fa fa-download"></i> Download
+                </button>
+                <button type="button" class="amm-btn-modal print" id="btnConfirmAssetListPrint">
+                    <i class="fa fa-print"></i> Print
                 </button>
             </div>
         </div>

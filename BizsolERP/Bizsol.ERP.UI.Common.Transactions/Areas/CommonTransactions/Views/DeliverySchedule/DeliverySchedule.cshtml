@@ -1,0 +1,769 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+<link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v111"></script>
+
+<style>
+    #dsPage.ds-page {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        max-width: 100%;
+        padding: 4px 12px 32px;
+        box-sizing: border-box;
+    }
+
+    #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+    #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+    #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg,
+    #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+
+    @@media (min-width: 992px) {
+        #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg {
+            width: 25%;
+            max-width: 25%;
+        }
+
+        #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+        #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+            width: 25%;
+            max-width: 25%;
+        }
+    }
+
+    @@media (max-width: 991.98px) {
+        #dsPage.ds-buyer-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-buyer-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra),
+        #dsPage.ds-po-field-layout #dsScheduleRowPrimary > .ds-fg,
+        #dsPage.ds-po-field-layout #dsScheduleRowSecondary > .ds-fg:not(.ds-schedule-extra) {
+            width: 100%;
+            max-width: 100%;
+        }
+    }
+
+    /* Buyer PO / PO (RM, Store): party fields use object-list lookup only (no Select2) */
+    #dsPage[data-schedule-mode="BUYER"] #ddlClient,
+    #dsPage[data-schedule-mode="BUYER"] #ddlPendingOrderNo,
+    #dsPage[data-schedule-mode="BUYER"] #dsClientCol .select2-container,
+    #dsPage[data-schedule-mode="BUYER"] #dsOrderNoCol .select2-container,
+    #dsPage[data-schedule-mode="PO"] #ddlVendor,
+    #dsPage[data-schedule-mode="PO"] #ddlPendingOrderNo,
+    #dsPage[data-schedule-mode="PO"] #dsVendorCol .select2-container,
+    #dsPage[data-schedule-mode="PO"] #dsOrderNoCol .select2-container {
+        display: none !important;
+    }
+
+    #dsPage .ds-ci-po-list-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 14px 14px 0 0;
+        padding: 16px 22px;
+    }
+
+    #dsPage .ds-ci-po-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    #dsPage .ds-ci-entry-title {
+        margin: 0;
+        color: #fff;
+        font-weight: 700;
+        font-size: 1rem;
+    }
+
+    #dsPage .ds-ci-entry-sub {
+        color: rgba(255, 255, 255, 0.75);
+        font-size: 0.78rem;
+        display: block;
+        margin-top: 4px;
+    }
+
+    #dsPage .ds-ci-po-back-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #fff;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        color: #667eea;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-weight: 800;
+        cursor: pointer;
+        font-size: 0.85rem;
+    }
+
+    #dsPage .btn-ds-save {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: linear-gradient(135deg, #16a34a 0%, #059669 100%);
+        border: none;
+        color: #fff !important;
+        border-radius: 9999px;
+        padding: 10px 28px;
+        min-width: 110px;
+        font-size: 0.9rem;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(22, 163, 74, 0.45);
+        cursor: pointer;
+    }
+
+    #dsPage .btn-ds-save:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 20px rgba(5, 150, 105, 0.5);
+        color: #fff !important;
+    }
+
+    #dsPage .btn-ds-new-header {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: none;
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: #667eea !important;
+        background: #fff;
+        border: 2px solid rgba(255, 255, 255, 0.6);
+        cursor: pointer;
+    }
+
+    #dsPage .ds-ci-po-step-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 0 0 14px 14px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        padding: 18px 22px 22px;
+    }
+
+    #dsPage .ds-section-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #667eea;
+        margin: 8px 0 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #dsPage .ds-section-title::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: #e2e8f0;
+    }
+
+    #dsPage .ds-fg {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 4px;
+    }
+
+    #dsPage .ds-fg > label {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #1e293b;
+        margin-bottom: 0;
+    }
+
+    #dsPage .ds-fg .form-control,
+    #dsPage .ds-fg .form-select,
+    #dsPage .ds-fg select.form-control {
+        padding: 10px 13px;
+        border-radius: 10px;
+        border: 1.5px solid #e2e8f0;
+        font-size: 13.5px;
+        min-height: 42px;
+    }
+
+    #dsPage .ds-fg .form-control:focus,
+    #dsPage .ds-fg .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        outline: none;
+    }
+
+    #dsPage .ds-hint {
+        font-size: 0.72rem;
+        color: #64748b;
+        margin-top: 2px;
+        margin-bottom: 0;
+    }
+
+    #dsPage .ds-table-wrap {
+        overflow: auto;
+        max-height: min(52vh, 480px);
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+    }
+
+    #dsPage .ds-items-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-bottom: 0;
+    }
+
+    #dsPage .ds-items-table thead tr {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: linear-gradient(135deg, #3730a3 0%, #4f46e5 45%, #6366f1 100%) !important;
+    }
+
+    #dsPage .ds-items-table thead th {
+        background: transparent !important;
+        color: #fff !important;
+        font-weight: 800;
+        padding: 11px 12px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border: none !important;
+        white-space: nowrap;
+    }
+
+    #dsPage .ds-items-table.bizsol-col-expand thead th {
+        position: relative;
+    }
+
+    #dsPage .ds-items-table.bizsol-col-expand .bizsol-col-resize:hover,
+    #dsPage .ds-items-table.bizsol-col-expand th.bizsol-col-active .bizsol-col-resize,
+    body.bizsol-col-resizing #dsPage .ds-items-table.bizsol-col-expand .bizsol-col-resize {
+        background: rgba(255, 255, 255, 0.35);
+    }
+
+    #dsPage .ds-items-table tbody tr:nth-child(even) {
+        background: #f8fafc;
+    }
+
+    #dsPage .ds-items-table tbody tr:hover {
+        background: rgba(102, 126, 234, 0.07);
+    }
+
+    #dsPage .ds-items-table td {
+        padding: 8px 12px;
+        border-bottom: 1px solid #eef2ff;
+        vertical-align: middle;
+    }
+
+    #dsPage .ds-items-table tfoot tr.ds-monthly-total-row td {
+        font-weight: 700;
+        background: #eef2ff;
+        border-top: 2px solid #4f46e5;
+    }
+
+    #dsPage .ds-items-table .ds-qty {
+        max-width: 120px;
+        margin-left: auto;
+        min-height: 36px;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1.5px solid #e2e8f0;
+        font-size: 13px;
+    }
+
+  /* List panel (same URL — shown first) */
+    #dsListPanel.ds-list-page {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        padding: 0 6px 24px;
+        box-sizing: border-box;
+    }
+    #dsListPanel .ds-list-card {
+        background: #fff; border-radius: 16px; border: 1px solid #e5e7f0;
+        box-shadow: 0 4px 24px rgba(99,102,241,0.09); overflow: hidden;
+    }
+    #dsListPanel .ds-list-card-header {
+        background: linear-gradient(130deg, #5b5ef4 0%, #8b5cf6 55%, #a855f7 100%);
+        padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    #dsListPanel .ds-list-header-left { display: flex; align-items: center; gap: 14px; }
+    #dsListPanel .ds-list-header-icon {
+        width: 46px; height: 46px; border-radius: 13px; background: rgba(255,255,255,0.2);
+        display: flex; align-items: center; justify-content: center; color: #fff; font-size: 20px;
+    }
+    #dsListPanel .ds-list-header-title { color: #fff; font-size: 18px; font-weight: 700; }
+    #dsListPanel .ds-list-btn-new {
+        display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; border-radius: 999px;
+        border: 2px solid rgba(255,255,255,0.48); background: rgba(255,255,255,0.14); color: #fff;
+        font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    #dsListPanel .ds-list-card-body { padding: 18px 20px 26px; }
+    #dsListPanel .ds-list-table-wrap {
+        border-radius: 12px; border: 1px solid #e4e7f0; overflow: auto; height: 388px; background: #fff;
+    }
+    #dsListPanel .ds-list-table-wrap thead th {
+        position: sticky; top: 0; z-index: 10;
+        background: linear-gradient(90deg, #6f5bf5 0%, #7c6ef7 100%) !important;
+        color: #fff !important; font-size: 11.5px !important; font-weight: 700 !important;
+        padding: 5px 14px !important;
+    }
+    #dsListPanel .ds-list-table-wrap td { padding: 5px 10px !important; font-size: 13px; border-bottom: 1px solid #f0f2f9; }
+    #DeliveryScheduleListGrid th:first-child,
+    #DeliveryScheduleListGrid td:first-child { width: 52px !important; text-align: center !important; }
+    #DeliveryScheduleListGrid tbody tr:nth-child(even) { background: #f8f9ff; }
+    .ds-list-btn-view, .ds-list-btn-edit, .ds-list-btn-delete, .ds-list-btn-verify, .ds-list-btn-preview, .ds-list-btn-print {
+        display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px;
+        border-radius: 6px; border: none; cursor: pointer; font-size: 11px; margin-right: 2px;
+    }
+    .ds-list-btn-view { background: #ecfeff; color: #0891b2; }
+    .ds-list-btn-preview { background: #fff7ed; color: #c2410c; }
+    .ds-list-btn-print { background: #f1f5f9; color: #0f172a; }
+    .ds-list-btn-edit { background: #eef2ff; color: #5b5ef4; }
+    .ds-list-btn-delete { background: #fef2f2; color: #ef4444; }
+    .ds-list-btn-verify { background: #f1f5f9; color: #1f2937; padding: 0; line-height: 1; }
+    .ds-list-btn-verify:hover { background: #eef2ff; }
+    .ds-list-btn-verify i { font-size: 15px; }
+    .ds-list-btn-verified-mark { cursor: default; background: transparent; color: #16a34a; pointer-events: none; }
+    .ds-list-btn-verified-mark i { font-size: 16px; }
+
+    #DeliveryScheduleListGrid.fixed-width-table {
+        width: max-content;
+        min-width: 100%;
+        table-layout: auto;
+    }
+
+    #dsListPanel .ds-list-table-wrap.ds-list-scroll-x {
+        overflow-x: auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    @@media (max-width: 767.98px) {
+        #dsListPanel.ds-list-page { padding: 0 4px calc(var(--erp-mobile-nav-height, 56px) + 12px); }
+        #dsListPanel .ds-list-card-body { padding: 10px 8px 16px; }
+        #dsListPanel .ds-list-card-header {
+            padding: 10px 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        #dsListPanel .ds-list-header-left { gap: 10px; min-width: 0; flex: 1 1 auto; }
+        #dsListPanel .ds-list-header-icon { width: 38px; height: 38px; font-size: 16px; flex-shrink: 0; }
+        #dsListPanel .ds-list-header-title {
+            font-size: 14px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+        #dsListPanel .ds-list-btn-new { padding: 8px 14px; font-size: 12px; flex-shrink: 0; }
+        #dsListPanel .ds-list-table-wrap {
+            height: auto;
+            max-height: min(58vh, 480px);
+            border-radius: 10px;
+        }
+        #DeliveryScheduleListGrid { min-width: 900px; }
+        #DeliveryScheduleListGrid th,
+        #DeliveryScheduleListGrid td {
+            white-space: nowrap;
+            padding: 7px 9px !important;
+            font-size: 11.5px !important;
+        }
+        #DeliveryScheduleListGrid.ds-list-grid-buyer th:nth-child(4),
+        #DeliveryScheduleListGrid.ds-list-grid-buyer td:nth-child(4) {
+            min-width: 120px;
+            max-width: 160px;
+            white-space: normal;
+            line-height: 1.25;
+        }
+        #DeliveryScheduleListGrid th:last-child,
+        #DeliveryScheduleListGrid td:last-child {
+            position: sticky;
+            right: 0;
+            z-index: 4;
+            box-shadow: -6px 0 10px rgba(15, 23, 42, 0.08);
+        }
+        #DeliveryScheduleListGrid thead th:last-child {
+            z-index: 12;
+            background: linear-gradient(90deg, #6f5bf5 0%, #7c6ef7 100%) !important;
+        }
+        #DeliveryScheduleListGrid tbody td:last-child { background: #fff; }
+        #DeliveryScheduleListGrid tbody tr:nth-child(even) td:last-child { background: #f8f9ff; }
+        .ds-list-btn-view, .ds-list-btn-edit, .ds-list-btn-delete, .ds-list-btn-verify,
+        .ds-list-btn-preview, .ds-list-btn-print {
+            width: 30px;
+            height: 30px;
+            font-size: 12px;
+            margin-right: 3px;
+        }
+        #global-search-wrap-DeliveryScheduleListGrid input {
+            font-size: 16px;
+        }
+        #dsPage .ds-ci-po-list-header { padding: 12px 14px; }
+        #dsPage .ds-ci-entry-title { font-size: 0.95rem; }
+        #dsPage .btn-ds-save, #dsPage .ds-ci-po-back-btn { padding: 8px 14px; font-size: 0.8rem; }
+    }
+
+    #dsPage.ds-readonly .form-control,
+    #dsPage.ds-readonly .form-select,
+    #dsPage.ds-readonly .ds-qty { background: #f3f4f6 !important; color: #6b7280 !important; pointer-events: none; }
+    #dsPage.ds-readonly .select2-container { pointer-events: none; opacity: 0.92; }
+
+    /* Delete confirm — same pattern as Asset Type Master (im-delete-*) */
+    #dsDeleteConfirmBackdrop.im-backdrop {
+        position: fixed; inset: 0; background: rgba(8,12,36,0.54); backdrop-filter: blur(5px);
+        display: none; align-items: center; justify-content: center; z-index: 1060; padding: 24px 16px; overflow-y: auto;
+    }
+    #dsDeleteConfirmBackdrop.im-backdrop.show { display: flex !important; }
+    #dsDeleteConfirmBackdrop .im-delete-modal {
+        width: 370px; max-width: calc(100vw - 20px); background: #fff; border-radius: 18px;
+        box-shadow: 0 20px 56px rgba(8,12,36,0.24); text-align: center; padding: 32px 24px 24px;
+        animation: ds-im-up 0.24s cubic-bezier(0.34,1.46,0.64,1);
+    }
+    @@keyframes ds-im-up { from { transform: translateY(22px) scale(0.97); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+    #dsDeleteConfirmBackdrop .im-delete-icon-wrap {
+        width: 62px; height: 62px; border-radius: 50%;
+        background: linear-gradient(135deg, #fef2f2, #fee2e2);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 26px; color: #ef4444; margin: 0 auto 14px;
+        box-shadow: 0 5px 16px rgba(239,68,68,0.16);
+    }
+    #dsDeleteConfirmBackdrop .im-delete-title { font-size: 17px; font-weight: 700; color: #111827; margin-bottom: 7px; }
+    #dsDeleteConfirmBackdrop .im-delete-text { font-size: 13px; color: #6b7280; line-height: 1.5; margin-bottom: 22px; }
+    #dsDeleteConfirmBackdrop .im-delete-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    #dsDeleteConfirmBackdrop .im-delete-reason { margin: 0 0 18px; text-align: left; }
+    #dsDeleteConfirmBackdrop .im-delete-reason-label {
+        display: flex; align-items: center; gap: 6px;
+        font-size: 11px; font-weight: 700; color: #4b5563;
+        letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px;
+    }
+    #dsDeleteConfirmBackdrop .im-required { color: #ef4444; margin-left: 2px; }
+    #dsDeleteConfirmBackdrop .im-delete-reason-input {
+        width: 100%; padding: 9px 12px; border-radius: 9px; border: 1.5px solid #dde0ee;
+        font-size: 13px; color: #111827; background: #f8f9fc; outline: none;
+        transition: border-color 0.13s, box-shadow 0.13s;
+    }
+    #dsDeleteConfirmBackdrop .im-delete-reason-input:focus {
+        border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.10); background: #fff;
+    }
+    #dsDeleteConfirmBackdrop .im-delete-reason-input::placeholder { color: #9ca3af; }
+    #dsDeleteConfirmBackdrop .im-btn-cancel {
+        padding: 8px 20px; border-radius: 999px; border: 1.5px solid #d4d7e8; background: #fff; color: #374151;
+        font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    #dsDeleteConfirmBackdrop .im-btn-confirm-delete {
+        padding: 9px 22px; border-radius: 999px; border: none;
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+        box-shadow: 0 5px 16px rgba(239,68,68,0.32); transition: all 0.14s;
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    #dsDeleteConfirmBackdrop .im-btn-confirm-delete:hover { box-shadow: 0 7px 22px rgba(239,68,68,0.48); transform: translateY(-1px); }
+
+    /* Verify confirm — same layout as delete (im-delete-*), green accent */
+    #dsVerifyConfirmBackdrop.im-backdrop {
+        position: fixed; inset: 0; background: rgba(8,12,36,0.54); backdrop-filter: blur(5px);
+        display: none; align-items: center; justify-content: center; z-index: 1060; padding: 24px 16px; overflow-y: auto;
+    }
+    #dsVerifyConfirmBackdrop.im-backdrop.show { display: flex !important; }
+    #dsVerifyConfirmBackdrop .im-delete-modal {
+        width: 370px; max-width: calc(100vw - 20px); background: #fff; border-radius: 18px;
+        box-shadow: 0 20px 56px rgba(8,12,36,0.24); text-align: center; padding: 32px 24px 24px;
+        animation: ds-im-up 0.24s cubic-bezier(0.34,1.46,0.64,1);
+    }
+    #dsVerifyConfirmBackdrop .im-delete-icon-wrap {
+        width: 62px; height: 62px; border-radius: 50%;
+        background: linear-gradient(135deg, #dcfce7, #bbf7d0);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 26px; color: #16a34a; margin: 0 auto 14px;
+        box-shadow: 0 5px 16px rgba(34,197,94,0.18);
+    }
+    #dsVerifyConfirmBackdrop .im-delete-title { font-size: 17px; font-weight: 700; color: #111827; margin-bottom: 7px; }
+    #dsVerifyConfirmBackdrop .im-delete-text { font-size: 13px; color: #6b7280; line-height: 1.5; margin-bottom: 22px; }
+    #dsVerifyConfirmBackdrop .im-delete-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    #dsVerifyConfirmBackdrop .im-btn-cancel {
+        padding: 8px 20px; border-radius: 999px; border: 1.5px solid #d4d7e8; background: #fff; color: #374151;
+        font-size: 13px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    #dsVerifyConfirmBackdrop .im-btn-confirm-verify {
+        padding: 9px 22px; border-radius: 999px; border: none;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+        box-shadow: 0 5px 16px rgba(34,197,94,0.32); transition: all 0.14s;
+        display: inline-flex; align-items: center; gap: 6px;
+    }
+    #dsVerifyConfirmBackdrop .im-btn-confirm-verify:hover { box-shadow: 0 7px 22px rgba(34,197,94,0.48); transform: translateY(-1px); }
+
+    #dsPreviewBackdrop.ds-preview-backdrop {
+        position: fixed; inset: 0; z-index: 1070; display: none; padding: 0; margin: 0;
+    }
+    #dsPreviewBackdrop.ds-preview-backdrop.show { display: flex; }
+    .ds-preview-dialog__backdrop {
+        position: fixed; inset: 0; background: rgba(15, 23, 42, 0.65); z-index: 0;
+    }
+    .ds-preview-dialog {
+        position: relative; z-index: 1; width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+        background: #e5e7eb; display: flex; flex-direction: column; overflow: hidden;
+    }
+    .ds-preview-toolbar {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        padding: 10px 14px; border-bottom: 1px solid #e2e8f0; background: #fff;
+        flex-shrink: 0; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+    }
+    .ds-preview-toolbar-title { margin: 0; font-size: 14px; font-weight: 700; color: #1e293b; }
+    .ds-preview-toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ds-preview-toolbar button {
+        border-radius: 8px; border: 1px solid #d1d5db; background: #fff; padding: 6px 14px; cursor: pointer; font-size: 13px;
+    }
+    .ds-preview-toolbar button.primary { background: #5b5ef4; color: #fff; border-color: #5b5ef4; }
+    #dsPreviewFrame.ds-preview-frame {
+        flex: 1; width: 100%; min-height: 0; border: 0; background: #e5e7eb;
+    }
+    body.ds-preview-open { overflow: hidden !important; }
+    .ds-btn-print-preview, .ds-btn-print {
+        display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 6px 12px; font-size: 13px;
+        border: 1px solid transparent; cursor: pointer;
+    }
+    .ds-btn-print-preview { background: #475569; color: #fff; border-color: #334155; }
+    .ds-btn-print-preview:hover { background: #334155; color: #fff; }
+    .ds-btn-print { background: #0f172a; color: #fff; }
+    .ds-btn-print:hover { background: #020617; color: #fff; }
+    .ds-vds-print-sheet { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #111; }
+    .ds-vds-header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 16px; }
+    .ds-vds-header-left { text-align: left; flex: 0 0 42%; }
+    .ds-vds-header-right { text-align: right; flex: 1; }
+    .ds-vds-gstin { font-weight: 700; }
+    .ds-vds-company-title { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
+    .ds-vds-company-name { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
+    .ds-vds-title { text-align: center; text-decoration: underline; margin: 12px 0; font-size: 15px; }
+    .ds-vds-meta, .ds-vds-grid { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+    .ds-vds-meta td, .ds-vds-grid th, .ds-vds-grid td { border: 1px solid #333; padding: 4px 6px; vertical-align: top; }
+    .ds-vds-meta .lbl { font-weight: 700; width: 22%; }
+    .ds-vds-grid th { font-weight: 700; text-align: center; background: #f3f3f3; font-size: 11px; }
+    .ds-vds-grid .r { text-align: right; }
+    .ds-vds-grid .c { text-align: center; }
+    .ds-vds-static-line { text-align: center; margin: 10px 0; }
+    .ds-vds-for-co { text-align: right; font-weight: 700; margin-top: 24px; }
+    .ds-vds-sigs { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 48px; font-size: 11px; gap: 12px; }
+    .ds-vds-sig-col { display: flex; flex-direction: column; align-items: flex-start; }
+    .ds-vds-sig-name { font-size: 12px; font-weight: 700; margin: 0 0 32px 0; min-height: 1em; }
+    .ds-vds-instructions { margin: 6px 0 0 18px; padding: 0; }
+    .ds-vds-muted { color: #6b7280; }
+    .ds-vds-grid-monthly th { font-size: 10px; white-space: nowrap; }
+    .ds-vds-total-row td { border-top: 2px solid #333; }
+</style>
+
+<div id="dsListPanel" class="ds-list-page">
+    <span id="ERPHeading" style="display:none"></span>
+    <div class="ds-list-card">
+        <div class="ds-list-card-header">
+            <div class="ds-list-header-left">
+                <div class="ds-list-header-icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></div>
+                <div class="ds-list-header-title" id="dsListHeaderTitle">Delivery Schedule</div>
+            </div>
+            <button type="button" id="btnDsListNew" class="ds-list-btn-new" title="Create new entry">
+                <i class="fas fa-plus" aria-hidden="true"></i><span>New</span>
+            </button>
+        </div>
+        <div class="ds-list-card-body">
+            <div id="tblDeliveryScheduleList">
+                <div class="ds-list-table-wrap table-wrapper ds-list-scroll-x">
+                    <table id="DeliveryScheduleListGrid" class="fixed-width-table bizsol-col-expand" data-col-expand="true" style="width:100%;border-collapse:collapse;font-size:13px;">
+                        <thead id="DeliveryScheduleList-header"></thead>
+                        <tbody id="DeliveryScheduleList-body"></tbody>
+                    </table>
+                </div>
+                <div class="paginator" id="paginator-DeliveryScheduleListGrid"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="dsEntryPanel" style="display:none;">
+<div id="dsPage" class="ds-page" data-schedule-mode="">
+    <input type="hidden" id="hfScheduleMode" value="" />
+    <input type="hidden" id="hfMasterCode" value="0" />
+
+    <div class="ds-ci-po-list-header">
+        <div class="ds-ci-po-header-top">
+            <div>
+                <h5 class="ds-ci-entry-title" id="dsFormTitle">Delivery Schedule</h5>
+                <small class="ds-ci-entry-sub" id="dsFormSub">Buyer PO delivery schedule entry</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button type="button" class="ds-ci-po-back-btn" id="btnDsBack" title="Back to list">
+                    <i class="fas fa-arrow-left"></i> Back
+                </button>
+                <button type="button" class="btn-ds-new-header" id="btnDsNew" title="Clear form">
+                    <i class="fa fa-rotate-left"></i> New
+                </button>
+                <button type="button" class="ds-btn-print-preview" id="btnDsPrintPreview" style="display:none;" title="Print Preview">
+                    <i class="fas fa-magnifying-glass-plus"></i> Preview
+                </button>
+                <button type="button" class="ds-btn-print" id="btnDsPrint" style="display:none;" title="Print">
+                    <i class="fas fa-print"></i> Print
+                </button>
+                <button type="button" class="btn-ds-save" id="btnDsSave">
+                    <i class="fas fa-check"></i> Save
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="ds-ci-po-step-card box_border">
+        <div class="ds-section-title"><i class="fas fa-file-alt"></i> Schedule details</div>
+        <div class="row g-3" id="dsScheduleRowPrimary">
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsEntryNoCol">
+                <label for="txtEntryNo">Entry No <span class="text-danger">*</span></label>
+                <input type="text" id="txtEntryNo" class="form-control box_border" placeholder="Auto-Generated" disabled />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsEntryDateCol">
+                <label for="txtEntryDate">Entry Date <span class="text-danger">*</span></label>
+                <input type="date" id="txtEntryDate" class="form-control box_border" />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsBuyerPoNoCol" style="display:none;">
+                <label for="txtBuyerPoNo">Buyer PO No</label>
+                <input type="text" id="txtBuyerPoNo" class="form-control box_border" disabled />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsBuyerPoDateCol" style="display:none;">
+                <label for="txtBuyerPoDate">Buyer PO Date</label>
+                <input type="date" id="txtBuyerPoDate" class="form-control box_border" disabled />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsVendorCol" style="display:none;">
+                <label for="txtDsVendorLookup">Vendor <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsVendorLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
+                <select id="ddlVendor" class="form-select box_border">
+                    <option value="">-- Select vendor --</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsPoDateCol" style="display:none;">
+                <label for="txtPoDate">PO Date</label>
+                <input type="date" id="txtPoDate" class="form-control box_border" disabled />
+            </div>
+        </div>
+        <div class="row g-3 align-items-end" id="dsScheduleRowSecondary">
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsOrderNoCol">
+                <label for="txtDsOrderLookup" id="lblPartyOrder">Order No <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsOrderLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
+                <select id="ddlPendingOrderNo" class="form-select box_border"></select>
+                <p class="ds-hint" id="dsPartyHint"></p>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsOrderDateCol" style="display:none;">
+                <label for="txtOrderDate">Order Date</label>
+                <input type="date" id="txtOrderDate" class="form-control box_border" disabled />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsClientCol">
+                <label for="txtDsClientLookup">Client <span class="text-danger">*</span></label>
+                <input type="text" id="txtDsClientLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
+                <select id="ddlClient" class="form-select box_border">
+                    <option value="">-- Select client --</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsScheduleTypeCol">
+                <label for="ddlScheduleType">Schedule Type <span class="text-danger">*</span></label>
+                <select id="ddlScheduleType" class="form-select box_border">
+                    <option value="">-- Select --</option>
+                    <option value="Monthly">Monthly</option>
+                    <option value="Period Wise">Period Wise</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg ds-schedule-extra" id="dsScheduleMonthlyCol" style="display:none;">
+                <label for="txtDeliveryMonth">Month &amp; Year</label>
+                <input type="month" id="txtDeliveryMonth" class="form-control box_border" />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg ds-schedule-extra" id="dsSchedulePeriodFromCol" style="display:none;">
+                <label for="txtDeliveryFrom">Delivery From</label>
+                <input type="date" id="txtDeliveryFrom" class="form-control box_border" />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3 ds-fg ds-schedule-extra" id="dsSchedulePeriodToCol" style="display:none;">
+                <label for="txtDeliveryTo">Delivery To</label>
+                <input type="date" id="txtDeliveryTo" class="form-control box_border" />
+            </div>
+        </div>
+
+        <div id="dsOrderLinesBlock">
+        <div class="ds-section-title mt-3"><i class="fas fa-list-ul"></i> Order lines</div>
+        <div class="ds-table-wrap">
+            <table class="ds-items-table fixed-width-table bizsol-col-expand" id="tblDsItems" data-col-expand="true">
+                <thead id="theadDsItems">
+                    <tr></tr>
+                </thead>
+                <tbody id="tbodyDsItems">
+                    <tr class="ds-item-placeholder">
+                        <td colspan="8" class="text-center text-muted py-4">Select client and order to load item lines.</td>
+                    </tr>
+                </tbody>
+                <tfoot id="tfootDsItems" style="display:none;"></tfoot>
+            </table>
+        </div>
+        </div>
+    </div>
+</div>
+</div>
+
+<div id="dsDeleteConfirmBackdrop" class="im-backdrop" role="dialog" aria-modal="true" aria-labelledby="dsDeleteTitle">
+    <div class="im-delete-modal">
+        <div class="im-delete-icon-wrap">
+            <i class="fas fa-trash-can" aria-hidden="true"></i>
+        </div>
+        <div class="im-delete-title" id="dsDeleteTitle">Delete this delivery schedule entry?</div>
+        <div class="im-delete-text">
+            This action cannot be undone.<br />All lines for this entry will be removed.
+        </div>
+        <div class="im-delete-reason">
+            <label class="im-delete-reason-label" for="dsReasonForDeleteInput">
+                <i class="fas fa-comment-dots" aria-hidden="true"></i> Reason for Delete <span class="im-required">*</span>
+            </label>
+            <input type="text" id="dsReasonForDeleteInput" class="im-delete-reason-input"
+                   placeholder="Enter reason for deletion…" autocomplete="off" maxlength="500" />
+        </div>
+        <div class="im-delete-actions">
+            <button type="button" class="im-btn-cancel" id="dsBtnCancelDelete">
+                <i class="fas fa-times" aria-hidden="true"></i> Cancel
+            </button>
+            <button type="button" class="im-btn-confirm-delete" id="dsBtnConfirmDelete">
+                <i class="fas fa-trash-can" aria-hidden="true"></i> Yes, Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<div id="dsPreviewBackdrop" class="ds-preview-backdrop" role="dialog" aria-modal="true" aria-labelledby="dsPreviewTitle">
+    <div class="ds-preview-dialog__backdrop"></div>
+    <div class="ds-preview-dialog">
+        <div class="ds-preview-toolbar no-print">
+            <p class="ds-preview-toolbar-title" id="dsPreviewTitle">Vendor Delivery Schedule Preview</p>
+            <div class="ds-preview-toolbar-actions">
+                <button type="button" id="dsBtnPreviewPrint" class="primary"><i class="fas fa-print"></i> Print</button>
+                <button type="button" id="dsBtnPreviewClose"><i class="fas fa-times"></i> Close</button>
+            </div>
+        </div>
+        <iframe id="dsPreviewFrame" class="ds-preview-frame" title="Vendor Delivery Schedule Preview"></iframe>
+    </div>
+</div>
+
+<div id="dsVerifyConfirmBackdrop" class="im-backdrop" role="dialog" aria-modal="true" aria-labelledby="dsVerifyTitle">
+    <div class="im-delete-modal">
+        <div class="im-delete-icon-wrap">
+            <i class="far fa-circle-check" aria-hidden="true"></i>
+        </div>
+        <div class="im-delete-title" id="dsVerifyTitle">Verify this delivery schedule entry?</div>
+        <div class="im-delete-text">
+            This will mark all lines for this entry as verified.
+        </div>
+        <div class="im-delete-actions">
+            <button type="button" class="im-btn-cancel" id="dsBtnCancelVerify">
+                <i class="fas fa-times" aria-hidden="true"></i> Cancel
+            </button>
+            <button type="button" class="im-btn-confirm-verify" id="dsBtnConfirmVerify">
+                <i class="fas fa-check" aria-hidden="true"></i> Yes, Verify
+            </button>
+        </div>
+    </div>
+</div>
