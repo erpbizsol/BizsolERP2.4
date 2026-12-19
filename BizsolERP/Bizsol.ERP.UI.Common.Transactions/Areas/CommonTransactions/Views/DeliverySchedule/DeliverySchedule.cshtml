@@ -6,7 +6,7 @@
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v111"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v135"></script>
 
 <style>
     #dsPage.ds-page {
@@ -412,6 +412,25 @@
     #dsPage.ds-readonly .ds-qty { background: #f3f4f6 !important; color: #6b7280 !important; pointer-events: none; }
     #dsPage.ds-readonly .select2-container { pointer-events: none; opacity: 0.92; }
 
+    /* Edit: header locked; order lines — qty inputs only */
+    #dsPage.ds-edit-qty-only #dsEntryPanel .form-control:not(.ds-qty),
+    #dsPage.ds-edit-qty-only #dsEntryPanel .form-select,
+    #dsPage.ds-edit-qty-only #dsEntryPanel .ds-party-lookup {
+        background: #f3f4f6 !important;
+        color: #6b7280 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only #dsOrderLinesBlock .form-select {
+        background: #f3f4f6 !important;
+        color: #6b7280 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only #dsOrderLinesBlock input:not(.ds-qty) {
+        background: #f3f4f6 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only .select2-container { pointer-events: none; opacity: 0.92; }
+
     /* Delete confirm — same pattern as Asset Type Master (im-delete-*) */
     #dsDeleteConfirmBackdrop.im-backdrop {
         position: fixed; inset: 0; background: rgba(8,12,36,0.54); backdrop-filter: blur(5px);
@@ -535,6 +554,8 @@
     .ds-vds-header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 16px; }
     .ds-vds-header-left { text-align: left; flex: 0 0 42%; }
     .ds-vds-header-right { text-align: right; flex: 1; }
+    .ds-vds-logo-wrap { margin: 0 0 6px 0; }
+    .ds-vds-logo { display: block; max-width: 92px; max-height: 76px; width: auto; height: auto; object-fit: contain; }
     .ds-vds-gstin { font-weight: 700; }
     .ds-vds-company-title { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
     .ds-vds-company-name { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
@@ -741,6 +762,7 @@
             <p class="ds-preview-toolbar-title" id="dsPreviewTitle">Vendor Delivery Schedule Preview</p>
             <div class="ds-preview-toolbar-actions">
                 <button type="button" id="dsBtnPreviewPrint" class="primary"><i class="fas fa-print"></i> Print</button>
+                <button type="button" id="dsBtnPreviewDownload"><i class="fas fa-download"></i> Download</button>
                 <button type="button" id="dsBtnPreviewClose"><i class="fas fa-times"></i> Close</button>
             </div>
         </div>
