@@ -3,16 +3,18 @@ import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuSer
 import { LoanMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/LoanMasterService.js';
 import { AttachmentControlService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_AttachmentControlService.js';
 
-var authKeyData = JSON.parse(sessionStorage.getItem('authKey') || '{}');
 var G_LM_ModuleName = 'Loan Master';
 var G_LM_SourceRows = [];
 var G_LM_DetailMode = 'list';
 var G_LM_LedgerRows = [];
 var G_LM_EMIRows = [];
 var G_LM_SavedROI = null;
+var G_LM_OriginalLoanDate = '';
+var G_LM_OriginalSanctionDate = '';
+var G_LM_EmiCalculated = false;
 var LM_ATTACH_MASTER = 'LoanMaster';
-var LM_ATTACH_TERM = 'LoanTermSetup';
-var LM_ATTACH_CC = 'LoanCashCreditDetails';
+var LM_MAX_LOAN_AMOUNT = 100000000;
+var LM_MAX_LOAN_MONTHS = 600;
 
 function getFinancialYear() {
     return BizSolHelperFunction.getFinancialYear();
@@ -133,8 +135,49 @@ function frequencyMonths(freq) {
         default: return 1;
     }
 }
+function periodUnitLabel(freq) {
+    switch (String(freq || '')) {
+        case 'Quarterly': return 'Quarters';
+        case 'Half-yearly': return 'Half-years';
+        case 'Yearly': return 'Years';
+        default: return 'Months';
+    }
+}
 function periodFraction(freq) {
     return frequencyMonths(freq) / 12;
+}
+function loanPeriodUnits() {
+    return parseInt($('#txtLoanPeriod').val() || '0', 10) || 0;
+}
+function loanPeriodMonths() {
+    return loanPeriodUnits() * frequencyMonths($('#ddlRepaymentFrequency').val());
+}
+function repaymentCount() {
+    var units = loanPeriodUnits();
+    return units > 0 ? units : 0;
+}
+function refreshPeriodLabels() {
+    var freq = ($('#ddlRepaymentFrequency').val() || '').toString();
+    var unit = periodUnitLabel(freq);
+    $('#lblLoanPeriod').html('Loan Period (' + unit + ') <span class="text-danger">*</span>');
+    var n = repaymentCount();
+    $('#txtRepaymentPeriod').val(n > 0 ? (n + ' ' + (freq || 'instalments')) : '');
+}
+function isDateOnOrBeforeToday(iso) {
+    return !!iso && iso <= todayIso();
+}
+function applyDateCaps() {
+    var today = todayIso();
+    $('#txtLoanDate, #txtSanctionDate').attr('max', today);
+}
+function lockPastDate($input, originalIso) {
+    var today = todayIso();
+    $input.attr('max', today);
+    if (G_LM_DetailMode === 'edit' && originalIso && originalIso < today) {
+        $input.val(originalIso).prop('readonly', true);
+    } else if (G_LM_DetailMode !== 'view') {
+        $input.prop('readonly', false);
+    }
 }
 function showModal(id) {
     try {
@@ -225,7 +268,7 @@ function matchSelectOption($sel, val) {
 function showValidationToasts(messages) {
     if (!messages || !messages.length) return;
     if (typeof toastr === 'undefined') return;
-    messages.forEach(function (msg) {
+    messages.slice().reverse().forEach(function (msg) {
         if (msg) toastr.warning(msg);
     });
 }
@@ -285,12 +328,14 @@ function applyHeaderVisibility() {
 function renderEmiGrid() {
     var $tb = $('#tblEMISchedule tbody');
     if (!$tb.length) return;
+    var rows = G_LM_EMIRows || [];
+    var show = rows.length > 0 && (G_LM_DetailMode === 'view' || G_LM_EmiCalculated);
+    var $wrap = $('#emiScheduleWrap');
+    if (!$wrap.length) $wrap = $('#tblEMISchedule').closest('.lm-grid-wrap');
+    $wrap.toggle(show);
     $tb.empty();
-    if (!(G_LM_EMIRows || []).length) {
-        $tb.html('<tr><td colspan="7" style="text-align:center;padding:16px;color:#64748b;">No instalments. Enter Term Loan details and recalculate.</td></tr>');
-        return;
-    }
-    G_LM_EMIRows.forEach(function (r) {
+    if (!show) return;
+    rows.forEach(function (r) {
         $tb.append(
             '<tr>' +
             '<td>' + esc(r.InstalmentNo) + '</td>' +
@@ -305,57 +350,71 @@ function renderEmiGrid() {
     });
 }
 
-function buildEmiSchedule(options) {
-    options = options || {};
-    var preserveBeforeEffective = options.preserveBeforeEffective === true;
+function clearInvalidMarks() {
+    $('#loanDetailPanel .is-invalid').removeClass('is-invalid');
+    $('#loanDetailPanel .select2-selection.is-invalid').removeClass('is-invalid');
+}
+
+function focusInvalidField(fieldId) {
+    if (!fieldId) return;
+    var $first = $('#' + fieldId);
+    if (!$first.length) return;
+    $first.addClass('is-invalid');
+    if ($first.data('select2')) {
+        $first.next('.select2-container').find('.select2-selection').addClass('is-invalid');
+        try { $first.select2('open'); } catch (e) { $first.focus(); }
+    } else {
+        $first.trigger('focus');
+    }
+}
+
+function buildEmiSchedule() {
     var amount = parseAmtText($('#txtLoanAmount').val());
-    var months = parseInt($('#txtLoanPeriod').val() || '0', 10) || 0;
+    var n = repaymentCount();
     var emi = parseAmtText($('#txtEMIAmount').val());
     var freq = ($('#ddlRepaymentFrequency').val() || '').toString();
     var sanction = $('#txtSanctionDate').val() || '';
     var roi = parseRoiText($('#txtROI').val());
-    var effective = toIsoDate($('#txtROIEffectiveDate').val() || sanction);
-    if (!(amount > 0) || !(months > 0) || !(emi > 0) || !freq || !sanction || !(roi > 0)) {
-        if (!(G_LM_EMIRows || []).length) renderEmiGrid();
-        return { ok: false, error: '' };
+    if (!(amount > 0) || !(n > 0) || !(emi > 0) || !freq || !sanction || !(roi > 0)) {
+        return { ok: false, error: '', rows: [] };
     }
     var step = frequencyMonths(freq);
-    var n = Math.max(1, Math.ceil(months / step));
-    var frac = periodFraction(freq);
+    var rate = roi / 100 * periodFraction(freq);
     var opening = amount;
     var rows = [];
-    var previous = (G_LM_EMIRows || []).slice();
+    var previous = G_LM_EMIRows || [];
     for (var i = 1; i <= n; i++) {
-        var due = addMonths(sanction, i * step);
-        var old = previous[i - 1] || null;
-        var keepPrior = preserveBeforeEffective && old && effective && due < effective;
-        if (keepPrior) {
-            rows.push({
-                Code: parseInt(old.Code, 10) || 0,
-                InstalmentNo: i,
-                DueDate: toIsoDate(old.DueDate) || due,
-                OpeningPrincipal: old.OpeningPrincipal,
-                EMIAmount: old.EMIAmount,
-                InterestAmount: old.InterestAmount,
-                PrincipalAmount: old.PrincipalAmount,
-                ClosingPrincipal: old.ClosingPrincipal,
-                AmountReceived: old.AmountReceived || 0
-            });
-            opening = Number(old.ClosingPrincipal) || 0;
-            continue;
+        var interest = round2(opening * rate);
+        var isLast = i === n;
+        var principal;
+        var pay;
+        if (!isLast) {
+            if (emi <= interest) {
+                return { ok: false, error: 'EMI Amount must be greater than the instalment interest.', rows: [] };
+            }
+            principal = round2(emi - interest);
+            if (principal >= opening) {
+                principal = opening;
+                pay = round2(principal + interest);
+            } else {
+                pay = emi;
+            }
+        } else {
+            principal = opening;
+            pay = round2(principal + interest);
+            if (pay > emi + 1) {
+                return { ok: false, error: 'EMI Amount is insufficient to repay the loan within the selected period.', rows: [] };
+            }
         }
-        var interest = round2(opening * roi / 100 * frac);
-        var principal = round2(emi - interest);
-        if (principal < 0) principal = 0;
-        if (principal > opening) principal = opening;
         var closing = round2(opening - principal);
         if (closing < 0) closing = 0;
+        var old = previous[i - 1] || null;
         rows.push({
             Code: old ? (parseInt(old.Code, 10) || 0) : 0,
             InstalmentNo: i,
-            DueDate: due,
+            DueDate: addMonths(sanction, i * step),
             OpeningPrincipal: opening,
-            EMIAmount: emi,
+            EMIAmount: pay,
             InterestAmount: interest,
             PrincipalAmount: principal,
             ClosingPrincipal: closing,
@@ -364,12 +423,35 @@ function buildEmiSchedule(options) {
         opening = closing;
         if (opening <= 0) break;
     }
-    G_LM_EMIRows = rows;
-    renderEmiGrid();
-    if (rows.length && rows[0].EMIAmount <= rows[0].InterestAmount) {
-        return { ok: false, error: 'EMI Amount must be greater than the first instalment interest.' };
+    if (opening > 0) {
+        return { ok: false, error: 'EMI Amount is insufficient to repay the loan within the selected period.', rows: [] };
     }
-    return { ok: true, error: '' };
+    return { ok: true, error: '', rows: rows };
+}
+
+function calculateEmiSchedule() {
+    var errors = validateBeforeSave(false);
+    if (errors.length) {
+        G_LM_EmiCalculated = false;
+        renderEmiGrid();
+        showValidationToasts(errors);
+        return;
+    }
+    var result = buildEmiSchedule();
+    if (!result.ok) {
+        G_LM_EmiCalculated = false;
+        renderEmiGrid();
+        if (result.error) {
+            showValidationToasts([result.error]);
+            focusInvalidField('txtEMIAmount');
+        }
+        return;
+    }
+    G_LM_EMIRows = result.rows;
+    G_LM_EmiCalculated = true;
+    refreshPeriodLabels();
+    renderEmiGrid();
+    if (typeof toastr !== 'undefined') toastr.success('Instalment schedule calculated.');
 }
 
 function setDetailFormMode(mode) {
@@ -383,8 +465,16 @@ function setDetailFormMode(mode) {
             if ($(this).data('select2')) $(this).prop('disabled', ro);
         });
     } catch (e) {}
-    $('#btnSaveLoan, #btnClearLoan, #btnRecalcEMI').toggle(!ro);
+    $('#btnSaveLoan, #btnClearLoan, #btnCalculateEMI').toggle(!ro);
     $('#btnPickRepaymentSchedule, #btnPickSanctionLetter').toggle(!ro);
+    var lockType = mode === 'edit' || mode === 'view';
+    $('#ddlLoanType').prop('disabled', lockType);
+    try {
+        if ($('#ddlLoanType').data('select2')) $('#ddlLoanType').prop('disabled', lockType);
+    } catch (e) {}
+    applyDateCaps();
+    lockPastDate($('#txtLoanDate'), G_LM_OriginalLoanDate);
+    lockPastDate($('#txtSanctionDate'), G_LM_OriginalSanctionDate);
 }
 
 function showListPanel() {
@@ -594,18 +684,23 @@ function inferLoanType(pack) {
 function populateForm(pack) {
     var h = pack.header || {};
     $('#hfLoanMaster_Code').val(pick(h, ['Code', 'code'], 0));
+    $('#hfLoanNo').val(pick(h, ['LoanNo', 'loanNo'], ''));
     bindLedgerDropdown(pick(h, ['AccountMaster_Code', 'accountMaster_Code', 'LedgerMaster_Code', 'ledgerMaster_Code'], ''));
     setSelectValue($('#ddlLenderNature'), pick(h, ['LenderNature', 'lenderNature'], ''));
     setSelectValue($('#ddlLoanTenure'), pick(h, ['LoanTenure', 'loanTenure'], ''));
     setSelectValue($('#ddlLoanType'), matchSelectOption($('#ddlLoanType'), inferLoanType(pack)));
-    $('#txtLoanDate').val(toIsoDate(pick(h, ['LoanDate', 'loanDate', 'EffectiveDate', 'effectiveDate'], '')));
+    G_LM_OriginalLoanDate = toIsoDate(pick(h, ['LoanDate', 'loanDate', 'EffectiveDate', 'effectiveDate'], ''));
+    $('#txtLoanDate').val(G_LM_OriginalLoanDate);
 
     var t = pack.term || {};
     $('#txtLoanAmount').val(t.LoanAmount != null || t.loanAmount != null ? fmtAmt(pickNum(t, ['LoanAmount', 'loanAmount'], 0)) : '');
-    $('#txtLoanPeriod').val(pick(t, ['LoanPeriod', 'loanPeriod', 'LoanPeriodMonths', 'loanPeriodMonths'], '') || '');
-    $('#txtSanctionDate').val(toIsoDate(pick(t, ['SanctionDate', 'sanctionDate'], '')));
-    $('#txtExpiryDate').val(toIsoDate(pick(t, ['ExpiryDate', 'expiryDate'], '')));
     $('#ddlRepaymentFrequency').val(pick(t, ['RepaymentFrequency', 'repaymentFrequency'], pick(h, ['RepaymentFrequency', 'repaymentFrequency'], '')));
+    var storedMonths = parseInt(pick(t, ['LoanPeriod', 'loanPeriod', 'LoanPeriodMonths', 'loanPeriodMonths'], 0), 10) || 0;
+    var unitMonths = frequencyMonths($('#ddlRepaymentFrequency').val());
+    $('#txtLoanPeriod').val(storedMonths > 0 && unitMonths > 0 ? Math.max(1, Math.round(storedMonths / unitMonths)) : '');
+    G_LM_OriginalSanctionDate = toIsoDate(pick(t, ['SanctionDate', 'sanctionDate'], ''));
+    $('#txtSanctionDate').val(G_LM_OriginalSanctionDate);
+    $('#txtExpiryDate').val(toIsoDate(pick(t, ['ExpiryDate', 'expiryDate'], '')));
     $('#txtEMIAmount').val(t.EMIAmount != null || t.emiAmount != null ? fmtAmt(pickNum(t, ['EMIAmount', 'emiAmount'], 0)) : '');
     var roiVal = pickNum(h, ['InterestRate', 'interestRate'], pickNum(t, ['InterestRate', 'interestRate'], null));
     $('#txtROI').val(roiVal != null && roiVal !== '' ? fmtRoi(roiVal) : '');
@@ -625,7 +720,7 @@ function populateForm(pack) {
             AmountReceived: pickNum(r, ['AmountReceived', 'amountReceived'], 0)
         };
     });
-    var runningOpen = pickNum(t, ['LoanAmount', 'loanAmount'], 0);
+    var runningOpen = pickNum(t, ['LoanAmount', 'loanAmount'], pickNum(h, ['LoanAmount', 'loanAmount'], 0));
     G_LM_EMIRows.forEach(function (row) {
         row.OpeningPrincipal = runningOpen;
         row.ClosingPrincipal = round2(runningOpen - (Number(row.PrincipalAmount) || 0));
@@ -639,13 +734,9 @@ function populateForm(pack) {
     $('#chkRenewed').prop('checked', isY(pick(cc, ['IsRenewed', 'isRenewed'], 'N')));
 
     applyHeaderVisibility();
-    if (G_LM_EMIRows.length) {
-        renderEmiGrid();
-    } else if (inferLoanType(pack) === 'Term Loan') {
-        buildEmiSchedule();
-    } else {
-        renderEmiGrid();
-    }
+    refreshPeriodLabels();
+    G_LM_EmiCalculated = (G_LM_DetailMode === 'view' || G_LM_DetailMode === 'edit') && G_LM_EMIRows.length > 0;
+    renderEmiGrid();
 }
 
 function loadEditRecord(code, mode) {
@@ -668,23 +759,31 @@ function loadEditRecord(code, mode) {
 
 function clearForm() {
     $('#hfLoanMaster_Code').val('0');
+    $('#hfLoanNo').val('');
     bindLedgerDropdown('');
     setSelectValue($('#ddlLedger'), '');
     setSelectValue($('#ddlLenderNature'), '');
     setSelectValue($('#ddlLoanTenure'), '');
     setSelectValue($('#ddlLoanType'), '');
     $('#ddlLoanType').trigger('change');
-    $('#txtLoanDate, #txtLoanAmount, #txtLoanPeriod, #txtSanctionDate, #txtExpiryDate, #txtEMIAmount, #txtROI, #txtROIEffectiveDate').val('');
+    $('#txtLoanDate, #txtLoanAmount, #txtLoanPeriod, #txtSanctionDate, #txtExpiryDate, #txtEMIAmount, #txtROI, #txtROIEffectiveDate, #txtRepaymentPeriod').val('');
     $('#ddlRepaymentFrequency').val('');
     $('#txtSanctionedLimit, #txtLimitValidFrom, #txtLimitValidTo').val('');
     $('#chkRenewed').prop('checked', false);
     G_LM_EMIRows = [];
     G_LM_SavedROI = null;
+    G_LM_OriginalLoanDate = '';
+    G_LM_OriginalSanctionDate = '';
+    G_LM_EmiCalculated = false;
+    $('#txtLoanDate, #txtSanctionDate').prop('readonly', false);
+    applyDateCaps();
     applyHeaderVisibility();
+    refreshPeriodLabels();
+    clearInvalidMarks();
     renderEmiGrid();
 }
 
-function validateBeforeSave() {
+function validateBeforeSave(requireSchedule) {
     var errors = [];
     var firstFieldId = '';
     function addError(fieldId, message) {
@@ -692,6 +791,7 @@ function validateBeforeSave() {
         errors.push(message);
         if (!firstFieldId) firstFieldId = fieldId;
     }
+    clearInvalidMarks();
 
     var ledger = selectedLedgerCode();
     if (!ledger) {
@@ -709,20 +809,29 @@ function validateBeforeSave() {
     if (type !== 'Term Loan' && type !== 'Cash Credit') {
         addError('ddlLoanType', 'Please select Term Loan or Cash Credit.');
     }
-    if (!$('#txtLoanDate').val()) {
+    var loanDate = $('#txtLoanDate').val();
+    if (!loanDate) {
         addError('txtLoanDate', nature === 'Unsecured' ? 'Effective Date is mandatory.' : 'Loan Date is mandatory.');
+    } else if (!isDateOnOrBeforeToday(loanDate)) {
+        addError('txtLoanDate', (nature === 'Unsecured' ? 'Effective Date' : 'Loan Date') + ' must be today or earlier.');
+    } else if (G_LM_DetailMode === 'edit' && G_LM_OriginalLoanDate && G_LM_OriginalLoanDate < todayIso() && loanDate !== G_LM_OriginalLoanDate) {
+        addError('txtLoanDate', 'A past ' + (nature === 'Unsecured' ? 'Effective Date' : 'Loan Date') + ' cannot be changed.');
     }
     if (type === 'Term Loan') {
-        if (!(parseAmtText($('#txtLoanAmount').val()) > 0)) {
+        var loanAmt = parseAmtText($('#txtLoanAmount').val());
+        if (!(loanAmt > 0)) {
             addError('txtLoanAmount', 'Loan Amount must be greater than 0.');
-        }
-        if (!(parseInt($('#txtLoanPeriod').val() || '0', 10) > 0)) {
-            addError('txtLoanPeriod', 'Loan Period must be greater than 0.');
+        } else if (loanAmt > LM_MAX_LOAN_AMOUNT) {
+            addError('txtLoanAmount', 'Loan Amount cannot exceed ₹10 crore.');
         }
         var san = $('#txtSanctionDate').val();
         var exp = $('#txtExpiryDate').val();
         if (!san) {
             addError('txtSanctionDate', 'Sanction Date is mandatory.');
+        } else if (!isDateOnOrBeforeToday(san)) {
+            addError('txtSanctionDate', 'Sanction Date must be today or earlier.');
+        } else if (G_LM_DetailMode === 'edit' && G_LM_OriginalSanctionDate && G_LM_OriginalSanctionDate < todayIso() && san !== G_LM_OriginalSanctionDate) {
+            addError('txtSanctionDate', 'A past Sanction Date cannot be changed.');
         }
         if (!exp) {
             addError('txtExpiryDate', 'Expiry Date is mandatory.');
@@ -733,22 +842,37 @@ function validateBeforeSave() {
         if (['Monthly', 'Quarterly', 'Half-yearly', 'Yearly'].indexOf(freq) < 0) {
             addError('ddlRepaymentFrequency', 'Select a repayment frequency.');
         }
+        if (!(loanPeriodUnits() > 0)) {
+            addError('txtLoanPeriod', 'Loan Period must be greater than 0.');
+        } else if (loanPeriodMonths() > LM_MAX_LOAN_MONTHS) {
+            addError('txtLoanPeriod', 'Loan Period cannot exceed 50 years.');
+        }
         if (!(parseAmtText($('#txtEMIAmount').val()) > 0)) {
             addError('txtEMIAmount', 'EMI Amount must be greater than 0.');
         }
-        if (!(parseRoiText($('#txtROI').val()) > 0)) {
+        var roi = parseRoiText($('#txtROI').val());
+        if (!(roi > 0)) {
             addError('txtROI', 'ROI % is required.');
+        } else if (roi > 100) {
+            addError('txtROI', 'ROI % cannot exceed 100%.');
         }
-        var emiCheck = buildEmiSchedule({
-            preserveBeforeEffective: !!(G_LM_EMIRows || []).length && !!$('#txtROIEffectiveDate').val()
-        });
-        if (emiCheck && emiCheck.error) {
-            addError('txtEMIAmount', emiCheck.error);
+        if (requireSchedule !== false) {
+            if (!G_LM_EmiCalculated || !(G_LM_EMIRows || []).length) {
+                addError('btnCalculateEMI', 'Click Calculate to generate the instalment schedule.');
+            } else {
+                var lastRow = G_LM_EMIRows[G_LM_EMIRows.length - 1];
+                if (lastRow && Number(lastRow.ClosingPrincipal) > 0) {
+                    addError('txtEMIAmount', 'EMI Amount is insufficient to repay the loan within the selected period.');
+                }
+            }
         }
     }
     if (type === 'Cash Credit') {
-        if (!(parseAmtText($('#txtSanctionedLimit').val()) > 0)) {
+        var ccAmt = parseAmtText($('#txtSanctionedLimit').val());
+        if (!(ccAmt > 0)) {
             addError('txtSanctionedLimit', 'Sanctioned Limit must be greater than 0.');
+        } else if (ccAmt > LM_MAX_LOAN_AMOUNT) {
+            addError('txtSanctionedLimit', 'Sanctioned Limit cannot exceed ₹10 crore.');
         }
         var from = $('#txtLimitValidFrom').val();
         var to = $('#txtLimitValidTo').val();
@@ -762,14 +886,7 @@ function validateBeforeSave() {
         }
     }
 
-    if (firstFieldId) {
-        var $first = $('#' + firstFieldId);
-        if ($first.data('select2')) {
-            $first.select2('open');
-        } else {
-            $first.focus();
-        }
-    }
+    if (firstFieldId) focusInvalidField(firstFieldId);
     return errors;
 }
 
@@ -790,6 +907,17 @@ function buildSavePayload() {
     var type = currentLoanType();
     var typeCode = selectedLoanTypeCode();
     var freq = type === 'Term Loan' ? ($('#ddlRepaymentFrequency').val() || '') : '';
+    var loanAmount = type === 'Term Loan' ? parseAmtText($('#txtLoanAmount').val()) : 0;
+    var firstInstallmentDate = (type === 'Term Loan' && (G_LM_EMIRows || []).length) ? (G_LM_EMIRows[0].DueDate || null) : null;
+    var noOfInstallments = type === 'Term Loan' ? ((G_LM_EMIRows || []).length || repaymentCount()) : 0;
+    var interestRate = type === 'Term Loan' ? parseRoiText($('#txtROI').val()) : 0;
+    var loanNo = ($('#hfLoanNo').val() || '').trim();
+    if (!loanNo) {
+        var now = new Date();
+        var pad = function (n, w) { return String(n).padStart(w || 2, '0'); };
+        loanNo = 'LN' + now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + pad(now.getMilliseconds(), 3);
+        $('#hfLoanNo').val(loanNo);
+    }
     var header = [{
         Code: code,
         AccountMaster_Code: ledger,
@@ -803,12 +931,20 @@ function buildSavePayload() {
         LoanType: typeCode,
         loanType: typeCode,
         RepaymentFrequency: freq,
-        InterestRate: type === 'Term Loan' ? parseRoiText($('#txtROI').val()) : 0,
+        LoanNo: loanNo,
+        LoanAmount: loanAmount,
+        FirstInstallmentDate: firstInstallmentDate,
+        NoOfInstallments: noOfInstallments,
+        InterestRate: interestRate,
         lenderNature: currentLenderNature(),
         loanTenure: currentLoanTenure(),
         loanDate: $('#txtLoanDate').val() || null,
         repaymentFrequency: freq,
-        interestRate: type === 'Term Loan' ? parseRoiText($('#txtROI').val()) : 0
+        loanNo: loanNo,
+        loanAmount: loanAmount,
+        firstInstallmentDate: firstInstallmentDate,
+        noOfInstallments: noOfInstallments,
+        interestRate: interestRate
     }];
     var term = [];
     if (type === 'Term Loan') {
@@ -816,15 +952,14 @@ function buildSavePayload() {
             code: 0,
             loanMaster_Code: code,
             loanAmount: parseAmtText($('#txtLoanAmount').val()),
-            loanPeriod: parseInt($('#txtLoanPeriod').val() || '0', 10) || 0,
-            loanPeriodMonths: parseInt($('#txtLoanPeriod').val() || '0', 10) || 0,
+            loanPeriod: loanPeriodMonths(),
+            loanPeriodMonths: loanPeriodMonths(),
             sanctionDate: $('#txtSanctionDate').val() || null,
             expiryDate: $('#txtExpiryDate').val() || null,
             repaymentFrequency: $('#ddlRepaymentFrequency').val() || '',
             emiAmount: parseAmtText($('#txtEMIAmount').val()),
             repaymentScheduleFile: ''
         }];
-        if (!(G_LM_EMIRows || []).length) buildEmiSchedule();
     }
     var txn = [];
     if (type === 'Term Loan') {
@@ -1057,6 +1192,7 @@ $(document).ready(function () {
     if (!$('#ERPHeading').text().trim()) {
         $('#ERPHeading').text('Loan Master');
     }
+    applyDateCaps();
     $('#btnCreateLoan').on('click', function () {
         MenuService.CheckModuleOptionRight(G_LM_ModuleName, 'New', 'Y', getFinancialYear()).then(function (response) {
             if (!response || response.CheckModuleOptionRight === 'N') {
@@ -1075,17 +1211,26 @@ $(document).ready(function () {
 
     $('#ddlLenderNature, #ddlLoanTenure, #ddlLoanType').on('change', function () {
         applyHeaderVisibility();
-        if (currentLoanType() === 'Term Loan' && G_LM_DetailMode !== 'view') buildEmiSchedule();
     });
-    $('#txtLoanAmount, #txtLoanPeriod, #txtEMIAmount, #ddlRepaymentFrequency, #txtSanctionDate').on('change blur', function () {
-        if (currentLoanType() === 'Term Loan' && G_LM_DetailMode !== 'view') buildEmiSchedule();
+    $('#ddlRepaymentFrequency, #txtLoanPeriod').on('change', function () {
+        refreshPeriodLabels();
     });
-    $('#txtROI, #txtROIEffectiveDate, #btnRecalcEMI').on('change blur click', function () {
-        if (this.id === 'txtROI' && G_LM_SavedROI != null && parseRoiText($('#txtROI').val()) !== Number(G_LM_SavedROI)) {
-            if (!$('#txtROIEffectiveDate').val()) $('#txtROIEffectiveDate').val(todayIso());
-        }
-        if (currentLoanType() === 'Term Loan' && G_LM_DetailMode !== 'view') {
-            buildEmiSchedule({ preserveBeforeEffective: true });
+    $('#txtLoanAmount, #txtSanctionDate, #txtExpiryDate, #ddlRepaymentFrequency, #txtLoanPeriod, #txtEMIAmount, #txtROI').on('change input', function () {
+        if (G_LM_DetailMode === 'view' || !G_LM_EmiCalculated) return;
+        G_LM_EmiCalculated = false;
+        renderEmiGrid();
+    });
+    $('#btnCalculateEMI').on('click', function () {
+        if (G_LM_DetailMode !== 'view') calculateEmiSchedule();
+    });
+    $('#txtLoanDate, #txtSanctionDate').on('change', function () {
+        var $el = $(this);
+        var val = $el.val();
+        if (val && !isDateOnOrBeforeToday(val)) {
+            if (typeof toastr !== 'undefined') {
+                toastr.warning(($el.attr('id') === 'txtSanctionDate' ? 'Sanction Date' : (currentLenderNature() === 'Unsecured' ? 'Effective Date' : 'Loan Date')) + ' must be today or earlier.');
+            }
+            $el.val('');
         }
     });
 
