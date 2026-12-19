@@ -157,6 +157,7 @@ function GateEntryGirdByDates() {
             });
         }
         ExcelExportDataArry = response;
+        window.GateEntryImportDemoGridRows = response || [];
 
         if (ddlVehiclesStatusInFectory.includes('R') == false) {
             hiddenColumns.push("Out Reason");
@@ -180,10 +181,12 @@ function GateEntryGirdByDates() {
         } else {
             $('#tbGateEntyView tr').empty()
             $('#spNoOfVehicles')[0].innerHTML = '0';
+            window.GateEntryImportDemoGridRows = [];
         }
 
     }).catch(function () {
         $('#tbGateEntyView tr').empty();
+        window.GateEntryImportDemoGridRows = [];
         if ($('#spNoOfVehicles').length) {
             $('#spNoOfVehicles')[0].innerHTML = '0';
         }
@@ -4515,6 +4518,10 @@ function BindddlVehiclesStatusInFectory() {
         ddlVehiclesStatusInFectoryArray.push({ Code: "SOpt", Desp: "Scale Weight Optional" });
     }
 
+    if (window.importDemo === true || String(window.importDemo).toLowerCase() === 'y' || String(window.importDemo).toLowerCase() === 'true') {
+        ddlVehiclesStatusInFectoryArray.push({ Code: "ImportDemoReport", Desp: "Import Demo Report" });
+    }
+
 
     let option = '';
     $.each(ddlVehiclesStatusInFectoryArray, function (key, val) {
@@ -5296,5 +5303,10 @@ window.GateEntry_ExportExecl = GateEntry_ExportExecl
 window.GateEntry_changeDocumentType = GateEntry_changeDocumentType
 window.GateEntry_changeDocumentType_LoadedIn = GateEntry_changeDocumentType_LoadedIn
 window.GateEntry_GetNetWeight = GateEntry_GetNetWeight
+window.BindddlVehiclesStatusInFectory = BindddlVehiclesStatusInFectory
+window.GateEntry_LoadImportDemoSourceRows = function () {
+    const FromDate = $('#txtFromDate').val(), Todate = $('#txtToDate').val();
+    return GateEntryService.GateEntryDate(FromDate, Todate, " and GateEntryNo>0");
+}
 
 
