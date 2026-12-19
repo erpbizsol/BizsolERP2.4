@@ -40,6 +40,12 @@ const MaintenanceScheduleMasterService = {
         );
     },
 
+    GetMachineWiseCheckList: function GetMachineWiseCheckList(machineMaster_Code) {
+        var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster
+            + '/GetMachineWiseCheckList?machineMaster_Code=' + encodeURIComponent(machineMaster_Code || 0);
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
     GetPeriodicityMasterList: function GetPeriodicityMasterList() {
         var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + `/GetPeriodicityMasterList`;
         return promiseAjaxCallApi.CallAPI('GET', URL, "").then(

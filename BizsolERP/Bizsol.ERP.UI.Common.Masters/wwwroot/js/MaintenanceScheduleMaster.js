@@ -552,7 +552,12 @@ document.addEventListener('input', function (event) {
             return;
         }
         if (pane && event.isTrusted) pane._msmChecklistLocked = false;
-        if (pane) renderOccurrenceRows(pane);
+        if (!pane) return;
+        if (isMsmNewCreateMode()) {
+            refreshNewCreateChecklistFromMachine(pane);
+            return;
+        }
+        renderOccurrenceRows(pane);
     }
     if (event.target.classList && event.target.classList.contains('occurrence-day')) {
         const digits = String(event.target.value || '').replace(/\D/g, '');
@@ -706,6 +711,52 @@ function loadMaintenanceLookups() {
         maintenanceTabNames = results[0];
         maintenanceChecklistOptions = results[1];
         applyMaintenanceLookups();
+    });
+}
+
+function isMsmNewCreateMode() {
+    return !(currentCode > 0) && !$('#dvFromNEW').hasClass('msm-view-mode');
+}
+
+function machineWiseChecklistSelectedCodes(machineMaster_Code) {
+    return MaintenanceScheduleMasterService.GetMachineWiseCheckList(machineMaster_Code).then(function (response) {
+        return normalizeLookupList(response).map(toLookupOption).filter(Boolean).map(function (opt) {
+            return String(opt.value);
+        });
+    }).catch(function (error) {
+        console.log('Error fetching machine-wise checklist:', error);
+        return [];
+    });
+}
+
+function occurrenceRowChecklistSelection(pane, prevRow) {
+    const fromRow = prevRow && prevRow.checklist && prevRow.checklist.length
+        ? prevRow.checklist.slice()
+        : [];
+    if (fromRow.length) return fromRow;
+    if (isMsmNewCreateMode() && pane && pane._msmDefaultChecklistCodes && pane._msmDefaultChecklistCodes.length) {
+        return pane._msmDefaultChecklistCodes.slice();
+    }
+    return [];
+}
+
+function refreshNewCreateChecklistFromMachine(pane) {
+    const count = Math.max(0, Math.min(20, paneOccurrence(pane) || 0));
+    if (!count) {
+        pane._msmDefaultChecklistCodes = null;
+        renderOccurrenceRows(pane);
+        return;
+    }
+    const machineCode = $('#ddlMachineNo').val();
+    if (!machineCode || machineCode === '0') {
+        msmToastWarning('Please select Machine Name before setting Occurrence.');
+        pane._msmDefaultChecklistCodes = null;
+        renderOccurrenceRows(pane);
+        return;
+    }
+    machineWiseChecklistSelectedCodes(machineCode).then(function (codes) {
+        pane._msmDefaultChecklistCodes = codes;
+        renderOccurrenceRows(pane);
     });
 }
 
@@ -1491,7 +1542,11 @@ document.addEventListener('change', function (event) {
         if (pane && event.isTrusted) pane._msmChecklistLocked = false;
         if (pane) {
             syncOccurrenceForPeriodicity(pane);
-            renderOccurrenceRows(pane);
+            if (isMsmNewCreateMode()) {
+                refreshNewCreateChecklistFromMachine(pane);
+            } else {
+                renderOccurrenceRows(pane);
+            }
         }
         return;
     }
@@ -3266,13 +3321,16 @@ function renderOccurrenceRows(pane) {
         for (let index = 0; index < count; index++) {
             const locked = pane._msmChecklistLocked && pane._msmChecklistRows ? pane._msmChecklistRows[index] : null;
             const saved = locked || previous[index] || {};
+            const checklistSel = locked && locked.checklist
+                ? locked.checklist
+                : occurrenceRowChecklistSelection(pane, saved);
             const rowLabel = 'Maintenance Checklist <span class="text-danger">*</span>';
             rows.push('<div class="occurrence-generated-row occurrence-daily-row">' +
                 '<div class="occurrence-daily-checklist-label maintenance-label" style="display:inline-block;margin:0 0 8px;padding:4px 10px;color:#fff !important;background:#4f46e5 !important;border-radius:6px;font-size:12px;font-weight:700;line-height:1.3;">' + rowLabel + '</div>' +
                 '<div class="occurrence-checklist-cell occurrence-daily-checklist-cell">' +
                 '<div class="maintenance-checklist-dropdown">' +
                 '<button class="maintenance-checklist-button" type="button">Select checklist</button>' +
-                '<div class="maintenance-checklist-menu show">' + getChecklistMarkup(saved.checklist || []) + '</div></div></div></div>');
+                '<div class="maintenance-checklist-menu show">' + getChecklistMarkup(checklistSel) + '</div></div></div></div>');
         }
         host.className = 'occurrence-generated occurrence-schedule-host-mode-daily occurrence-schedule-compact';
         host.innerHTML = '<div class="occurrence-generated-daily-wrap occurrence-schedule-mode-daily occurrence-schedule-compact">' + rows.join('') + '</div>';
@@ -3285,6 +3343,9 @@ function renderOccurrenceRows(pane) {
     for (let index = 0; index < count; index++) {
         const locked = pane._msmChecklistLocked && pane._msmChecklistRows ? pane._msmChecklistRows[index] : null;
         const saved = locked || previous[index] || {};
+        const checklistSel = locked && locked.checklist
+            ? locked.checklist
+            : occurrenceRowChecklistSelection(pane, saved);
         const month = (saved.month && !/^\d+$/.test(String(saved.month)) ? saved.month : '') || monthLabelForIndex(index, periodicityText);
         const dayMonthRef = monthlyMode ? effectiveDateMonthName() : month;
         const maxDay = daysInMonthName(dayMonthRef);
@@ -3300,7 +3361,7 @@ function renderOccurrenceRows(pane) {
             '<td class="occurrence-checklist-cell">' +
             '<div class="maintenance-checklist-dropdown">' +
             '<button class="maintenance-checklist-button" type="button">Select checklist</button>' +
-            '<div class="maintenance-checklist-menu show">' + getChecklistMarkup(saved.checklist || []) + '</div></div></td></tr>');
+            '<div class="maintenance-checklist-menu show">' + getChecklistMarkup(checklistSel) + '</div></div></td></tr>');
     }
     const headCols =
         (showMonth ? '<th class="occurrence-col-month">Month</th>' : '') +
@@ -3359,7 +3420,11 @@ function applyTabPeriodicityLookups() {
                 const tabPane = this.closest('.occurrence-tab-pane');
                 if (tabPane) {
                     syncOccurrenceForPeriodicity(tabPane);
-                    renderOccurrenceRows(tabPane);
+                    if (isMsmNewCreateMode()) {
+                        refreshNewCreateChecklistFromMachine(tabPane);
+                    } else {
+                        renderOccurrenceRows(tabPane);
+                    }
                 }
             });
         syncOccurrenceForPeriodicity(pane);
