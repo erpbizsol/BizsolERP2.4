@@ -33,14 +33,9 @@ const DeliveryScheduleService = {
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
     },
 
-    GetPendingBuyerClients: function GetPendingBuyerClients(options) {
-        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE + '/GetPendingBuyerClients';
-        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
-    },
-
-    GetPendingBuyerOrders: function GetPendingBuyerOrders(customerMasterCode, options) {
+    GetPendingBuyerClientsAndOrders: function GetPendingBuyerClientsAndOrders(customerMasterCode, options) {
         var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
-            + '/GetPendingBuyerOrders?CustomerMaster_Code='
+            + '/GetPendingBuyerClientsAndOrders?CustomerMaster_Code='
             + encodeURIComponent(customerMasterCode || 0);
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
     },
@@ -51,15 +46,9 @@ const DeliveryScheduleService = {
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
     },
 
-    GetPendingPoVendors: function GetPendingPoVendors(otherParameter, options) {
+    GetPendingPoVendorsAndOrders: function GetPendingPoVendorsAndOrders(vendorMasterCode, otherParameter, options) {
         var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
-            + '/GetPendingPoVendors?' + opQuery(otherParameter, 'POS');
-        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
-    },
-
-    GetPendingPoOrders: function GetPendingPoOrders(vendorMasterCode, otherParameter, options) {
-        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
-            + '/GetPendingPoOrders?VendorMaster_Code='
+            + '/GetPendingPoVendorsAndOrders?VendorMaster_Code='
             + encodeURIComponent(vendorMasterCode || 0)
             + '&' + opQuery(otherParameter, 'POS');
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
@@ -87,6 +76,34 @@ const DeliveryScheduleService = {
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
     },
 
+    GetBuyerEntryDispatchStatus: function GetBuyerEntryDispatchStatus(entryNo, finYear, options) {
+        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
+            + '/GetBuyerEntryDispatchStatus?EntryNo=' + encodeURIComponent(entryNo || 0)
+            + '&FinYear=' + encodeURIComponent(finYear || '');
+        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
+    },
+
+    GetBuyerEntryDeleteStatus: function GetBuyerEntryDeleteStatus(entryNo, finYear, options) {
+        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
+            + '/GetBuyerEntryDeleteStatus?EntryNo=' + encodeURIComponent(entryNo || 0)
+            + '&FinYear=' + encodeURIComponent(finYear || '');
+        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
+    },
+
+    GetPoEntryDispatchStatus: function GetPoEntryDispatchStatus(entryNo, finYear, options) {
+        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
+            + '/GetPoEntryDispatchStatus?EntryNo=' + encodeURIComponent(entryNo || 0)
+            + '&FinYear=' + encodeURIComponent(finYear || '');
+        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
+    },
+
+    GetPoEntryDeleteStatus: function GetPoEntryDeleteStatus(entryNo, finYear, options) {
+        var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
+            + '/GetPoEntryDeleteStatus?EntryNo=' + encodeURIComponent(entryNo || 0)
+            + '&FinYear=' + encodeURIComponent(finYear || '');
+        return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
+    },
+
     GetPoDeliveryPreview: function GetPoDeliveryPreview(otherParameter, entryNo, finYear, options) {
         var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
             + '/GetPoDeliveryPreview?' + opQuery(otherParameter, 'POR')
@@ -95,11 +112,13 @@ const DeliveryScheduleService = {
         return promiseAjaxCallApi.CallAPI('GET', url, '', options || {});
     },
 
-    DeleteEntry: function DeleteEntry(otherParameter, entryNo, finYear) {
+    DeleteEntry: function DeleteEntry(otherParameter, entryNo, finYear, reasonForDelete) {
         var url = UrlService.API_ENDPOINT_DELIVERY_SCHEDULE
             + '/DeleteEntry?' + opQuery(otherParameter, 'BUYER')
             + '&EntryNo=' + encodeURIComponent(entryNo || 0)
-            + '&FinYear=' + encodeURIComponent(finYear || '');
+            + '&FinYear=' + encodeURIComponent(finYear || '')
+            + '&ReasonForDelete=' + encodeURIComponent(reasonForDelete || '')
+            + '&IPAddress=1&Location=1';
         return promiseAjaxCallApi.CallAPI('DELETE', url, '');
     },
 

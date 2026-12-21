@@ -124,6 +124,8 @@
         min-height: 42px; height: 42px;
     }
     .lm-fg input:focus, .lm-fg select:focus { border-color: var(--accent-primary); box-shadow: 0 0 0 3px rgba(102,126,234,.15); }
+    .lm-fg input.is-invalid, .lm-fg select.is-invalid,
+    #loanDetailPanel .select2-selection.is-invalid { border-color: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239,68,68,.15); }
     .lm-fg input[readonly], .lm-fg input:disabled, .lm-fg select:disabled { background: var(--light-bg); cursor: default; }
     #loanDetailPanel .lm-fg .select2-container { width: 100% !important; display: block; max-width: 100%; }
     #loanDetailPanel .lm-fg .select2-container--default .select2-selection--single {
@@ -207,6 +209,7 @@
 
     <div id="loanDetailPanel" style="display:none;">
         <input type="hidden" id="hfLoanMaster_Code" value="0" />
+        <input type="hidden" id="hfLoanNo" value="" />
 
         <div class="lm-ci-po-list-header">
             <div class="lm-po-header-top">
@@ -290,12 +293,7 @@
                             <input type="text" id="txtLoanAmount" inputmode="decimal" autocomplete="off" />
                         </div>
                     </div>
-                    <div class="col-12 col-md-3">
-                        <div class="lm-fg">
-                            <label for="txtLoanPeriod">Loan Period (Months) <span class="text-danger">*</span></label>
-                            <input type="number" id="txtLoanPeriod" min="1" step="1" />
-                        </div>
-                    </div>
+                   
                     <div class="col-12 col-md-3">
                         <div class="lm-fg">
                             <label for="txtSanctionDate">Sanction Date <span class="text-danger">*</span></label>
@@ -320,6 +318,18 @@
                             </select>
                         </div>
                     </div>
+                    <div class="col-12 col-md-3">
+                        <div class="lm-fg">
+                            <label for="txtLoanPeriod" id="lblLoanPeriod">Loan Period (Months) <span class="text-danger">*</span></label>
+                            <input type="number" id="txtLoanPeriod" min="1" step="1" />
+                        </div>
+                    </div>
+                  @*   <div class="col-12 col-md-3">
+                        <div class="lm-fg">
+                            <label for="txtRepaymentPeriod">Repayment Period</label>
+                            <input type="text" id="txtRepaymentPeriod" readonly />
+                        </div>
+                    </div> *@
                     <div class="col-12 col-md-3">
                         <div class="lm-fg">
                             <label for="txtEMIAmount">EMI Amount <span class="text-danger">*</span></label>
@@ -347,8 +357,10 @@
                         </div>
                     </div>
                 </div>
-            
-                <div class="lm-grid-wrap">
+                <div class="lm-toolbar-row">
+                    <button type="button" class="btn-lm-add" id="btnCalculateEMI"><i class="fas fa-calculator"></i> Calculate</button>
+                </div>
+                <div class="lm-grid-wrap" id="emiScheduleWrap" style="display:none;">
                     <table class="lm-inner-table" id="tblEMISchedule">
                         <thead>
                             <tr>
