@@ -8,6 +8,8 @@ import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/Branchde
 
 let G_CurrencyList = [];
 let G_CurrencyDecimals = 2;
+/** From FixedParameterFinance via GetFinanceMaintainInDecimalDigit; null until loaded. */
+let G_FinanceDecimals = null;
 let G_CanPrintQr = false;
 let G_AssetListRows = [];
 let G_AssetDetailMode = 'list';
@@ -90,6 +92,86 @@ function pickCurrencyDecimals(row) {
     return 2;
 }
 
+function clampAmountDecimals(n) {
+    const d = parseInt(String(n), 10);
+    if (isNaN(d) || d < 0) return 2;
+    if (d > 6) return 6;
+    return d;
+}
+
+function pickFinanceDecimalDigits(payload) {
+    const row = firstPayloadRow(payload);
+    if (row) {
+        const keys = ['FinanceMaintainInDecimalDigit', 'financeMaintainInDecimalDigit'];
+        for (let i = 0; i < keys.length; i++) {
+            const v = row[keys[i]];
+            if (v !== undefined && v !== null && String(v).trim() !== '') {
+                return clampAmountDecimals(v);
+            }
+        }
+    }
+    if (payload != null && (typeof payload === 'number' || typeof payload === 'string')) {
+        const s = String(payload).trim();
+        if (s !== '') return clampAmountDecimals(s);
+    }
+    return 2;
+}
+
+function getAmountDecimalPlaces() {
+    if (G_FinanceDecimals != null && !isNaN(G_FinanceDecimals)) return G_FinanceDecimals;
+    return G_CurrencyDecimals;
+}
+
+function loadFinanceDecimalDigits() {
+    return AssetsMasterService.GetFinanceMaintainInDecimalDigit().then(function (res) {
+        G_FinanceDecimals = pickFinanceDecimalDigits(res);
+        formatAssetValueField();
+        updateDepYearTotal();
+        $('#tblAssetDepYearsBody .js-dep-amt').each(function () {
+            formatDepreciationAmountInput(this);
+        });
+    }).catch(function () {
+        G_FinanceDecimals = 2;
+    });
+}
+
+function roundToAmountDecimals(num) {
+    const places = getAmountDecimalPlaces();
+    const n = parseFloat(num);
+    if (isNaN(n)) return 0;
+    const factor = Math.pow(10, places);
+    return Math.round(n * factor) / factor;
+}
+
+function enforceMaxDecimalPlaces(el, maxDec) {
+    if (!el) return;
+    const dec = maxDec == null ? getAmountDecimalPlaces() : maxDec;
+    let v = (el.value || '').toString().replace(/,/g, '');
+    v = v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+    const dot = v.indexOf('.');
+    if (dot >= 0 && dec === 0) {
+        v = v.slice(0, dot);
+    } else if (dot >= 0 && dec > 0) {
+        const parts = v.split('.');
+        if (parts[1] && parts[1].length > dec) {
+            parts[1] = parts[1].slice(0, dec);
+            v = parts[0] + '.' + parts[1];
+        }
+    }
+    el.value = v;
+}
+
+function decimalPlacesInRaw(raw) {
+    const s = (raw || '').toString().replace(/,/g, '').trim();
+    const dot = s.indexOf('.');
+    if (dot < 0) return 0;
+    return s.length - dot - 1;
+}
+
+function isWithinAmountDecimalLimit(raw) {
+    return decimalPlacesInRaw(raw) <= getAmountDecimalPlaces();
+}
+
 function getSelectedCurrencyRow() {
     const code = $('#ddlAssetCurrency').val();
     if (!code) return null;
@@ -114,9 +196,10 @@ function formatAssetValueField() {
     if (raw === '') return;
     const n = parseFloat(raw);
     if (isNaN(n)) return;
+    const dec = getAmountDecimalPlaces();
     $inp.val(n.toLocaleString('en-IN', {
-        minimumFractionDigits: G_CurrencyDecimals,
-        maximumFractionDigits: G_CurrencyDecimals
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
     }));
 }
 
@@ -130,15 +213,29 @@ function parseAssetValueNumber() {
 /** Read asset value for save (normalize formatted display first). */
 function readAssetValueForSave() {
     formatAssetValueField();
-    return parseAssetValueNumber();
+    return roundToAmountDecimals(parseAssetValueNumber());
 }
 
 function formatAssetValuePlain(num) {
     const n = parseFloat(num);
     if (isNaN(n)) return '';
+    const dec = getAmountDecimalPlaces();
     return n.toLocaleString('en-IN', {
-        minimumFractionDigits: G_CurrencyDecimals,
-        maximumFractionDigits: G_CurrencyDecimals
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
+    });
+}
+
+function formatDepreciationAmountInput(el) {
+    if (!el) return;
+    const raw = (el.value || '').toString().replace(/,/g, '').trim();
+    if (raw === '') return;
+    const n = parseFloat(raw);
+    if (isNaN(n)) return;
+    const dec = getAmountDecimalPlaces();
+    el.value = roundToAmountDecimals(n).toLocaleString('en-IN', {
+        minimumFractionDigits: dec,
+        maximumFractionDigits: dec
     });
 }
 
@@ -784,10 +881,7 @@ function clearAssetTagOnTypeChange() {
 }
 
 function validateAssetValueInput(el) {
-    if (!el) return;
-    let v = (el.value || '').toString().replace(/,/g, '');
-    v = v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
-    el.value = v;
+    enforceMaxDecimalPlaces(el, getAmountDecimalPlaces());
 }
 
 function sanitizeMachineShortNameInput(el) {
@@ -798,7 +892,8 @@ function sanitizeMachineShortNameInput(el) {
 function isValidAssetValueField() {
     const raw = ($('#txtAssetValue').val() || '').toString().replace(/,/g, '').trim();
     if (raw === '') return true;
-    return /^\d+(\.\d+)?$/.test(raw);
+    if (!/^\d+(\.\d+)?$/.test(raw)) return false;
+    return isWithinAmountDecimalLimit(raw);
 }
 
 function OpenNewAsset() {
@@ -973,7 +1068,7 @@ function readDepGridRows() {
         rows.push({
             FinYear: $(this).attr('data-fy') || '',
             MonthNo: 0,
-            Amount: amount,
+            Amount: roundToAmountDecimals(amount),
             IsManual: 'Y'
         });
     });
@@ -1092,7 +1187,7 @@ function updateDepYearTotal() {
         const amount = parseFloat(raw);
         if (!isNaN(amount)) total += amount;
     });
-    const decimals = (typeof G_CurrencyDecimals === 'number' && G_CurrencyDecimals >= 0) ? G_CurrencyDecimals : 2;
+    const decimals = getAmountDecimalPlaces();
     const formatAmount = function (value) {
         return value.toLocaleString('en-IN', {
             minimumFractionDigits: 0,
@@ -1179,7 +1274,8 @@ function validateAssetForm() {
         return false;
     }
     if (!isValidAssetValueField()) {
-        toastr.warning('Asset Value must be a valid number (no letters).');
+        const dec = getAmountDecimalPlaces();
+        toastr.warning('Asset Value must be a valid number with at most ' + dec + ' digit(s) after the decimal.');
         $('#txtAssetValue').focus();
         return false;
     }
@@ -1821,7 +1917,7 @@ $(document).ready(function () {
     loadAccountFieldConfig();
     checkPrintQrRights();
     ammShowLoader();
-    Promise.all([loadAmmMainCompanyFlag(), loadBranchPermissions()]).then(function () {
+    Promise.all([loadAmmMainCompanyFlag(), loadBranchPermissions(), loadFinanceDecimalDigits()]).then(function () {
         applyActionRightsToUI();
         return LoadAssetList(false);
     }).catch(function (err) {
@@ -1868,10 +1964,15 @@ $(document).ready(function () {
     $('#txtPurchaseDate').on('change', rebuildDepYearGrid);
     $('#tblAssetDepYearsBody').on('input', '.js-dep-amt', function () {
         if (!isManualYes($(this).attr('data-manual'))) return;
-        validateDecimalInput(this, true);
+        enforceMaxDecimalPlaces(this, getAmountDecimalPlaces());
         $(this).attr('data-manual', 'Y');
         $(this).closest('td').find('.js-dep-manual').val('Y');
         if (($(this).val() || '').toString().trim() !== '') $(this).removeClass('amm-input-error');
+        updateDepYearTotal();
+    });
+    $('#tblAssetDepYearsBody').on('blur', '.js-dep-amt', function () {
+        if (!isManualYes($(this).attr('data-manual'))) return;
+        formatDepreciationAmountInput(this);
         updateDepYearTotal();
     });
     $('#chkCreateMachine').on('change', syncCreateMachineFieldsVisibility);
@@ -1884,8 +1985,36 @@ $(document).ready(function () {
    Asset QR label print from the button above the grid.
    QR codes are drawn locally so every label is ready before print.
      1 Page          — one label on each page (7cm × 4cm)
-     Multiple Pages  — 3 columns × 7 rows, 21 labels of 70 mm × 42.4 mm on each A4 sheet
+     Multiple Pages  — 3 columns × 9 rows, 27 labels of 70 mm × 42.4 mm on each 11″ × 16.5″ sheet
    ============================================================ */
+const AMM_QR_MULTI_PAGE_W = '11in';
+const AMM_QR_MULTI_PAGE_H = '16.5in';
+const AMM_QR_MULTI_PAGE_W_MM = 11 * 25.4;
+const AMM_QR_MULTI_PAGE_H_MM = 16.5 * 25.4;
+const AMM_QR_LABEL_W_MM = 70;
+const AMM_QR_LABEL_H_MM = 42.4;
+const AMM_QR_SHEET_COLS = 3;
+const AMM_QR_SHEET_ROWS = 9;
+const AMM_QR_SHEET_LABELS_PER_PAGE = AMM_QR_SHEET_COLS * AMM_QR_SHEET_ROWS;
+
+/** Equal gap between columns, rows, and page edges (labels stay 70 × 42.4 mm). */
+function ammQrMultiSheetGapMm() {
+    const gridW = AMM_QR_SHEET_COLS * AMM_QR_LABEL_W_MM;
+    const gridH = AMM_QR_SHEET_ROWS * AMM_QR_LABEL_H_MM;
+    return {
+        gapX: Math.max(0, (AMM_QR_MULTI_PAGE_W_MM - gridW) / (AMM_QR_SHEET_COLS + 1)),
+        gapY: Math.max(0, (AMM_QR_MULTI_PAGE_H_MM - gridH) / (AMM_QR_SHEET_ROWS + 1))
+    };
+}
+
+function ammQrMultiLabelOriginMm(col, row) {
+    const g = ammQrMultiSheetGapMm();
+    return {
+        x: g.gapX + col * (AMM_QR_LABEL_W_MM + g.gapX),
+        y: g.gapY + row * (AMM_QR_LABEL_H_MM + g.gapY)
+    };
+}
+
 const AMM_QR_CACHE = Object.create(null);
 const AMM_QR_MASKS = [
     function (r, c) { return ((r + c) & 1) === 0; },
@@ -2336,9 +2465,12 @@ function openAssetListPrintWindow(mode, output) {
     const cards = new Array(labels.length);
     let index = 0;
     function finish(body) {
+        const sheetGap = onePerPage ? { gapX: 0, gapY: 0 } : ammQrMultiSheetGapMm();
+        const sheetPad = sheetGap.gapY.toFixed(2) + 'mm ' + sheetGap.gapX.toFixed(2) + 'mm';
+        const sheetGridGap = sheetGap.gapY.toFixed(2) + 'mm ' + sheetGap.gapX.toFixed(2) + 'mm';
         const pageCss = onePerPage
             ? '@page { size: 7cm 4cm; margin: 0; } .amm-qr-stage { page-break-after: always; break-after: page; } .amm-qr-stage:last-child { page-break-after: auto; break-after: auto; }'
-            : '@page { size: 210mm 296.86mm; margin: 0; } .amm-sheet { page-break-after: always; break-after: page; } .amm-sheet:last-child { page-break-after: auto; break-after: auto; }';
+            : '@page { size: ' + AMM_QR_MULTI_PAGE_W + ' ' + AMM_QR_MULTI_PAGE_H + '; margin: 0; } .amm-sheet { page-break-after: always; break-after: page; } .amm-sheet:last-child { page-break-after: auto; break-after: auto; }';
         const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Asset QR Labels</title>' +
         '<style>' +
         pageCss +
@@ -2349,8 +2481,8 @@ function openAssetListPrintWindow(mode, output) {
         '.amm-qr-btn-print { background: #1f2937; color: #fff; }' +
         '.amm-qr-btn-close { background: #e5e7eb; color: #111827; }' +
         '.amm-qr-stage { display: flex; align-items: center; justify-content: center; padding: 16px 8px; }' +
-        '.amm-sheet { width: 210mm; height: 296.86mm; margin: 12px auto; background: #fff; display: grid; grid-template-columns: repeat(3, 70mm); grid-template-rows: repeat(7, 42.4mm); gap: 0; }' +
-        '.amm-sheet .amm-qr-label { width: 70mm; height: 42.4mm; border: 0.25mm solid #111827; border-radius: 0; }' +
+        '.amm-sheet { width: ' + AMM_QR_MULTI_PAGE_W + '; height: ' + AMM_QR_MULTI_PAGE_H + '; margin: 12px auto; padding: ' + sheetPad + '; box-sizing: border-box; background: #fff; display: grid; grid-template-columns: repeat(' + AMM_QR_SHEET_COLS + ', ' + AMM_QR_LABEL_W_MM + 'mm); grid-template-rows: repeat(' + AMM_QR_SHEET_ROWS + ', ' + AMM_QR_LABEL_H_MM + 'mm); gap: ' + sheetGridGap + '; align-content: start; justify-content: start; }' +
+        '.amm-sheet .amm-qr-label { width: ' + AMM_QR_LABEL_W_MM + 'mm; height: ' + AMM_QR_LABEL_H_MM + 'mm; border: 0.25mm solid #111827; border-radius: 0; }' +
         '.amm-qr-label { width: 7cm; height: 4cm; background: #fff; border: 1px solid #334155; border-radius: 5px; display: flex; flex-direction: column; overflow: hidden; color: #0f172a; font-family: Segoe UI, Arial, sans-serif; }' +
         '.amm-qr-logo-bar { display: flex; align-items: stretch; min-height: 7.4mm; background: #0f2744; -webkit-print-color-adjust: exact; print-color-adjust: exact; }' +
         '.amm-qr-logo-wrap { display: flex; align-items: center; background: #fff; padding: 0.6mm 1.6mm; }' +
@@ -2371,7 +2503,7 @@ function openAssetListPrintWindow(mode, output) {
         '.amm-qr-foot i { font-size: 6pt; }' +
         '.amm-qr-foot b { color: #0f172a; font-weight: 700; }' +
         '.amm-qr-sep { margin: 0 2mm; color: #94a3b8; }' +
-        '@media print { html, body { background: #fff; } .amm-qr-toolbar, .no-print { display: none !important; } .amm-qr-stage { padding: 0; } .amm-sheet { margin: 0; width: 210mm; height: 296.86mm; background: #fff; } .amm-qr-label { margin: 0; border-radius: 0; break-inside: avoid; page-break-inside: avoid; } }' +
+        '@media print { html, body { background: #fff; } .amm-qr-toolbar, .no-print { display: none !important; } .amm-qr-stage { padding: 0; } .amm-sheet { margin: 0; padding: ' + sheetPad + '; gap: ' + sheetGridGap + '; width: ' + AMM_QR_MULTI_PAGE_W + '; height: ' + AMM_QR_MULTI_PAGE_H + '; background: #fff; box-sizing: border-box; } .amm-qr-label { margin: 0; border-radius: 0; break-inside: avoid; page-break-inside: avoid; } }' +
         '</style></head><body>' +
         '<div class="amm-qr-toolbar no-print">' +
         '<button type="button" class="amm-qr-btn-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>' +
@@ -2411,7 +2543,7 @@ function openAssetListPrintWindow(mode, output) {
                 body += '<div class="amm-qr-stage">' + card + '</div>';
             });
         } else {
-            const perPage = 21;
+            const perPage = AMM_QR_SHEET_LABELS_PER_PAGE;
             for (let i = 0; i < cards.length; i += perPage) {
                 body += '<section class="amm-sheet">';
                 cards.slice(i, i + perPage).forEach(function (card) { body += card; });
@@ -2687,10 +2819,10 @@ function ammDownloadLabelsFast(labels, onePerPage) {
     const logoSrc = AMM_PRINT_LOGO_DATA || (String(AMM_PRINT_LOGO || '').indexOf('data:') === 0 ? AMM_PRINT_LOGO : '');
     return ammPdfImage(logoSrc).then(function (img) {
         const logo = img ? ammPdfRgb(img) : null;
-        const pageMmW = onePerPage ? 70 : 210;
-        const pageMmH = onePerPage ? 40 : 296.86;
-        const labelMmH = onePerPage ? 40 : 42.4;
-        const perPage = onePerPage ? 1 : 21;
+        const pageMmW = onePerPage ? AMM_QR_LABEL_W_MM : AMM_QR_MULTI_PAGE_W_MM;
+        const pageMmH = onePerPage ? 40 : AMM_QR_MULTI_PAGE_H_MM;
+        const labelMmH = onePerPage ? 40 : AMM_QR_LABEL_H_MM;
+        const perPage = onePerPage ? 1 : AMM_QR_SHEET_LABELS_PER_PAGE;
         const k = 72 / 25.4;
         const pageW = pageMmW * k;
         const pageH = pageMmH * k;
@@ -2705,9 +2837,20 @@ function ammDownloadLabelsFast(labels, onePerPage) {
                         const slice = labels.slice(page * perPage, page * perPage + perPage);
                         const parts = [];
                         slice.forEach(function (label, i) {
-                            const col = onePerPage ? 0 : (i % 3);
-                            const row = onePerPage ? 0 : Math.floor(i / 3);
-                            parts.push(ammLabelStream(label, col * 70, row * labelMmH, 70, labelMmH, pageH, !!logo));
+                            const col = onePerPage ? 0 : (i % AMM_QR_SHEET_COLS);
+                            const row = onePerPage ? 0 : Math.floor(i / AMM_QR_SHEET_COLS);
+                            const origin = onePerPage
+                                ? { x: 0, y: 0 }
+                                : ammQrMultiLabelOriginMm(col, row);
+                            parts.push(ammLabelStream(
+                                label,
+                                origin.x,
+                                origin.y,
+                                AMM_QR_LABEL_W_MM,
+                                labelMmH,
+                                pageH,
+                                !!logo
+                            ));
                         });
                         streams[page] = parts.join('\n');
                     }
