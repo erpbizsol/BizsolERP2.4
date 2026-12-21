@@ -1,4 +1,5 @@
 import { DepreciationChartService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/DepreciationChartService.js?v=dep-chart-v23';
+import { AssetsMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/AssetsMasterService.js';
 import { ExportToExcelControl } from '../../Bizsol.WebERP.UI.Shared/js/ExportToExcel.js';
 
 var columns = [];          // visible columns, API order: [{ key, kind }]
@@ -10,6 +11,8 @@ var searchText = '';
 var searchDebounceTimer = null;
 var SEARCH_DEBOUNCE_MS = 300;
 var depreciationPeriod = 'Year';
+/** FixedParameterFinance.FinanceMaintainInDecimalDigit (default until API loads). */
+var G_FinanceDecimals = 2;
 $(document).ready(function () {
     $('#btnDcShow').on('click', function () { loadChart(); });
     $('#txtDcFromDate, #txtDcToDate').on('keydown', function (e) {
@@ -111,6 +114,52 @@ function pick(obj, names) {
 function num(v) {
     var n = parseFloat(v);
     return isNaN(n) ? 0 : n;
+}
+
+function clampAmountDecimals(n) {
+    var d = parseInt(String(n), 10);
+    if (isNaN(d) || d < 0) return 2;
+    if (d > 6) return 6;
+    return d;
+}
+
+function getAmountDecimalPlaces() {
+    return G_FinanceDecimals;
+}
+
+function roundToAmountDecimals(v) {
+    var places = getAmountDecimalPlaces();
+    var n = num(v);
+    var factor = Math.pow(10, places);
+    return Math.round(n * factor) / factor;
+}
+
+function financeDigitsFromResponse(res) {
+    if (res == null) return 2;
+    if (typeof res === 'number' || typeof res === 'string') {
+        var scalar = String(res).trim();
+        if (scalar !== '') return clampAmountDecimals(scalar);
+    }
+    var rows = [];
+    if (Array.isArray(res)) rows = res;
+    else if (Array.isArray(res.data)) rows = res.data;
+    else if (Array.isArray(res.Data)) rows = res.Data;
+    else if (res.Table && Array.isArray(res.Table)) rows = res.Table;
+    else if (typeof res === 'object') rows = [res];
+    if (rows.length) {
+        var digit = pick(rows[0], ['FinanceMaintainInDecimalDigit', 'financeMaintainInDecimalDigit']);
+        if (digit != null && digit !== '') return clampAmountDecimals(digit);
+    }
+    return 2;
+}
+
+function loadFinanceDecimalDigits() {
+    return AssetsMasterService.GetFinanceMaintainInDecimalDigit().then(function (res) {
+        G_FinanceDecimals = financeDigitsFromResponse(res);
+        if (columns.length && tree.length) renderGrid();
+    }).catch(function () {
+        G_FinanceDecimals = 2;
+    });
 }
 
 function colCount() {
@@ -220,7 +269,8 @@ function initFilters() {
     dcShowLoader();
     return Promise.all([
         DepreciationChartService.GetFinYearStartDate().catch(function () { return null; }),
-        DepreciationChartService.GetDepreciationPeriod().catch(function () { return null; })
+        DepreciationChartService.GetDepreciationPeriod().catch(function () { return null; }),
+        loadFinanceDecimalDigits()
     ]).then(function (results) {
         var fromDate = results[0] ? dateFromFinYearResponse(results[0]) : '';
         if (fromDate) $('#txtDcFromDate').val(fromDate);
@@ -251,7 +301,8 @@ function readDateFilters() {
 }
 
 function formatAmt(v) {
-    return num(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var dec = getAmountDecimalPlaces();
+    return num(v).toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
 function formatNumber(v) {
@@ -896,14 +947,18 @@ function blankExportRow() {
 
 function putExportAmounts(row, sums) {
     columns.forEach(function (col) {
-        if (col.kind === 'amount') row[col.key] = Math.round(num(sums[col.key]) * 100) / 100;
+        if (col.kind === 'amount') row[col.key] = roundToAmountDecimals(sums[col.key]);
     });
 }
 
 function exportCellValue(col, raw) {
     var value = raw[col.key];
     if (value === undefined || value === null || value === '') return '';
-    if (col.kind === 'amount' || col.kind === 'number') {
+    if (col.kind === 'amount') {
+        var amt = parseFloat(value);
+        return isNaN(amt) ? '' : roundToAmountDecimals(amt);
+    }
+    if (col.kind === 'number') {
         var n = parseFloat(value);
         return isNaN(n) ? '' : Math.round(n * 100) / 100;
     }
