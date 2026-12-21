@@ -271,6 +271,34 @@ function qtyObjFromSingleWeekQty(line, val) {
     return o;
 }
 
+/**
+ * Edit monthly PO grid: UDF month-weeks omit past weeks (@WeekEnd < today). Saved entry may still
+ * have qty in those weeks — union them so columns match preview/print.
+ */
+function mergePoMonthWeeksFromSavedDetailRows(rows) {
+    if (!poMonthlyWeekModeEligible()) return;
+    var byNo = {};
+    G_PoMonthWeeks.forEach(function (w) {
+        byNo[w.weekNo] = w;
+    });
+    asList(rows).forEach(function (row) {
+        var wk = parseInt(pickField(row, ['WeekNo', 'Week No'], 0), 10) || 0;
+        if (wk <= 0) return;
+        var from = toIsoDateOnly(pickField(row, ['DeliveryFromDate'], ''))
+            || trim(pickField(row, ['DeliveryFromDate'], ''));
+        var to = toIsoDateOnly(pickField(row, ['DeliveryToDate'], ''))
+            || trim(pickField(row, ['DeliveryToDate'], ''));
+        if (byNo[wk]) {
+            if (!trim(byNo[wk].weekStart) && from) byNo[wk].weekStart = from;
+            if (!trim(byNo[wk].weekEnd) && to) byNo[wk].weekEnd = to;
+            return;
+        }
+        byNo[wk] = { weekNo: wk, weekStart: from, weekEnd: to };
+        G_PoMonthWeeks.push(byNo[wk]);
+    });
+    G_PoMonthWeeks.sort(function (a, b) { return a.weekNo - b.weekNo; });
+}
+
 function collapsePoEntryDetailRows(rows) {
     var map = {};
     asList(rows).forEach(function (row) {
@@ -811,38 +839,25 @@ function billingQtyForAmountRow($tr, line) {
     return primaryQtyForAmount(readLineQuantitiesFromRow($tr), line);
 }
 
-/**
- * Row Amount on grid (monthly week grids).
- * Product of each week's billing qty × Rate (weeks with qty ≤ 0 are skipped).
- * e.g. Week3=2, Week4=2, Week5=2, Rate=100 → 2×2×2×100 = 800.
- * Total Qty column is still the sum of week qtys, not this product.
- */
+/** Row Amount on monthly week grids: Total Qty (sum of week qtys) × Rate. */
 function rowAmountForGrid($tr, line) {
     var rate = parseNum(line && line.rate);
     if (!rate) return 0;
     if (isPoStoreMonthlyWeekGrid()) {
-        var product = 1;
-        var hasPoQty = false;
+        var poSum = 0;
         $tr.find('.ds-week-poqty').each(function () {
-            var q = parseNum($(this).val());
-            if (q <= 0) return;
-            product *= q;
-            hasPoQty = true;
+            poSum += parseNum($(this).val());
         });
-        if (!hasPoQty) return 0;
-        return product * rate;
+        if (poSum <= 0) return 0;
+        return poSum * rate;
     }
     if (isPorMonthlyWeekGrid()) {
-        var porProduct = 1;
-        var hasPorQty = false;
+        var porSum = 0;
         $tr.find('.ds-week-qty').each(function () {
-            var q = parseNum($(this).val());
-            if (q <= 0) return;
-            porProduct *= q;
-            hasPorQty = true;
+            porSum += parseNum($(this).val());
         });
-        if (!hasPorQty) return 0;
-        return porProduct * rate;
+        if (porSum <= 0) return 0;
+        return porSum * rate;
     }
     return billingQtyForAmountRow($tr, line) * rate;
 }
@@ -4179,6 +4194,9 @@ function loadExistingEntry(entryNo, finYear) {
         return afterLookups.then(function () {
             return refreshPoMonthlyGridIfNeeded();
         }).then(function () {
+            if (G_ScheduleMode === 'PO' && poMonthlyWeekModeEligible()) {
+                mergePoMonthWeeksFromSavedDetailRows(rows);
+            }
             var lines;
             if (G_ScheduleMode === 'PO' && poMonthlyWeekModeEligible()) {
                 lines = collapsePoEntryDetailRows(rows);
@@ -4254,7 +4272,10 @@ window.EditDeliveryScheduleEntry = function (entryNo) {
     checkDsEditRight(meta, 'Y').then(function (ok) {
         if (!ok) return;
         G_EntryFinYear = fy;
-        showDsEntryPanel(en, 'edit');
+        ensureScheduleDispatchAllowed(en, fy).then(function (allowed) {
+            if (!allowed) return;
+            showDsEntryPanel(en, 'edit');
+        });
     });
 };
 
@@ -4507,33 +4528,14 @@ function collapsePreviewLinesMonthly(lines, isStore) {
     return out;
 }
 
-function previewMonthlyPorRowTtySchd(row) {
-    var product = 1;
-    var has = false;
-    Object.keys(row.weekQtys || {}).forEach(function (wk) {
-        var q = parseNum(row.weekQtys[wk]);
-        if (q <= 0) return;
-        product *= q;
-        has = true;
-    });
-    return has ? product : 0;
-}
-
 function previewMonthlyPorRowAmount(row) {
-    var tty = previewMonthlyPorRowTtySchd(row);
-    return tty > 0 ? tty * row.rate : 0;
+    var totalQty = previewWeekQtySum(row, false);
+    return totalQty > 0 ? totalQty * row.rate : 0;
 }
 
 function previewMonthlyStoreRowAmount(row) {
-    var product = 1;
-    var has = false;
-    Object.keys(row.weekPoQtys || {}).forEach(function (wk) {
-        var q = parseNum(row.weekPoQtys[wk]);
-        if (q <= 0) return;
-        product *= q;
-        has = true;
-    });
-    return has ? product * row.rate : 0;
+    var totalPoQty = previewWeekQtySum(row, true);
+    return totalPoQty > 0 ? totalPoQty * row.rate : 0;
 }
 
 function previewWeekQtySum(row, isStore) {
