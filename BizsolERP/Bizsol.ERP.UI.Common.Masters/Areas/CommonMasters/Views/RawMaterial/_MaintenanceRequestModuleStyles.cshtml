@@ -13,6 +13,18 @@
         max-width: 100%;
         min-width: 0;
         overflow-x: hidden;
+        overflow-y: visible;
+    }
+
+    /* Long forms (closure, request) scroll with the ERP page — not trapped in the module root */
+    #mrModule .mr-shell {
+        overflow: visible;
+        min-height: 0;
+    }
+
+    #mrModule .mr-panel {
+        overflow: visible;
+        min-height: 0;
     }
 
     #mrModule * { box-sizing: border-box; }
@@ -74,19 +86,19 @@
         width: 100%;
     }
 
-    #mrModule[data-mr-page="main"] .mr-tabs {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-    }
-
     #mrModule[data-mr-page="finance"] .mr-tabs {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    #mrModule[data-mr-page="finance"] .mr-hero h1::after {
-        content: " — Finance & Reports";
-        font-weight: 600;
-        font-size: 0.92em;
-        opacity: 0.92;
+    /* Finance reports-only page: no tab bar — report content sits directly under the hero */
+    #mrModule[data-mr-single-report="1"] #panelReport,
+    #mrModule[data-mr-single-report="1"] #panelReport.is-hidden {
+        display: block !important;
+    }
+
+    #mrModule[data-mr-single-report="1"] #panelCosting,
+    #mrModule[data-mr-single-report="1"] #panelClosedCosting {
+        display: none !important;
     }
 
     #btnFinanceBackMain {
@@ -656,8 +668,10 @@
     #panelRequest .mr-date.mr-date-fullpick,
     #panelClosure .mr-date.mr-date-fullpick {
         display: block;
+        position: relative;
         width: 100%;
         min-height: 40px;
+        height: 40px;
         cursor: pointer;
     }
 
@@ -686,18 +700,16 @@
     #panelRequest .mr-date.mr-date-fullpick .mr-date-native,
     #panelClosure .mr-date.mr-date-fullpick .mr-date-native {
         position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
+        inset: 0;
         width: 100%;
         height: 100%;
         min-height: 40px;
         margin: 0;
         padding: 0;
-        opacity: 0;
+        border: 0;
+        opacity: 0.001;
         cursor: pointer;
-        z-index: 4;
+        z-index: 5;
     }
 
     .mr-money > span {
@@ -875,6 +887,15 @@
     #panelClosure input.mr-int-hours::-webkit-inner-spin-button {
         -webkit-appearance: none;
         margin: 0;
+    }
+
+    #panelClosure #txtClosureDowntime:disabled {
+        color: #1e293b;
+        -webkit-text-fill-color: #1e293b;
+        opacity: 1;
+        font-weight: 700;
+        cursor: not-allowed;
+        background: #f8fafc;
     }
 
     #panelRequest .mr-assign-grid {
@@ -1098,19 +1119,28 @@
         box-sizing: border-box;
     }
 
-    #tblSpares col.col-no { width: 40px; }
-    #tblSpares col.col-code { width: 24%; }
-    #tblSpares col.col-name { width: auto; }
-    #tblSpares col.col-qty { width: 96px; }
-    #tblSpares col.col-action { width: 148px; }
-    #tblSpares col.col-del { width: 48px; }
+    #tblSpares .col-no { text-align: center; }
+    #tblSpares .col-qty { text-align: center; }
+    #tblSpares .col-del { text-align: center; }
 
-    #tblSpares .col-no { width: 40px; text-align: center; }
-    #tblSpares .col-code { width: 24%; }
-    #tblSpares .col-name { width: auto; }
-    #tblSpares .col-qty { width: 96px; max-width: 96px; text-align: center; }
-    #tblSpares .col-action { width: 148px; max-width: 148px; }
-    #tblSpares .col-del { width: 48px; max-width: 48px; text-align: center; }
+    #tblSpares.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 8;
+    }
+
+    #tblSpares.bizsol-col-expand .bizsol-col-resize {
+        z-index: 10;
+    }
+
+    #tblSpares.bizsol-manual-cols {
+        min-width: 100%;
+    }
+
+    #tblSpares.bizsol-col-expand td.col-del.bizsol-action-cell {
+        overflow: visible;
+        text-overflow: clip;
+    }
 
     #tblSpares thead th.col-no,
     #tblSpares thead th.col-qty,
@@ -1295,6 +1325,13 @@
         border: 1px solid var(--mr-border-shell);
         border-radius: 12px;
         background: #fff;
+    }
+
+    #panelRequest .mr-planned-spares-wrap.mr-spare-wrap {
+        max-height: min(360px, 48vh);
+        overflow-x: auto;
+        overflow-y: auto;
+        overscroll-behavior: auto;
     }
 
     #tblSpares tbody td {
@@ -1545,10 +1582,16 @@
         margin-top: 8px;
         max-height: 420px;
         overflow: auto;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         scrollbar-gutter: stable;
         border: 1px solid var(--mr-border-shell);
         border-radius: 12px;
+    }
+
+    .mr-report-table-wrap.is-loading {
+        opacity: 0.55;
+        pointer-events: none;
+        transition: opacity 0.15s ease;
     }
 
     .mr-report-footnote {
@@ -1907,9 +1950,42 @@
         opacity: 1;
     }
 
-    #panelClosure .mr-closure-items-shell {
+    #panelClosure .mr-closure-items-shell.mr-spare-wrap,
+    #panelClosure .mr-sent-out-shell.mr-spare-wrap {
         margin-top: 4px;
-        max-height: none;
+        max-height: min(520px, 58vh);
+        overflow-x: auto;
+        overflow-y: auto;
+        overscroll-behavior: auto;
+        scrollbar-gutter: stable;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    #tblItems.bizsol-col-expand thead th,
+    #tblSentOut.bizsol-col-expand thead th,
+    #tblSpares.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 8;
+    }
+
+    #tblItems.bizsol-col-expand .bizsol-col-resize,
+    #tblSentOut.bizsol-col-expand .bizsol-col-resize,
+    #tblSpares.bizsol-col-expand .bizsol-col-resize {
+        z-index: 10;
+    }
+
+    #tblItems.bizsol-manual-cols,
+    #tblSentOut.bizsol-manual-cols,
+    #tblSpares.bizsol-manual-cols {
+        min-width: 100%;
+    }
+
+    #tblItems td.col-del.bizsol-action-cell,
+    #tblSentOut td.col-del.bizsol-action-cell,
+    #tblSpares td.col-del.bizsol-action-cell {
+        overflow: visible;
+        text-overflow: clip;
     }
 
     #panelClosure .mr-spare-note {
@@ -2040,50 +2116,63 @@
         width: 100%;
     }
 
-    #tblSentOut .mr-date-inline .mr-sent-date-native,
-    #tblSentOut .mr-date-inline .mr-sent-return-native {
-        position: absolute;
-        top: 0;
-        right: 0;
-        width: 30px;
-        height: 30px;
-        opacity: 0;
+    #tblSentOut .mr-date-inline.mr-date-inline-fullpick {
+        display: block;
+        position: relative;
+        width: 100%;
+        height: 32px;
+        min-height: 32px;
         cursor: pointer;
     }
 
-    #tblSentOut .mr-date-inline.mr-date-inline-pick {
-        cursor: pointer;
-        min-height: 34px;
-    }
-
-    #tblSentOut .mr-date-inline.mr-date-inline-pick .mr-sent-date-text,
-    #tblSentOut .mr-date-inline.mr-date-inline-pick .mr-sent-return-text {
+    #tblSentOut .mr-date-inline-fullpick .mr-sent-date-text,
+    #tblSentOut .mr-date-inline-fullpick .mr-sent-return-text {
+        width: 100%;
+        padding-right: 30px;
         cursor: pointer;
         caret-color: transparent;
+        pointer-events: none;
+        user-select: none;
     }
 
-    #tblSentOut .mr-date-inline.mr-date-inline-pick .mr-sent-date-native,
-    #tblSentOut .mr-date-inline.mr-date-inline-pick .mr-sent-return-native {
-        top: 0;
-        left: 0;
-        right: 0;
-        width: 100%;
-        height: 100%;
-        min-height: 34px;
-        opacity: 0;
-        cursor: pointer;
+    #tblSentOut .mr-date-inline-icon {
+        position: absolute;
+        top: 50%;
+        right: 9px;
+        color: #9ca3af;
+        font-size: 13px;
+        line-height: 1;
+        transform: translateY(-50%);
+        pointer-events: none;
         z-index: 2;
     }
 
-    #panelClosure .mr-sent-out-shell {
-        margin-top: 4px;
+    #tblSentOut .mr-date-inline-fullpick .mr-sent-date-native,
+    #tblSentOut .mr-date-inline-fullpick .mr-sent-return-native {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 32px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        opacity: 0.001;
+        cursor: pointer;
+        z-index: 4;
+    }
+
+    #tblSentOut td:has(.mr-date-inline-fullpick) {
         overflow: visible;
-        max-height: none;
+    }
+
+    #panelClosure .mr-sent-out-shell {
         width: 100%;
     }
 
     #panelClosure .mr-sent-out-shell.mr-spare-wrap {
-        overflow: visible;
+        overflow-x: auto;
+        overflow-y: hidden;
     }
 
     .mr-add-sent-out {
@@ -2605,6 +2694,8 @@
     #panelSchedule .mr-card > .mr-filters {
         margin-top: 10px;
         margin-bottom: 0;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--mr-border-shell);
     }
 
     .mr-up-wrap { border: 1px solid var(--mr-border-shell); border-radius: 12px; overflow: auto; background: #fff; }
@@ -2612,7 +2703,7 @@
     #panelSchedule .mr-schedule-grid-shell {
         display: flex;
         flex-direction: column;
-        margin-top: 0;
+        margin-top: 14px;
         border: 1px solid var(--mr-border-shell);
         border-radius: 12px;
         overflow: hidden;
@@ -2622,65 +2713,54 @@
         min-width: 0;
     }
 
-    #panelSchedule .mr-filters + .mr-schedule-grid-shell {
-        border-top-left-radius: 10px;
-        border-top-right-radius: 10px;
+    /* Single-table upcoming schedule (no Bizsol column expand) */
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table thead {
+        position: sticky;
+        top: 0;
+        z-index: 5;
     }
 
-    #panelSchedule .mr-schedule-thead-bar {
-        flex-shrink: 0;
-        overflow: hidden;
-        background: linear-gradient(180deg, #12b886 0%, #0f9f6e 100%);
-        border-bottom: 2px solid #0d8a5f;
-        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
-    }
-
-    #panelSchedule .mr-schedule-thead-inner {
-        overflow: hidden;
-        width: 100%;
-    }
-
-    #panelSchedule #tblUpcomingHeader {
-        width: 100%;
-        margin: 0;
-        border-collapse: separate;
-        border-spacing: 0;
-        table-layout: fixed;
-    }
-
-    #panelSchedule #tblUpcomingHeader th {
-        padding: 10px 10px;
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table thead th {
+        padding: 11px 12px;
         color: #fff;
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.05em;
         text-align: left;
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        vertical-align: middle;
         box-sizing: border-box;
         border: 0;
-        background: transparent;
+        border-right: 1px solid rgba(255, 255, 255, 0.22);
+        background: linear-gradient(180deg, #12b886 0%, #0f9f6e 100%);
+        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.1);
     }
 
-    #panelSchedule #tblUpcomingHeader th.col-schedule-action {
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table thead th:last-child {
+        border-right: 0;
+    }
+
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table thead th.col-schedule-action {
         text-align: center;
     }
 
-    #panelSchedule #tblUpcoming thead.mr-schedule-thead-source {
-        visibility: collapse;
-        height: 0;
-        line-height: 0;
+    #panelSchedule #tblUpcoming.bizsol-col-expand thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
     }
 
-    #panelSchedule #tblUpcoming thead.mr-schedule-thead-source th {
-        height: 0;
-        padding: 0;
-        border: 0;
-        font-size: 0;
-        line-height: 0;
+    #panelSchedule #tblUpcoming.bizsol-col-expand .bizsol-col-resize {
+        z-index: 12;
+    }
+
+    #panelSchedule #tblUpcoming.bizsol-manual-cols {
+        min-width: 100%;
+    }
+
+    #panelSchedule #tblUpcoming td.col-schedule-action.bizsol-action-cell {
         overflow: hidden;
-        pointer-events: none;
+        text-overflow: clip;
     }
 
     #panelSchedule .mr-schedule-table-scroll {
@@ -2695,9 +2775,8 @@
         padding: 0;
         overflow: auto;
         resize: vertical;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         scrollbar-gutter: stable;
-        contain: paint;
         -webkit-overflow-scrolling: touch;
         border: 0;
         border-radius: 0;
@@ -2731,62 +2810,65 @@
         background: #94a3b8;
     }
 
-    #panelSchedule #tblUpcoming {
+    #panelSchedule #tblUpcoming,
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table {
         width: 100%;
-        min-width: 0;
+        min-width: 100%;
         max-width: 100%;
         margin: 0;
-        border-collapse: separate;
-        border-spacing: 0;
+        border-collapse: collapse;
         table-layout: fixed;
     }
 
-    #panelSchedule #tblUpcoming.fixed-width-table {
-        min-width: 0;
-    }
-
-    #panelSchedule #tblUpcoming th,
-    #panelSchedule #tblUpcoming td {
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table th,
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table td {
         overflow: hidden;
         text-overflow: ellipsis;
         vertical-align: middle;
         box-sizing: border-box;
     }
 
-    #panelSchedule #tblUpcoming .col-machine { width: 11%; }
-    #panelSchedule #tblUpcoming .col-plan { width: 8%; }
-    #panelSchedule #tblUpcoming .col-period { width: 17%; }
-    #panelSchedule #tblUpcoming .col-last { width: 10%; }
-    #panelSchedule #tblUpcoming .col-next { width: 10%; }
-    #panelSchedule #tblUpcoming .col-due-in { width: 19%; }
-    #panelSchedule #tblUpcoming .col-priority { width: 14%; }
-    #panelSchedule #tblUpcoming .col-schedule-action { width: 11%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-machine { width: 12%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-plan { width: 8%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-period { width: 16%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-last { width: 10%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-next { width: 10%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-due-in { width: 18%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-priority { width: 13%; }
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table col.col-schedule-action { width: 13%; }
 
     #panelSchedule #tblUpcoming .col-machine {
         white-space: normal;
         word-break: break-word;
     }
 
-    #panelSchedule #tblUpcoming th.col-schedule-action,
-    #panelSchedule #tblUpcoming td.col-schedule-action {
-        width: 11%;
-        min-width: 0;
-        max-width: none;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-        overflow: hidden;
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table td.col-schedule-action {
+        white-space: normal;
         text-align: center;
-        padding-left: 4px;
-        padding-right: 4px;
+        padding-left: 8px;
+        padding-right: 8px;
+        vertical-align: middle;
+        overflow: hidden;
     }
 
-    #panelSchedule #tblUpcoming.bizsol-col-expand .bizsol-col-resize {
-        z-index: 2;
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td {
+        padding: 13px 12px;
+        border-bottom: 1px solid #e8ecf1;
+        border-right: 1px solid #eef1f5;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.45;
+        color: #111827;
     }
 
-    #panelSchedule #tblUpcoming.bizsol-manual-cols {
-        max-width: 100%;
-        box-sizing: border-box;
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td:last-child {
+        border-right: 0;
+    }
+
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td.col-plan,
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td.col-last,
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td.col-next {
+        white-space: nowrap;
     }
 
     #panelSchedule #tblUpcoming td.col-period {
@@ -2795,12 +2877,7 @@
         line-height: 1.35;
     }
 
-    #panelSchedule #tblUpcoming td.col-schedule-action.bizsol-action-cell {
-        overflow: hidden !important;
-        text-overflow: clip;
-    }
-
-    #panelSchedule #tblUpcoming td.col-schedule-action .mr-raise {
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table td.col-schedule-action .mr-raise {
         display: block;
         width: 100%;
         max-width: 100%;
@@ -2817,7 +2894,37 @@
     }
 
     #panelSchedule #tblUpcoming .mr-schedule-raised-wrap {
-        display: inline-flex;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        margin: 0 auto;
+        box-sizing: border-box;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-wrap .mr-raised {
+        display: block;
+        flex: 0 0 auto;
+        width: 100%;
+        max-width: 100%;
+        height: 28px;
+        margin: 0;
+        padding: 0 6px;
+        box-sizing: border-box;
+        line-height: 28px;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 11px;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-actions {
+        display: flex;
+        flex-direction: row;
         align-items: center;
         justify-content: center;
         gap: 5px;
@@ -2827,44 +2934,78 @@
         box-sizing: border-box;
     }
 
-    #panelSchedule #tblUpcoming .mr-schedule-raised-wrap .mr-raised {
-        flex: 1 1 auto;
-        min-width: 0;
-        max-width: 100%;
-        height: 30px;
-        margin: 0;
-        padding: 0 6px;
-        box-sizing: border-box;
-        line-height: 30px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #panelSchedule #tblUpcoming .mr-schedule-raised-wrap .mr-schedule-delete {
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete {
         flex: 0 0 auto;
-        display: inline-grid;
-        place-items: center;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         width: 30px;
         height: 30px;
         margin: 0;
         padding: 0;
-        border: 0;
         border-radius: 8px;
-        background: #e11d48;
-        color: #fff;
+        background: #fff;
         cursor: pointer;
-        vertical-align: middle;
+        box-sizing: border-box;
     }
 
-    #panelSchedule #tblUpcoming .mr-schedule-raised-wrap .mr-schedule-delete:hover {
-        background: #be123c;
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit {
+        border: 1px solid #bfdbfe;
+        color: #2563eb;
     }
 
-    #panelSchedule #tblUpcoming .mr-schedule-raised-wrap .mr-schedule-delete svg {
-        display: block;
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete {
+        border: 1px solid #fecaca;
+        color: #dc2626;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit svg,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete svg {
         width: 15px;
         height: 15px;
+        display: block;
     }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit:hover {
+        background: #eff6ff;
+        border-color: #60a5fa;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit:focus {
+        outline: 2px solid #93c5fd;
+        outline-offset: 1px;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete:focus {
+        outline: 2px solid #fca5a5;
+        outline-offset: 1px;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit:disabled,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit.is-disabled,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete:disabled,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete.is-disabled {
+        color: #9ca3af;
+        border-color: #e5e7eb;
+        background: #f3f4f6;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit:disabled:hover,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-edit.is-disabled:hover,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete:disabled:hover,
+    #panelSchedule #tblUpcoming .mr-schedule-raised-delete.is-disabled:hover {
+        background: #f3f4f6;
+        border-color: #e5e7eb;
+    }
+
 
     #panelSchedule #tblUpcoming tbody tr:nth-child(even) {
         background: #fafbfc;
@@ -2874,12 +3015,8 @@
         background: #f0fdf6;
     }
 
-    #panelSchedule #tblUpcoming tbody td {
-        padding: 9px 10px;
+    #panelSchedule #tblUpcoming.mr-schedule-simple-table tbody td {
         color: #111827;
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1.4;
     }
 
     #panelSchedule #tblUpcoming tbody td.col-machine .mr-machine-name {
@@ -3373,27 +3510,7 @@
         white-space: nowrap;
     }
 
-    #tblUpcoming .col-schedule-action { white-space: nowrap; }
-    .mr-schedule-delete {
-        display: inline-grid;
-        place-items: center;
-        width: 34px;
-        height: 34px;
-        margin: 0 auto;
-        padding: 0;
-        border: 0;
-        border-radius: 8px;
-        background: #e11d48;
-        color: #fff;
-        cursor: pointer;
-        vertical-align: middle;
-    }
-    .mr-schedule-delete svg {
-        display: block;
-        width: 16px;
-        height: 16px;
-    }
-    .mr-schedule-delete:hover { background: #be123c; }
+    #tblUpcoming .col-schedule-action { white-space: normal; }
 
     .mr-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; color: #6b7280; font-size: 12px; }
     .mr-legend b { margin-right: 4px; }
@@ -3483,6 +3600,43 @@
     .mr-open-close.is-disabled:hover,
     .mr-open-close:disabled:hover { background: #d1d5db; }
 
+    .mr-open-action-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        flex-wrap: nowrap;
+        max-width: 100%;
+    }
+
+    .mr-open-closure-edit {
+        height: 32px;
+        padding: 0 12px;
+        border: 1px solid #2563eb;
+        border-radius: 8px;
+        background: #fff;
+        color: #2563eb;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mr-open-closure-edit:hover {
+        background: #eff6ff;
+        border-color: #1d4ed8;
+        color: #1d4ed8;
+    }
+
+    .mr-open-closure-edit.is-disabled,
+    .mr-open-closure-edit:disabled {
+        border-color: #e5e7eb;
+        background: #f3f4f6;
+        color: #9ca3af;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
     .mr-closed-view {
         display: inline-flex;
         align-items: center;
@@ -3499,6 +3653,78 @@
     }
 
     .mr-closed-view:hover { filter: brightness(1.05); }
+
+    .mr-closed-action-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        flex-wrap: nowrap;
+        max-width: 100%;
+    }
+
+    .mr-closed-closure-edit {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 30px;
+        padding: 0 11px;
+        border: 1px solid #2563eb;
+        border-radius: 7px;
+        background: #fff;
+        color: #2563eb;
+        font-size: 11px;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mr-closed-closure-edit:hover {
+        background: #eff6ff;
+        border-color: #1d4ed8;
+        color: #1d4ed8;
+    }
+
+    .mr-closed-closure-edit.is-disabled,
+    .mr-closed-closure-edit:disabled {
+        border-color: #e5e7eb;
+        background: #f3f4f6;
+        color: #9ca3af;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap,
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap .mr-closed-view,
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap .mr-closed-closure-edit,
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-view,
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-closure-edit {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only {
+        flex-direction: row;
+        justify-content: center;
+        align-items: center;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-view {
+        width: 100%;
+        max-width: 100%;
+    }
 
     .mr-status-pill.is-completed {
         background: #ede9fe;
@@ -3571,7 +3797,7 @@
         padding: 0 !important;
         overflow: auto;
         resize: vertical;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         scrollbar-gutter: stable;
         -webkit-overflow-scrolling: touch;
     }
@@ -3586,7 +3812,7 @@
         padding: 0 !important;
         overflow: auto;
         resize: vertical;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         scrollbar-gutter: stable;
         -webkit-overflow-scrolling: touch;
         border-bottom: 0;
@@ -3606,7 +3832,7 @@
         padding: 0 !important;
         overflow: auto;
         resize: vertical;
-        overscroll-behavior: contain;
+        overscroll-behavior: auto;
         scrollbar-gutter: stable;
         -webkit-overflow-scrolling: touch;
         border-bottom: 0;
@@ -3699,7 +3925,7 @@
 
     #panelClosedClosure #tblClosedClosure td.col-open-action.bizsol-action-cell,
     #panelClosedCosting #tblClosedCosting td.col-open-action.bizsol-action-cell {
-        overflow: visible;
+        overflow: hidden;
         text-overflow: clip;
     }
 
@@ -3779,10 +4005,10 @@
     #panelOpen #tblOpenRequests .col-open-status { width: 11%; }
     #panelOpen #tblOpenRequests .col-open-target { width: 7%; white-space: nowrap; font-weight: 600; }
     #panelOpen #tblOpenRequests th.col-open-action,
-    #panelOpen #tblOpenRequests td.col-open-action { width: 11%; white-space: nowrap; overflow: visible; text-align: left; }
+    #panelOpen #tblOpenRequests td.col-open-action { width: 13%; white-space: normal; overflow: hidden; text-align: left; }
 
     #panelOpen #tblOpenRequests td.col-open-action.bizsol-action-cell {
-        overflow: visible;
+        overflow: hidden;
         text-overflow: clip;
     }
 
@@ -3910,9 +4136,9 @@
 
     #panelClosedClosure #tblClosedClosure .col-open-action,
     #panelClosedCosting #tblClosedCosting .col-open-action {
-        width: 11%;
-        white-space: nowrap;
-        overflow: visible;
+        width: 13%;
+        white-space: normal;
+        overflow: hidden;
         text-align: left;
     }
 
@@ -3974,11 +4200,30 @@
         line-height: 1.3;
     }
 
-    #panelOpen #tblOpenRequests .mr-open-close {
+    #panelOpen #tblOpenRequests .mr-open-close,
+    #panelOpen #tblOpenRequests .mr-open-closure-edit {
         height: 30px;
         padding: 0 11px;
         font-size: 11px;
         border-radius: 7px;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-close,
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-closure-edit {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     #panelOpen #tblOpenRequests .mr-open-type-cell {
@@ -4053,11 +4298,14 @@
         border-right: none;
     }
 
+    #panelSchedule #tblUpcoming.bizsol-col-expand thead th,
     #panelOpen #tblOpenRequests.bizsol-col-expand thead th,
     #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th,
     #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th,
     #panelReport #tblReport.bizsol-col-expand thead th,
-    #tblSpares thead th,
+    #tblSpares.bizsol-col-expand thead th,
+    #tblItems.bizsol-col-expand thead th,
+    #tblSentOut.bizsol-col-expand thead th,
     #tblItems thead th,
     #tblSentOut thead th,
     #tblCostParts thead th {
@@ -4065,24 +4313,18 @@
         border-bottom: 2px solid rgba(15, 23, 42, 0.22) !important;
     }
 
+    #panelSchedule #tblUpcoming.bizsol-col-expand thead th:last-child,
     #panelOpen #tblOpenRequests.bizsol-col-expand thead th:last-child,
     #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th:last-child,
     #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th:last-child,
     #panelReport #tblReport.bizsol-col-expand thead th:last-child,
-    #tblSpares thead th:last-child,
+    #tblSpares.bizsol-col-expand thead th:last-child,
+    #tblItems.bizsol-col-expand thead th:last-child,
+    #tblSentOut.bizsol-col-expand thead th:last-child,
     #tblItems thead th:last-child,
     #tblSentOut thead th:last-child,
     #tblCostParts thead th:last-child {
         border-right: none !important;
-    }
-
-    #panelSchedule #tblUpcomingHeader th {
-        border-right: 1px solid var(--mr-border-schedule-head-divider);
-        border-bottom: 0;
-    }
-
-    #panelSchedule #tblUpcomingHeader th:last-child {
-        border-right: none;
     }
 
     #mrModule table tbody td:first-child {
@@ -4242,13 +4484,6 @@
             flex-wrap: wrap;
             align-items: flex-start;
             gap: 10px;
-        }
-
-        #mrModule[data-mr-page="finance"] .mr-hero h1::after {
-            display: block;
-            margin-top: 2px;
-            font-size: 0.85em;
-            line-height: 1.25;
         }
 
         #mrModule[data-mr-page="finance"] .mr-hero > div:last-child {

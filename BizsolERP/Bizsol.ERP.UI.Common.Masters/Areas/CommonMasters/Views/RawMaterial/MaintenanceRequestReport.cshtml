@@ -7,34 +7,20 @@
 @await Html.PartialAsync("_MaintenanceRequestModuleStyles")
 </style>
 
-<div id="mrModule" data-mr-page="finance">
+<div id="mrModule" data-mr-page="finance" data-mr-single-report="1">
     <div class="mr-shell">
         <header class="mr-hero">
             <div class="mr-brand">
                 <span class="mr-brand-icon" aria-hidden="true"><i class="fa-solid fa-gear"></i></span>
                 <div>
-                    <h1>Maintenance Module</h1>
+                    <h1>Maintenance Module — Finance &amp; Reports</h1>
                 </div>
             </div>
-            <div>
-                <a class="mr-btn mr-btn-ghost" id="btnFinanceBackMain" href="@Url.Action("MaintenanceRequest", "RawMaterial", new { area = "CommonMasters" })">← Main module</a>
-            </div>
         </header>
-
-        <nav class="mr-tabs" aria-label="Maintenance finance">
-            <button type="button" class="mr-tab is-active" data-tab="costing" aria-selected="true">
-                <span class="mr-tab-no">1</span>
-                <span class="mr-tab-label">Costing (Finance)</span>
-            </button>
-            <button type="button" class="mr-tab" data-tab="report" aria-selected="false">
-                <span class="mr-tab-no">2</span>
-                <span class="mr-tab-label">Reports</span>
-            </button>
-        </nav>
 
         @await Html.PartialAsync("_MaintenanceRequestFinancePanels")
     </div>
 </div>
 
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-81"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-127"></script>
