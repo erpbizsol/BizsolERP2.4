@@ -488,7 +488,7 @@ function applyItemGridHeader(lines) {
             $tr.append('<th class="text-end" style="width:100px">' + poWeekStoreQtyColumnLabel(w.weekNo)
                 + ' <span class="text-danger">*</span></th>');
         });
-        $tr.append('<th class="text-center" style="width:90px">POUOM</th>');
+        $tr.append('<th class="text-center" style="width:90px">PO UOM</th>');
         G_PoMonthWeeks.forEach(function (w) {
             $tr.append('<th class="text-end" style="width:100px">' + poWeekPoQtyColumnLabel(w.weekNo)
                 + ' <span class="text-danger">*</span></th>');
@@ -513,7 +513,7 @@ function applyItemGridHeader(lines) {
     if (isPoStoreSchedule()) {
         $tr.append('<th class="text-center" style="width:90px">Unit</th>');
         $tr.append('<th class="text-end" style="width:100px">Qty(Store) <span class="text-danger">*</span></th>');
-        $tr.append('<th class="text-center" style="width:90px">POUOM</th>');
+        $tr.append('<th class="text-center" style="width:90px">PO UOM</th>');
         $tr.append('<th class="text-end" style="width:100px">POQty <span class="text-danger">*</span></th>');
         $tr.append('<th class="text-end" style="width:100px">Rate</th>');
         $tr.append('<th class="text-end" style="width:120px">Amount</th>');
@@ -1179,6 +1179,7 @@ function clearBuyerOrderDate() {
     G_BuyerOrderDateIso = '';
     $('#txtOrderDate').val('');
     $('#txtBuyerPoNo').val('');
+    $('#txtDsBuyerPoLookup').val('');
     $('#txtBuyerPoDate').val('');
     if (G_ScheduleMode === 'BUYER') {
         $('#txtEntryDate').removeAttr('min');
@@ -1187,7 +1188,9 @@ function clearBuyerOrderDate() {
 
 function setBuyerPoRefDisplay(buyerPoNo, buyerPoDateIso) {
     if (G_ScheduleMode !== 'BUYER') return;
-    $('#txtBuyerPoNo').val(trim(buyerPoNo));
+    var no = trim(buyerPoNo);
+    $('#txtBuyerPoNo').val(no);
+    $('#txtDsBuyerPoLookup').val(no);
     $('#txtBuyerPoDate').val(toIsoDateOnly(buyerPoDateIso));
 }
 
@@ -1402,7 +1405,7 @@ function clearForm(keepEntryMeta) {
     clearItemFields();
     $('#ddlPendingOrderNo').val('');
     triggerPartyDdlChange($('#ddlPendingOrderNo'));
-    $('#txtDsClientLookup, #txtDsOrderLookup, #txtDsVendorLookup').val('');
+    $('#txtDsClientLookup, #txtDsOrderLookup, #txtDsBuyerPoLookup, #txtDsVendorLookup').val('');
     updateBuyerOrderLinesPanel();
 }
 
@@ -1552,8 +1555,13 @@ function isPoPartyLookupUi() {
     return G_ScheduleMode === 'PO';
 }
 
-function isPartyLookupUi() {
-    return isBuyerPoLookupUi() || isPoPartyLookupUi();
+/** Entry panel: hidden party dropdown replaced by object-list (order / PO no. only). */
+function isPartyDdlHiddenByLookup($ddl) {
+    if (!$('#dsEntryPanel').is(':visible')) return false;
+    if (!$ddl || !$ddl.length) return false;
+    var id = trim($ddl.attr('id') || '');
+    if (id === 'ddlPendingOrderNo' && (G_ScheduleMode === 'BUYER' || G_ScheduleMode === 'PO')) return true;
+    return false;
 }
 
 function destroyPartyDropdownSelect2($ddl) {
@@ -1566,13 +1574,13 @@ function destroyPartyDropdownSelect2($ddl) {
 
 function initPartyDropdownSelect2($ddl) {
     destroyPartyDropdownSelect2($ddl);
-    if (isPartyLookupUi()) return;
+    if (isPartyDdlHiddenByLookup($ddl)) return;
     $ddl.select2({ width: '100%' });
 }
 
 function triggerPartyDdlChange($ddl) {
     if (!$ddl || !$ddl.length) return;
-    if (isPartyLookupUi()) {
+    if (isPartyDdlHiddenByLookup($ddl)) {
         $ddl.trigger('change');
         return;
     }
@@ -1617,6 +1625,31 @@ function dsObjListMatchValue(cellValue, term, matchType) {
     return val.indexOf(t) >= 0;
 }
 
+/**
+ * When Order / PO No. lookup runs, restrict to the client or vendor already chosen
+ * (same rule as fetchPendingBuyerOrders / fetchPendingPoOrders).
+ */
+function filterDsPartyObjectListBySelectedParty(list, lookupField) {
+    if (!list || !list.length) return list || [];
+    if (G_ScheduleMode === 'BUYER' && (lookupField === 'order' || lookupField === 'buyerpono')) {
+        var clientCode = parseInt($('#ddlClient').val(), 10) || 0;
+        if (clientCode > 0) {
+            return list.filter(function (row) {
+                return String(row.CustomerMaster_Code || '') === String(clientCode);
+            });
+        }
+    }
+    if (G_ScheduleMode === 'PO' && lookupField === 'pono') {
+        var vendorCode = getSelectedVendorCode();
+        if (vendorCode > 0) {
+            return list.filter(function (row) {
+                return String(row.VendorMaster_Code || '') === String(vendorCode);
+            });
+        }
+    }
+    return list;
+}
+
 /** Pre-filter rows before object list (keeps shared control unchanged). */
 function filterDsPartyObjectListRows(list, searchValue, filterColumn, matchType, allSearchFields) {
     if (!list || !list.length) return [];
@@ -1639,10 +1672,16 @@ function resolveDsPartyObjectListFilterColumn(field, searchValue) {
     var s = trim(searchValue);
     var browse = dsPartySearchIsBrowse(s);
     if (G_ScheduleMode === 'BUYER') {
-        if (browse) return field === 'order' ? 'Order No' : 'Client';
+        if (browse) {
+            if (field === 'order') return 'Order No';
+            if (field === 'buyerpono') return 'Buyer PO No';
+            return 'Client';
+        }
+        if (field === 'buyerpono') return 'Buyer PO No';
         if (looksLikeBuyerOrderNoText(s)) return 'Order No';
         if (/^\d+$/.test(s)) return '';
-        return field === 'order' ? 'Order No' : 'Client';
+        if (field === 'order') return 'Order No';
+        return 'Client';
     }
     if (G_ScheduleMode === 'PO') {
         if (browse) return field === 'pono' ? 'PO No.' : 'Vendor';
@@ -1684,12 +1723,24 @@ function resolveDsPartyLookupFromInput($input) {
                 selectedName: on ? (trim($('#ddlPendingOrderNo option:selected').text()) || on) : ''
             };
         }
-        var cc = trim($('#ddlClient').val());
-        return {
-            field: 'client',
-            selectedCode: cc,
-            selectedName: cc ? trim($('#ddlClient option:selected').text()) : ''
-        };
+        if (id === 'txtDsBuyerPoLookup') {
+            // Committed value only (hidden) — same as Order No. uses ddl, not lookup text while typing.
+            var bpCommitted = trim($('#txtBuyerPoNo').val());
+            return {
+                field: 'buyerpono',
+                selectedCode: bpCommitted,
+                selectedName: bpCommitted
+            };
+        }
+        if (id === 'txtDsClientLookup') {
+            var cc = trim($('#ddlClient').val());
+            return {
+                field: 'client',
+                selectedCode: cc,
+                selectedName: cc ? trim($('#ddlClient option:selected').text()) : ''
+            };
+        }
+        return null;
     }
     if (G_ScheduleMode === 'PO') {
         if (id === 'txtDsOrderLookup') {
@@ -1700,20 +1751,15 @@ function resolveDsPartyLookupFromInput($input) {
                 selectedName: po ? (trim($('#ddlPendingOrderNo option:selected').text()) || po) : ''
             };
         }
-        var vc = trim($('#ddlVendor').val());
-        return {
-            field: 'vendor',
-            selectedCode: vc,
-            selectedName: vc ? trim($('#ddlVendor option:selected').text()) : ''
-        };
+        return null;
     }
     return null;
 }
 
 function focusNextDsPartyLookupField($input) {
     var selectors = G_ScheduleMode === 'BUYER'
-        ? ['#txtDsClientLookup', '#txtDsOrderLookup', '#ddlScheduleType', '#txtDeliveryMonth', '#txtDeliveryFrom']
-        : ['#txtDsVendorLookup', '#txtDsOrderLookup', '#ddlScheduleType', '#txtDeliveryMonth', '#txtDeliveryFrom'];
+        ? ['#txtDsOrderLookup', '#txtDsBuyerPoLookup', '#ddlScheduleType', '#txtDeliveryMonth', '#txtDeliveryFrom']
+        : ['#txtDsOrderLookup', '#ddlScheduleType', '#txtDeliveryMonth', '#txtDeliveryFrom'];
     var fields = [];
     selectors.forEach(function (sel) {
         var $el = $(sel);
@@ -1813,6 +1859,12 @@ function syncPoLookupFromDropdowns() {
     var orderVal = trim($('#ddlPendingOrderNo').val());
     var orderText = orderVal ? (trim($('#ddlPendingOrderNo option:selected').text()) || orderVal) : '';
     $('#txtDsOrderLookup').val(orderText);
+    var buyerPoNo = '';
+    if (orderVal) {
+        buyerPoNo = trim($('#ddlPendingOrderNo option:selected').attr('data-buyer-po-no'));
+    }
+    if (!buyerPoNo) buyerPoNo = trim($('#txtBuyerPoNo').val());
+    $('#txtDsBuyerPoLookup').val(buyerPoNo);
 }
 
 function syncPartyLookupFromDropdowns() {
@@ -1825,23 +1877,26 @@ function refreshPartyLookupUi() {
     var po = G_ScheduleMode === 'PO';
     var onEntry = $('#dsEntryPanel').is(':visible');
     var useLookup = (buyer || po) && onEntry;
-    $('#txtDsClientLookup').toggle(buyer && useLookup);
-    $('#txtDsVendorLookup').toggle(po && useLookup);
+    $('#txtDsClientLookup').hide();
+    $('#txtDsVendorLookup').hide();
+    $('#txtDsBuyerPoLookup').toggle(buyer && useLookup);
     $('#txtDsOrderLookup').toggle(useLookup);
     if (!useLookup) {
         $('#ddlClient, #ddlPendingOrderNo, #ddlVendor').removeClass('ds-select-value-only');
+        if (buyer) initPartyDropdownSelect2($('#ddlClient'));
+        if (po) initPartyDropdownSelect2($('#ddlVendor'));
         return;
     }
     if (buyer) {
-        destroyPartyDropdownSelect2($('#ddlClient'));
+        initPartyDropdownSelect2($('#ddlClient'));
         destroyPartyDropdownSelect2($('#ddlPendingOrderNo'));
     }
     if (po) {
-        destroyPartyDropdownSelect2($('#ddlVendor'));
+        initPartyDropdownSelect2($('#ddlVendor'));
         destroyPartyDropdownSelect2($('#ddlPendingOrderNo'));
     }
     var lockParty = G_EntryMode === 'view' || G_EntryMode === 'edit';
-    $('#txtDsClientLookup, #txtDsOrderLookup, #txtDsVendorLookup')
+    $('#txtDsOrderLookup, #txtDsBuyerPoLookup')
         .prop('readonly', lockParty)
         .prop('disabled', lockParty);
     syncPartyLookupFromDropdowns();
@@ -1916,11 +1971,17 @@ function applyDsBuyerPoFromObjectList(picked) {
 
 function showDsBuyerPoObjectList(field, typedValue) {
     if (G_ScheduleMode !== 'BUYER' || G_EntryMode === 'view' || G_EntryMode === 'edit') return;
-    G_DsBuyerPoLookupField = field === 'order' ? 'order' : 'client';
+    G_DsBuyerPoLookupField = field === 'order' ? 'order' : (field === 'buyerpono' ? 'buyerpono' : 'client');
     Showloader();
     loadDsBuyerPoObjectListRows().then(function (list) {
+        list = filterDsPartyObjectListBySelectedParty(list, G_DsBuyerPoLookupField);
         if (!list.length) {
-            toastr.warning('No pending Buyer PO records found.');
+            var clientSel = (parseInt($('#ddlClient').val(), 10) || 0) > 0;
+            if ((G_DsBuyerPoLookupField === 'order' || G_DsBuyerPoLookupField === 'buyerpono') && clientSel) {
+                toastr.warning('No pending Buyer PO records found for the selected client.');
+            } else {
+                toastr.warning('No pending Buyer PO records found.');
+            }
             return;
         }
         var open = parseDsPartyObjectListOpen(typedValue || '..');
@@ -2127,8 +2188,13 @@ function showDsPoObjectList(field, typedValue) {
     G_DsPoLookupField = field === 'pono' ? 'pono' : 'vendor';
     Showloader();
     loadDsPoObjectListRows().then(function (list) {
+        list = filterDsPartyObjectListBySelectedParty(list, G_DsPoLookupField);
         if (!list.length) {
-            toastr.warning('No pending purchase orders found.');
+            if (G_DsPoLookupField === 'pono' && getSelectedVendorCode() > 0) {
+                toastr.warning('No pending purchase orders found for the selected vendor.');
+            } else {
+                toastr.warning('No pending purchase orders found.');
+            }
             return;
         }
         var open = parseDsPartyObjectListOpen(typedValue || '..');
@@ -2199,7 +2265,12 @@ function onDsPartyLookupKeydown(e) {
 function wirePartyObjectListHandlers() {
     if (G_DsPartyLookupHandlersWired) return;
     G_DsPartyLookupHandlersWired = true;
-    $('#txtDsClientLookup, #txtDsOrderLookup, #txtDsVendorLookup').on('keydown', onDsPartyLookupKeydown);
+    $('#txtDsClientLookup, #txtDsOrderLookup, #txtDsBuyerPoLookup, #txtDsVendorLookup').on('keydown', onDsPartyLookupKeydown);
+    $('#txtDsBuyerPoLookup').on('input', function () {
+        var typed = trim($(this).val());
+        var committed = trim($('#txtBuyerPoNo').val());
+        if (typed !== committed) $('#txtBuyerPoNo').val('');
+    });
 }
 
 window.onDeliveryScheduleBuyerPoSelected = function (response) {
@@ -3397,7 +3468,7 @@ function validateBeforeSave() {
                     return;
                 }
                 if (!parseInt(line.poUomCode, 10)) {
-                    toastr.warning('Row ' + (idx + 1) + ': select POUOM.');
+                    toastr.warning('Row ' + (idx + 1) + ': select PO UOM.');
                     rowInvalid = true;
                     return;
                 }
@@ -3449,8 +3520,12 @@ function onClientChange() {
     }
     $('#ddlPendingOrderNo').val('');
     triggerPartyDdlChange($('#ddlPendingOrderNo'));
+    $('#txtBuyerPoNo').val('');
+    $('#txtDsBuyerPoLookup').val('');
+    $('#txtBuyerPoDate').val('');
     clearItemFields();
     loadPendingOrders().then(function () {
+        syncPartyLookupFromDropdowns();
         updateBuyerOrderLinesPanel();
     });
 }
@@ -4103,8 +4178,9 @@ function applySavedOrderToDropdown(orderNo, masterCode) {
 
     if (selectVal) {
         $ddl.val(selectVal);
-        if (isPartyLookupUi()) triggerPartyDdlChange($ddl);
+        if (isPartyDdlHiddenByLookup($ddl)) triggerPartyDdlChange($ddl);
         else if ($ddl.data('select2')) $ddl.trigger('change.select2');
+        else $ddl.trigger('change');
     }
 }
 
@@ -4404,6 +4480,19 @@ function formatPreviewNumber(n, decimals) {
     return x.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
+function previewUnitLabelIsPiece(unitLabel) {
+    var k = normRateUnitKey(unitLabel);
+    return k === 'PC' || k === 'PCS' || k === 'NOS';
+}
+
+/** PO (Store) preview/print qty decimals from Unit and PO UOM labels. */
+function previewStoreQtyDecimalsFromLabels(unitItem, pouom) {
+    return {
+        store: previewUnitLabelIsPiece(unitItem) ? DS_QTY_PC_DECIMALS : DS_QTY_MT_DECIMALS,
+        po: previewUnitLabelIsPiece(pouom) ? DS_QTY_PC_DECIMALS : DS_QTY_MTRS_DECIMALS
+    };
+}
+
 function previewScheduleMonthLabel(header) {
     var st = trim(pickField(header, ['ScheduleType'], ''));
     var from = trim(pickField(header, ['DeliveryFromDate'], ''));
@@ -4613,7 +4702,7 @@ function buildMonthlyPreviewItemGrid(header, lines, isStore) {
         + '<th rowspan="2">Item Name</th>'
         + '<th rowspan="2" class="c">Unit</th>';
     head1 += '<th colspan="' + weekNos.length + '">Qty(Store)</th>'
-        + '<th rowspan="2" class="c">POUOM</th>'
+        + '<th rowspan="2" class="c">PO UOM</th>'
         + '<th colspan="' + weekNos.length + '">Schedule Qty.</th>';
     head1 += '<th rowspan="2" class="r">Total</th>'
         + '<th rowspan="2" class="r">Rate</th><th rowspan="2" class="r">Amount</th>';
@@ -4628,17 +4717,30 @@ function buildMonthlyPreviewItemGrid(header, lines, isStore) {
     });
     head2 += '</tr>';
 
-    var weekTotals = {};
-    weekNos.forEach(function (w) { weekTotals[w] = 0; });
+    var weekStoreTotals = {};
     var weekPoTotals = {};
-    if (isStore) weekNos.forEach(function (w) { weekPoTotals[w] = 0; });
+    weekNos.forEach(function (w) {
+        weekStoreTotals[w] = 0;
+        weekPoTotals[w] = 0;
+    });
     var grandTotal = 0;
     var grandAmt = 0;
+    var footStoreQtyDecimals = 0;
+    var footPoQtyDecimals = 0;
 
     var body = '';
     rows.forEach(function (row, idx) {
         var rowTotal = previewWeekQtySum(row, isStore);
         var amt = isStore ? previewMonthlyStoreRowAmount(row) : previewMonthlyPorRowAmount(row);
+        var storeDec = DS_QTY_MT_DECIMALS;
+        var poDec = DS_QTY_MTRS_DECIMALS;
+        if (isStore) {
+            var storeQtyDec = previewStoreQtyDecimalsFromLabels(row.unitItem, row.pouom);
+            storeDec = storeQtyDec.store;
+            poDec = storeQtyDec.po;
+            footStoreQtyDecimals = Math.max(footStoreQtyDecimals, storeDec);
+            footPoQtyDecimals = Math.max(footPoQtyDecimals, poDec);
+        }
         grandTotal += rowTotal;
         grandAmt += amt;
         body += '<tr><td class="c">' + (idx + 1) + '</td>'
@@ -4647,15 +4749,16 @@ function buildMonthlyPreviewItemGrid(header, lines, isStore) {
             + '<td class="c">' + escapePreviewHtml(isStore ? row.unitItem : row.rateUnit) + '</td>';
         weekNos.forEach(function (w) {
             var sv = parseNum(row.weekStoreQtys[w]);
-            body += '<td class="r">' + formatPreviewNumber(sv, 3) + '</td>';
+            weekStoreTotals[w] += sv;
+            body += '<td class="r">' + formatPreviewNumber(sv, storeDec) + '</td>';
         });
         body += '<td class="c">' + escapePreviewHtml(row.pouom) + '</td>';
         weekNos.forEach(function (w) {
             var pv = parseNum(row.weekPoQtys[w]);
             weekPoTotals[w] += pv;
-            body += '<td class="r">' + formatPreviewNumber(pv, 3) + '</td>';
+            body += '<td class="r">' + formatPreviewNumber(pv, poDec) + '</td>';
         });
-        body += '<td class="r">' + formatPreviewNumber(rowTotal, 3) + '</td>'
+        body += '<td class="r">' + formatPreviewNumber(rowTotal, poDec) + '</td>'
             + '<td class="r">' + formatPreviewNumber(row.rate, 2) + '</td>'
             + '<td class="r">' + formatPreviewNumber(amt, 2) + '</td></tr>';
     });
@@ -4669,12 +4772,14 @@ function buildMonthlyPreviewItemGrid(header, lines, isStore) {
     }
 
     var foot = '<tr class="ds-vds-total-row"><td colspan="4" class="r"><strong>Total :</strong></td>';
-    weekNos.forEach(function () { foot += '<td></td>'; });
+    weekNos.forEach(function (w) {
+        foot += '<td class="r"><strong>' + formatPreviewNumber(weekStoreTotals[w], footStoreQtyDecimals) + '</strong></td>';
+    });
     foot += '<td></td>';
     weekNos.forEach(function (w) {
-        foot += '<td class="r"><strong>' + formatPreviewNumber(weekPoTotals[w], 0) + '</strong></td>';
+        foot += '<td class="r"><strong>' + formatPreviewNumber(weekPoTotals[w], footPoQtyDecimals) + '</strong></td>';
     });
-    foot += '<td class="r"><strong>' + formatPreviewNumber(grandTotal, 0) + '</strong></td>'
+    foot += '<td class="r"><strong>' + formatPreviewNumber(grandTotal, footPoQtyDecimals) + '</strong></td>'
         + '<td></td><td class="r"><strong>' + formatPreviewNumber(grandAmt, 2) + '</strong></td></tr>';
 
     return { thead: head1 + head2, tbody: body + foot, totalAmt: grandAmt };
@@ -4744,21 +4849,24 @@ function buildPoDeliveryPreviewHtml(header, lines) {
             + grid.thead + '</thead><tbody>' + grid.tbody + '</tbody></table>';
     } else {
         var itemHead = isStore
-            ? '<tr><th>Sr. No.</th><th>Part Number</th><th>Item Name</th><th>Unit</th><th>Qty(Store)</th><th>POUOM</th><th>POQty</th><th>Rate</th><th>Amount</th></tr>'
+            ? '<tr><th>Sr. No.</th><th>Part Number</th><th>Item Name</th><th>Unit</th><th>Qty(Store)</th><th>PO UOM</th><th>POQty</th><th>Rate</th><th>Amount</th></tr>'
             : '<tr><th>Sr. No.</th><th>Part Number</th><th>Item Name</th><th>Rate Unit</th><th>Qty MT</th><th>Qty Pc</th><th>Qty MTRS</th><th>Rate</th><th>Amount</th></tr>';
         var itemRows = '';
         asList(lines).forEach(function (line, idx) {
             var amt = previewLineAmount(line, isStore);
             var sr = pickField(line, ['RowNo'], idx + 1);
             if (isStore) {
+                var storeQtyDec = previewStoreQtyDecimalsFromLabels(
+                    pickField(line, ['UnitItem'], ''),
+                    pickField(line, ['POUOM'], ''));
                 itemRows += '<tr>'
                     + '<td class="c">' + escapePreviewHtml(sr) + '</td>'
                     + '<td>' + escapePreviewHtml(pickField(line, ['ItemCode'], '')) + '</td>'
                     + '<td>' + escapePreviewHtml(pickField(line, ['ItemName'], '')) + '</td>'
                     + '<td class="c">' + escapePreviewHtml(pickField(line, ['UnitItem'], '')) + '</td>'
-                    + '<td class="r">' + formatPreviewNumber(pickField(line, ['QtyStore'], 0), 3) + '</td>'
+                    + '<td class="r">' + formatPreviewNumber(pickField(line, ['QtyStore'], 0), storeQtyDec.store) + '</td>'
                     + '<td class="c">' + escapePreviewHtml(pickField(line, ['POUOM'], '')) + '</td>'
-                    + '<td class="r">' + formatPreviewNumber(pickField(line, ['QtyMTRS'], 0), 3) + '</td>'
+                    + '<td class="r">' + formatPreviewNumber(pickField(line, ['QtyMTRS'], 0), storeQtyDec.po) + '</td>'
                     + '<td class="r">' + formatPreviewNumber(pickField(line, ['Rate'], 0), 2) + '</td>'
                     + '<td class="r">' + formatPreviewNumber(amt, 2) + '</td>'
                     + '</tr>';
