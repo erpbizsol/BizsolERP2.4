@@ -1,4 +1,0 @@
-wwwroot\Script\CoilProductionPlan.js
-wwwroot\Script\RollingProductionEntry.js
-wwwroot\Script\RollingProductionSummary.js
-wwwroot\Script\SlittingProductionEntry.js

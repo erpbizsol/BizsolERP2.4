@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\build\Bizsol.WebERP.UI.Production.Transactions.props" />
-</Project>
