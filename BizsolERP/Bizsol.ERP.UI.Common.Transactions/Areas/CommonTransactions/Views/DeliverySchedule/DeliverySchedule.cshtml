@@ -6,7 +6,7 @@
 <link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v111"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Transactions/Script/DeliverySchedule.js?v=ds-v146"></script>
 
 <style>
     #dsPage.ds-page {
@@ -48,15 +48,15 @@
         }
     }
 
-    /* Buyer PO / PO (RM, Store): party fields use object-list lookup only (no Select2) */
-    #dsPage[data-schedule-mode="BUYER"] #ddlClient,
+    /* Buyer PO: Client dropdown + Order/Buyer PO object-list. PO (RM/Store): Vendor dropdown + PO No. object-list */
     #dsPage[data-schedule-mode="BUYER"] #ddlPendingOrderNo,
-    #dsPage[data-schedule-mode="BUYER"] #dsClientCol .select2-container,
     #dsPage[data-schedule-mode="BUYER"] #dsOrderNoCol .select2-container,
-    #dsPage[data-schedule-mode="PO"] #ddlVendor,
+    #dsPage[data-schedule-mode="BUYER"] #txtDsClientLookup {
+        display: none !important;
+    }
     #dsPage[data-schedule-mode="PO"] #ddlPendingOrderNo,
-    #dsPage[data-schedule-mode="PO"] #dsVendorCol .select2-container,
-    #dsPage[data-schedule-mode="PO"] #dsOrderNoCol .select2-container {
+    #dsPage[data-schedule-mode="PO"] #dsOrderNoCol .select2-container,
+    #dsPage[data-schedule-mode="PO"] #txtDsVendorLookup {
         display: none !important;
     }
 
@@ -412,6 +412,25 @@
     #dsPage.ds-readonly .ds-qty { background: #f3f4f6 !important; color: #6b7280 !important; pointer-events: none; }
     #dsPage.ds-readonly .select2-container { pointer-events: none; opacity: 0.92; }
 
+    /* Edit: header locked; order lines — qty inputs only */
+    #dsPage.ds-edit-qty-only #dsEntryPanel .form-control:not(.ds-qty),
+    #dsPage.ds-edit-qty-only #dsEntryPanel .form-select,
+    #dsPage.ds-edit-qty-only #dsEntryPanel .ds-party-lookup {
+        background: #f3f4f6 !important;
+        color: #6b7280 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only #dsOrderLinesBlock .form-select {
+        background: #f3f4f6 !important;
+        color: #6b7280 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only #dsOrderLinesBlock input:not(.ds-qty) {
+        background: #f3f4f6 !important;
+        pointer-events: none;
+    }
+    #dsPage.ds-edit-qty-only .select2-container { pointer-events: none; opacity: 0.92; }
+
     /* Delete confirm — same pattern as Asset Type Master (im-delete-*) */
     #dsDeleteConfirmBackdrop.im-backdrop {
         position: fixed; inset: 0; background: rgba(8,12,36,0.54); backdrop-filter: blur(5px);
@@ -535,6 +554,8 @@
     .ds-vds-header-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 16px; }
     .ds-vds-header-left { text-align: left; flex: 0 0 42%; }
     .ds-vds-header-right { text-align: right; flex: 1; }
+    .ds-vds-logo-wrap { margin: 0 0 6px 0; }
+    .ds-vds-logo { display: block; max-width: 92px; max-height: 76px; width: auto; height: auto; object-fit: contain; }
     .ds-vds-gstin { font-weight: 700; }
     .ds-vds-company-title { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
     .ds-vds-company-name { font-weight: 700; font-size: 14px; text-transform: uppercase; margin-bottom: 4px; }
@@ -625,17 +646,19 @@
                 <input type="date" id="txtEntryDate" class="form-control box_border" />
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsBuyerPoNoCol" style="display:none;">
-                <label for="txtBuyerPoNo">Buyer PO No</label>
-                <input type="text" id="txtBuyerPoNo" class="form-control box_border" disabled />
+                <label for="txtDsBuyerPoLookup">Buyer PO No</label>
+                <input type="text" id="txtDsBuyerPoLookup" class="form-control box_border ds-party-lookup" style="display:none;"
+                       autocomplete="off" />
+                <input type="hidden" id="txtBuyerPoNo" />
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsBuyerPoDateCol" style="display:none;">
                 <label for="txtBuyerPoDate">Buyer PO Date</label>
                 <input type="date" id="txtBuyerPoDate" class="form-control box_border" disabled />
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsVendorCol" style="display:none;">
-                <label for="txtDsVendorLookup">Vendor <span class="text-danger">*</span></label>
+                <label for="ddlVendor">Vendor <span class="text-danger">*</span></label>
                 <input type="text" id="txtDsVendorLookup" class="form-control box_border ds-party-lookup" style="display:none;"
-                       autocomplete="off" />
+                       autocomplete="off" aria-hidden="true" tabindex="-1" />
                 <select id="ddlVendor" class="form-select box_border">
                     <option value="">-- Select vendor --</option>
                 </select>
@@ -658,9 +681,9 @@
                 <input type="date" id="txtOrderDate" class="form-control box_border" disabled />
             </div>
             <div class="col-12 col-sm-6 col-md-3 ds-fg" id="dsClientCol">
-                <label for="txtDsClientLookup">Client <span class="text-danger">*</span></label>
+                <label for="ddlClient">Client <span class="text-danger">*</span></label>
                 <input type="text" id="txtDsClientLookup" class="form-control box_border ds-party-lookup" style="display:none;"
-                       autocomplete="off" />
+                       autocomplete="off" aria-hidden="true" tabindex="-1" />
                 <select id="ddlClient" class="form-select box_border">
                     <option value="">-- Select client --</option>
                 </select>
@@ -741,6 +764,7 @@
             <p class="ds-preview-toolbar-title" id="dsPreviewTitle">Vendor Delivery Schedule Preview</p>
             <div class="ds-preview-toolbar-actions">
                 <button type="button" id="dsBtnPreviewPrint" class="primary"><i class="fas fa-print"></i> Print</button>
+                <button type="button" id="dsBtnPreviewDownload"><i class="fas fa-download"></i> Download</button>
                 <button type="button" id="dsBtnPreviewClose"><i class="fas fa-times"></i> Close</button>
             </div>
         </div>
