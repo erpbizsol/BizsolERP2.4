@@ -2240,14 +2240,14 @@ function validatePayload(payload) {
                 return false;
             }
         }
-        if (!tab.Items || !tab.Items.length) {
-            msmToastError('Please add at least one item for ' + tab.Type + '.');
-            focusOccurrenceTab(tab.Type);
-            return false;
-        }
-        for (const item of tab.Items) {
-            if (!item.ItemMaster_Code && !item.ItemCode) {
+        for (const item of tab.Items || []) {
+            if (!item.ItemMaster_Code && !String(item.ItemCode || '').trim()) {
                 msmToastError('Please select item code for ' + tab.Type + '.');
+                focusOccurrenceTab(tab.Type);
+                return false;
+            }
+            if (!String(item.ItemName || '').trim()) {
+                msmToastError('Please select item name for ' + tab.Type + '.');
                 focusOccurrenceTab(tab.Type);
                 return false;
             }
@@ -2256,7 +2256,7 @@ function validatePayload(payload) {
                 focusOccurrenceTab(tab.Type);
                 return false;
             }
-            if (!item.Action) {
+            if (!String(item.Action || '').trim()) {
                 msmToastError('Please select action for ' + tab.Type + '.');
                 focusOccurrenceTab(tab.Type);
                 return false;
