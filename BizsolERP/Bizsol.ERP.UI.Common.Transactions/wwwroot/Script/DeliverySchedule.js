@@ -146,12 +146,10 @@ function monthValueFromIsoDate(iso) {
     return s.substring(0, 7);
 }
 
-/** yyyy-MM for Month & Year when blank (PO date month, then entry date, then current month). */
+/** yyyy-MM for Month & Year when blank (entry date month, then calendar current month). */
 function defaultPoDeliveryMonthValue() {
     var existing = trim($('#txtDeliveryMonth').val());
     if (existing) return existing;
-    var fromPo = monthValueFromIsoDate(G_PoDateIso || $('#txtPoDate').val());
-    if (fromPo) return fromPo;
     var fromEntry = monthValueFromIsoDate($('#txtEntryDate').val());
     if (fromEntry) return fromEntry;
     return currentMonthValue();
