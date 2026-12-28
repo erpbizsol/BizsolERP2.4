@@ -78,19 +78,19 @@ const ImportExportService = {
         });
     },
 
-    GetImportDatabaseList: function GetImportDatabaseList(payload) {
+    GetImportDatabaseList: function GetImportDatabaseList(payload, options) {
         var URL = UrlService.API_ENDPOINT_IMPORT_EXPORT + '/GetImportDatabaseList';
-        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}));
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}), options);
     },
 
-    ValidateImportConnection: function ValidateImportConnection(payload) {
+    ValidateImportConnection: function ValidateImportConnection(payload, options) {
         var URL = UrlService.API_ENDPOINT_IMPORT_EXPORT + '/ValidateImportConnection';
-        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}));
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}), options);
     },
 
-    BuildImportAuthKey: function BuildImportAuthKey(payload) {
+    BuildImportAuthKey: function BuildImportAuthKey(payload, options) {
         var URL = UrlService.API_ENDPOINT_IMPORT_CONNECTION + '/BuildImportAuthKey';
-        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}));
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload || {}), options);
     },
 
     normalizeImportCellValue: normalizeImportCellValue,

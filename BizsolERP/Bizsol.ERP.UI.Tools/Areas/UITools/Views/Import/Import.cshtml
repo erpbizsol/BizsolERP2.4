@@ -7,7 +7,7 @@
 <script src="~/assets/libs/jszip/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <!-- Import.js loads on page load; Connect modal via Import Others Client -->
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Tools/script/ImportConnection.js?v=import-conn-v119"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Tools/script/ImportConnection.js?v=import-conn-v120"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/bizsolpbcontrols.js"></script>
 
@@ -768,12 +768,14 @@
 
                 <div class="imp-conn-row">
                     <label class="imp-conn-label" for="impConnUser">User Name</label>
-                    <input type="text" id="impConnUser" class="form-control form-control-sm box_border" autocomplete="off" />
+                    <input type="text" id="impConnUser" class="form-control form-control-sm box_border"
+                           autocomplete="off" autocapitalize="off" spellcheck="false" />
                 </div>
 
                 <div class="imp-conn-row">
                     <label class="imp-conn-label" for="impConnPassword">Password</label>
-                    <input type="password" id="impConnPassword" class="form-control form-control-sm box_border" autocomplete="off" />
+                    <input type="password" id="impConnPassword" class="form-control form-control-sm box_border"
+                           autocomplete="new-password" />
                 </div>
 
                 <button type="button" id="impConnLoadDb" class="btn btn-primary btn-sm btn-height">
