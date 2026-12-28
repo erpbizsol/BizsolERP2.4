@@ -24,35 +24,79 @@
     #PaymentPlanPage #dvPpLanding.pp-landing-hidden { display: none !important; }
     #PaymentPlanPage #dvPpReview { display: none; flex: 1; flex-direction: column; min-height: 0; }
     #PaymentPlanPage #dvPpReview.pp-review-visible { display: flex; }
-    #PaymentPlanPage .pp-review-master {
-        flex-shrink: 0; padding: 12px 16px; border-bottom: 1px solid #eef0f8; background: #fafbff;
+    /* ---- plan approval screen (party-wise / line-wise / full plan) ---- */
+    #PaymentPlanPage .pp-rv-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; background: #f1f5f9; }
+    #PaymentPlanPage .pp-rv-back { border: none; background: none; color: #2563eb; font-size: 0.78rem; font-weight: 700; padding: 0; cursor: pointer; margin-bottom: 6px; }
+    #PaymentPlanPage .pp-rv-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    #PaymentPlanPage .pp-rv-title { font-size: 1.15rem; font-weight: 800; color: #0f172a; }
+    #PaymentPlanPage .pp-rv-sub { font-size: 0.76rem; color: #64748b; margin-top: 2px; }
+    #PaymentPlanPage .pp-rv-summary { display: flex; flex-wrap: wrap; gap: 8px; }
+    #PaymentPlanPage .pp-rv-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px 12px; min-width: 104px; }
+    #PaymentPlanPage .pp-rv-card .lbl { display: block; font-size: 0.66rem; color: #64748b; font-weight: 600; }
+    #PaymentPlanPage .pp-rv-card .val { display: block; font-size: 0.95rem; font-weight: 800; color: #0f172a; }
+    #PaymentPlanPage .pp-rv-card.ok .val { color: #047857; }
+    #PaymentPlanPage .pp-rv-card.hold .val { color: #b45309; }
+    #PaymentPlanPage .pp-rv-card.rej .val { color: #b91c1c; }
+    #PaymentPlanPage .pp-rv-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+    #PaymentPlanPage .pp-rv-panel-title { font-size: 0.8rem; font-weight: 700; color: #334155; margin-bottom: 8px; }
+    #PaymentPlanPage .pp-rv-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    #PaymentPlanPage .pp-rv-level { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 8px 10px; }
+    #PaymentPlanPage .pp-rv-level .dot {
+        width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+        font-size: 0.68rem; font-weight: 800; background: #e2e8f0; color: #64748b;
     }
-    #PaymentPlanPage .pp-review-master-title { font-size: 1.05rem; font-weight: 800; color: #1e3a8a; margin: 0 0 4px; }
-    #PaymentPlanPage .pp-review-master-meta { font-size: 0.78rem; color: #64748b; }
-    #PaymentPlanPage .pp-review-toolbar {
-        flex-shrink: 0; padding: 8px 14px; border-bottom: 1px solid #eef0f8; background: #fff;
-        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    #PaymentPlanPage .pp-rv-level .t { font-size: 0.78rem; font-weight: 700; color: #0f172a; }
+    #PaymentPlanPage .pp-rv-level .s { font-size: 0.7rem; color: #64748b; margin-top: 1px; }
+    #PaymentPlanPage .pp-rv-level.done { background: #ecfdf5; border-color: #a7f3d0; }
+    #PaymentPlanPage .pp-rv-level.done .dot { background: #10b981; color: #fff; }
+    #PaymentPlanPage .pp-rv-level.current { background: #eff6ff; border-color: #60a5fa; }
+    #PaymentPlanPage .pp-rv-level.current .dot { background: #2563eb; color: #fff; }
+    #PaymentPlanPage .pp-rv-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 10px; }
+    #PaymentPlanPage .pp-rv-toolbar .spacer { flex: 1; }
+    #PaymentPlanPage .pp-rv-sel { font-size: 0.78rem; color: #475569; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    #PaymentPlanPage .pp-rv-btn { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    #PaymentPlanPage .pp-rv-btn:disabled { opacity: 0.45; cursor: default; }
+    #PaymentPlanPage .pp-rv-btn.a { background: #15803d; border-color: #15803d; color: #fff; }
+    #PaymentPlanPage .pp-rv-btn.n, #PaymentPlanPage .pp-rv-btn.v { color: #b45309; border-color: #fcd34d; background: #fffbeb; }
+    #PaymentPlanPage .pp-rv-btn.r { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+    #PaymentPlanPage .pp-rv-btn.submit { background: linear-gradient(135deg, #667eea, #764ba2); border-color: transparent; color: #fff; }
+    #PaymentPlanPage .pp-rv-tablewrap { overflow-x: auto; }
+    #PaymentPlanPage .pp-rv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 980px; }
+    #PaymentPlanPage .pp-rv-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: #64748b; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+    #PaymentPlanPage .pp-rv-table td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    #PaymentPlanPage .pp-rv-table .num { text-align: right; white-space: nowrap; }
+    #PaymentPlanPage .pp-rv-table tr.party td { background: #f1f5f9; font-weight: 700; }
+    #PaymentPlanPage .pp-rv-table tr.act-A td { background: #dcfce7; }
+    #PaymentPlanPage .pp-rv-table tr.act-N td { background: #fef9c3; }
+    #PaymentPlanPage .pp-rv-table tr.act-R td { background: #fee2e2; }
+    #PaymentPlanPage .pp-rv-table .toggle { width: 20px; height: 20px; padding: 0; border: 1px solid #94a3b8; border-radius: 4px; background: #fff; line-height: 1; cursor: pointer; font-weight: 700; margin-right: 6px; }
+    #PaymentPlanPage .pp-rv-table .sub { font-weight: 500; color: #64748b; font-size: 0.72rem; margin-left: 4px; }
+    #PaymentPlanPage .pp-rv-table select, #PaymentPlanPage .pp-rv-table input[type="text"] {
+        height: 26px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0 6px; font-size: 12px; background: #fff; max-width: 100%;
     }
-    #PaymentPlanPage .pp-review-lines {
-        flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 16px; background: #f1f5f9;
-    }
-    #PaymentPlanPage .pp-review-line {
-        display: flex; align-items: flex-start; gap: 10px; background: #fff; border: 1px solid #e2e8f0;
-        border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 1px 6px rgba(0,0,0,0.04);
-    }
-    #PaymentPlanPage .pp-review-line.pp-review-actionable { border-left: 4px solid #667eea; }
-    #PaymentPlanPage .pp-review-chk { width: 16px; height: 16px; margin-top: 4px; accent-color: #667eea; flex-shrink: 0; }
-    #PaymentPlanPage .pp-review-line-body { flex: 1; min-width: 0; }
-    #PaymentPlanPage .pp-review-line-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    #PaymentPlanPage .pp-review-party { font-weight: 800; color: #1e293b; font-size: 0.9rem; }
-    #PaymentPlanPage .pp-review-amount { font-weight: 800; color: #2563eb; white-space: nowrap; }
-    #PaymentPlanPage .pp-review-sub { font-size: 0.75rem; color: #64748b; margin-top: 4px; }
-    #PaymentPlanPage .pp-review-line-levels { margin-top: 8px; }
-    #PaymentPlanPage .pp-review-pending { font-size: 0.72rem; font-weight: 700; color: #b45309; margin-top: 6px; }
-    #PaymentPlanPage .pp-review-pending.done { color: #047857; }
+    #PaymentPlanPage .pp-rv-table input[type="text"] { width: 150px; }
+    #PaymentPlanPage .pp-rv-table input.need { border-color: #dc2626; background: #fef2f2; }
+    #PaymentPlanPage .pp-rv-table input[type="checkbox"] { accent-color: #667eea; }
+    #PaymentPlanPage .pp-rv-tag { font-size: 0.72rem; font-weight: 700; }
+    #PaymentPlanPage .pp-rv-tag.A { color: #047857; }
+    #PaymentPlanPage .pp-rv-tag.N, #PaymentPlanPage .pp-rv-tag.V { color: #b45309; }
+    #PaymentPlanPage .pp-rv-tag.R { color: #b91c1c; }
+    #PaymentPlanPage .pp-rv-tag.P { color: #64748b; }
     #PaymentPlanPage .pp-btn-wf { background: #fff; color: #475569; border: 1px solid #cbd5e1; }
-    #PaymentPlanPage .pp-btn-wf.pp-wf-verify { color: #0891b2; border-color: rgba(8, 145, 178, 0.35); }
-    #PaymentPlanPage .pp-btn-wf.pp-wf-approve { color: #7c3aed; border-color: rgba(124, 58, 237, 0.35); }
+    /* ---- all plans grid (as on date) ---- */
+    #PaymentPlanPage .pp-lvl-chips { display: flex; gap: 4px; }
+    #PaymentPlanPage .pp-lvl-chip {
+        display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 20px; padding: 0 6px; border-radius: 999px;
+        font-size: 0.66rem; font-weight: 800; border: 1.5px solid #cbd5e1; color: #64748b; background: #e2e8f0;
+    }
+    #PaymentPlanPage .pp-lvl-chip.A { background: #15803d; border-color: #15803d; color: #fff; }
+    #PaymentPlanPage .pp-lvl-chip.C { background: #fff; border-color: #2563eb; color: #2563eb; }
+    #PaymentPlanPage .pp-lvl-note { font-size: 0.68rem; color: #64748b; margin-top: 2px; text-align: left; }
+    #PaymentPlanPage .pp-status-pill.posted { background: #e0e7ff; color: #4338ca; }
+    #PaymentPlanPage .pp-status-pill.rejected { background: #fee2e2; color: #b91c1c; }
+    #PaymentPlanPage .pp-status-pill.hold { background: #ffedd5; color: #c2410c; }
+    #PaymentPlanPage #ppLandingAllPlansSection .pp-status-pill { margin-top: 0; white-space: nowrap; }
+    #PaymentPlanPage #ppLandingAllPlansSection .pp-lvl-chips { justify-content: flex-start; }
     #PaymentPlanPage .pp-stats-strip {
         display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap;
         width: 100%; min-width: 0; padding-top: 6px;
@@ -441,16 +485,22 @@
         </header>
         <div class="pp-landing-filter-bar">
             <div class="row g-2 align-items-end mx-0">
-                <div class="col-auto">
+                <div class="col-auto" id="ppFromCol">
                     <div class="pp-locate-date-wrap">
                         <label for="txtPpLandingFrom">From date</label>
                         <input type="date" id="txtPpLandingFrom" autocomplete="off" />
                     </div>
                 </div>
-                <div class="col-auto">
+                <div class="col-auto" id="ppToCol">
                     <div class="pp-locate-date-wrap">
                         <label for="txtPpLandingTo">To date</label>
                         <input type="date" id="txtPpLandingTo" autocomplete="off" />
+                    </div>
+                </div>
+                <div class="col-auto d-none" id="ppAsOnCol">
+                    <div class="pp-locate-date-wrap">
+                        <label for="txtPpAsOnDate">As on date</label>
+                        <input type="date" id="txtPpAsOnDate" autocomplete="off" />
                     </div>
                 </div>
                 <div class="col-6 col-sm-4 col-md-3 col-lg-2 pp-minw-0 d-none" id="ppLandingSearchCol">
@@ -499,29 +549,35 @@
                 </div>
             </div>
         </header>
-        <div class="pp-review-master">
-            <div class="pp-review-master-title" id="ppReviewMasterTitle">—</div>
-            <div class="pp-review-master-meta" id="ppReviewMasterMeta"></div>
-        </div>
-        <div class="pp-review-toolbar" id="ppReviewToolbar">
-            <label class="pp-unified-toggle mb-0" for="chkPpReviewSelectAll">
-                <input type="checkbox" id="chkPpReviewSelectAll" />
-                Select all I can act on
-            </label>
-            <label class="pp-unified-toggle mb-0 ms-2" for="chkPpReviewMyPendingOnly">
-                <input type="checkbox" id="chkPpReviewMyPendingOnly" />
-                My pending only
-            </label>
-            <div class="ms-md-auto d-flex gap-2 flex-wrap">
-                <button type="button" id="btnPpReviewVerify" class="pp-btn pp-btn-wf pp-wf-verify">
-                    <i class="fas fa-user-check" aria-hidden="true"></i> Verify level
-                </button>
-                <button type="button" id="btnPpReviewApprove" class="pp-btn pp-btn-wf pp-wf-approve">
-                    <i class="fas fa-thumbs-up" aria-hidden="true"></i> Approve
-                </button>
+        <div class="pp-rv-scroll">
+            <button type="button" class="pp-rv-back" id="btnPpRvBackLink">&larr; Back to all plans</button>
+            <div class="pp-rv-head">
+                <div>
+                    <div class="pp-rv-title" id="ppRvTitle">—</div>
+                    <div class="pp-rv-sub" id="ppRvSub"></div>
+                </div>
+                <div class="pp-rv-summary" id="ppRvSummary"></div>
+            </div>
+            <div class="pp-rv-panel">
+                <div class="pp-rv-panel-title" id="ppRvProgressTitle">Approval progress</div>
+                <div class="pp-rv-levels" id="ppRvLevels"></div>
+            </div>
+            <div class="pp-rv-panel">
+                <div class="pp-rv-toolbar" id="ppRvToolbar">
+                    <label class="pp-rv-sel"><input type="checkbox" id="chkPpRvAll" /> Select all</label>
+                    <span class="pp-rv-sel" id="ppRvSelCount">0 selected</span>
+                    <button type="button" class="pp-rv-btn a" id="btnPpRvApprove" data-act="A">Approve</button>
+                    <button type="button" class="pp-rv-btn n" id="btnPpRvHoldNext" data-act="N">Hold &ndash; next plan</button>
+                    <button type="button" class="pp-rv-btn r" id="btnPpRvReject" data-act="R">Reject</button>
+                    <span class="spacer"></span>
+                    <label class="pp-rv-sel"><input type="checkbox" id="chkPpRvMyOnly" /> My pending only</label>
+                    <button type="button" class="pp-rv-btn" id="btnPpRvExpand">Expand all</button>
+                    <button type="button" class="pp-rv-btn" id="btnPpRvReset">Reset</button>
+                    <button type="button" class="pp-rv-btn submit" id="btnPpRvSubmit" disabled>Submit</button>
+                </div>
+                <div class="pp-rv-tablewrap" id="ppRvTableWrap" aria-live="polite"></div>
             </div>
         </div>
-        <div id="ppReviewLineList" class="pp-review-lines" aria-live="polite"></div>
     </div>
 
     <div id="dvPpLocate" class="pp-locate-shell pp-locate-hidden">
@@ -633,40 +689,21 @@
     </div>
 </div>
 
-<div class="modal fade" id="dvPpVerifyConfirmModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content">
-            <div class="modal-header py-2">
-                <h6 class="modal-title mb-0">Verify selected lines?</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body py-3">
-                <p class="mb-0">Are you sure you want to verify the selected records at the current level?</p>
-            </div>
-            <div class="modal-footer py-2">
-                <button type="button" class="btn btn-secondary btn-sm" id="btnPpVerifyConfirmCancel" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary btn-sm" id="btnPpVerifyConfirmYes">
-                    <i class="fas fa-user-check" aria-hidden="true"></i> Yes, Verify
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
 <div class="modal fade" id="dvPpApproveConfirmModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header py-2">
-                <h6 class="modal-title mb-0">Approve selected lines?</h6>
+                <h6 class="modal-title mb-0">Submit approval?</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body py-3">
-                <p class="mb-0">Are you sure you want to approve the selected records?</p>
+                <p class="mb-2">The following will be saved at your approval level:</p>
+                <ul class="mb-0 small" id="ppApproveConfirmList"></ul>
             </div>
             <div class="modal-footer py-2">
                 <button type="button" class="btn btn-secondary btn-sm" id="btnPpApproveConfirmCancel" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-success btn-sm" id="btnPpApproveConfirmYes">
-                    <i class="fas fa-thumbs-up" aria-hidden="true"></i> Yes, Approve
+                    <i class="fas fa-check" aria-hidden="true"></i> Yes, Submit
                 </button>
             </div>
         </div>

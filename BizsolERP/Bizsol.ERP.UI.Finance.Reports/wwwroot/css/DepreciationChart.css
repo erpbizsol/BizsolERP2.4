@@ -503,6 +503,32 @@ body:has(#depreciationChartPage) #modern-content.modern-content > main {
 }
 #depreciationChartPage .dc-btn--freeze:hover { background: #274b79; }
 
+#depreciationChartPage .dc-btn--verify {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1.5px solid #6ee7b7;
+    font-weight: 700;
+}
+#depreciationChartPage .dc-btn--verify:hover:not(:disabled) {
+    background: #d1fae5;
+    border-color: #10b981;
+    color: #065f46;
+}
+#depreciationChartPage .dc-btn--verify:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+}
+
+#dcConfirmModal .dc-btn--verify {
+    background: #059669;
+    color: #fff;
+    border: 1px solid #059669;
+}
+#dcConfirmModal .dc-btn--verify:hover {
+    background: #047857;
+}
+
 /* ---------- rows ---------- */
 .dc-row-group,
 .dc-row-sub,

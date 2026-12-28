@@ -40,6 +40,12 @@ const MaintenanceScheduleMasterService = {
         );
     },
 
+    GetMachineWiseCheckList: function GetMachineWiseCheckList(machineMaster_Code) {
+        var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster
+            + '/GetMachineWiseCheckList?machineMaster_Code=' + encodeURIComponent(machineMaster_Code || 0);
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
     GetPeriodicityMasterList: function GetPeriodicityMasterList() {
         var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + `/GetPeriodicityMasterList`;
         return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
@@ -86,6 +92,12 @@ const MaintenanceScheduleMasterService = {
         );
     },
 
+    /** All schedules + transactions + checklist + item rows (GETALLDATA). */
+    GetMaintenanceScheduleMasterAllData: function GetMaintenanceScheduleMasterAllData() {
+        var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + '/GetMaintenanceScheduleMasterAllData';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
     GetMaintenanceScheduleMasterByCode: function GetMaintenanceScheduleMasterByCode(code) {
         var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster
             + '/GetMaintenanceScheduleMasterByCode?code=' + encodeURIComponent(code || 0);
@@ -115,6 +127,11 @@ const MaintenanceScheduleMasterService = {
                 return value;
             }
         );
+    },
+
+    GetPriorityList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetPriorityList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
 }

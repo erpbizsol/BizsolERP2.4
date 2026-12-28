@@ -1,23 +1,13 @@
 import { MaintenanceRequestService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MaintenanceRequestService.js';
 import { MaintenanceScheduleMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MaintenanceScheduleMasterService.js';
-import { ItemMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_ItemMasterService.js';
 import { UOMMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/UOMMasterService.js';
-import { IndentMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/IndentMasterService.js';
 import { initializeObjectlistControl } from '../../Bizsol.WebERP.UI.Shared/js/Pages/CustomControl/_ObjectListControlPage.js';
-
-const FALLBACK_MAINTENANCE_TYPES = [
-    { value: 'Major', text: 'Major' },
-    { value: 'Minor', text: 'Minor' }
-];
-
-const FALLBACK_TYPES = [
-    { value: 'From Schedule', text: 'From Schedule' },
-    { value: 'Breakdown', text: 'Breakdown' },
-    { value: 'Preventive', text: 'Preventive' },
-    { value: 'Corrective', text: 'Corrective' }
-];
+import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
+import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
+import { BranchDetailsFunction } from '../../Bizsol.WebERP.UI.Shared/js/BranchdetailsFunction.js?v=branch-fn-v11';
 
 const UPCOMING_TABLE_ID = 'tblUpcoming';
+const UPCOMING_HEADER_TABLE_ID = 'tblUpcomingHeader';
 const UPCOMING_BODY_ID = 'tblUpcomingBody';
 const OPEN_TABLE_ID = 'tblOpenRequests';
 const OPEN_BODY_ID = 'tblOpenRequestsBody';
@@ -26,6 +16,42 @@ const CLOSED_BODY_ID = 'tblClosedClosureBody';
 const CLOSED_COST_TABLE_ID = 'tblClosedCosting';
 const CLOSED_COST_BODY_ID = 'tblClosedCostingBody';
 const REPORT_TABLE_ID = 'tblReport';
+const CLOSURE_ITEMS_TABLE_ID = 'tblItems';
+const SENT_OUT_TABLE_ID = 'tblSentOut';
+const PLANNED_SPARES_TABLE_ID = 'tblSpares';
+
+const PLANNED_SPARES_COL_RATIO = {
+    __row_no__: 5,
+    'item-code': 14,
+    'item-name': 30,
+    qty: 10,
+    action: 18,
+    __bizsol_action__: 8
+};
+
+const CLOSURE_ITEMS_COL_RATIO = {
+    __row_no__: 5,
+    'item-code': 12,
+    'item-name': 24,
+    store: 18,
+    stock: 12,
+    'qty-used': 10,
+    unit: 9,
+    __bizsol_action__: 10
+};
+
+const SENT_OUT_COL_RATIO = {
+    __row_no__: 4,
+    'item-part': 16,
+    'serial-tag': 11,
+    disposition: 12,
+    vendor: 12,
+    'gate-pass': 10,
+    'sent-date': 14,
+    'expected-return': 14,
+    returnable: 9,
+    __bizsol_action__: 6
+};
 
 const UPCOMING_PAGER_SVG = {
     first: '<path d="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z"></path>',
@@ -35,7 +61,7 @@ const UPCOMING_PAGER_SVG = {
 };
 
 const page = {
-    tab: 'request',
+    tab: 'schedule',
     items: [],
     uomByCode: {},
     spareStockByItemKey: {},
@@ -61,6 +87,8 @@ const page = {
     closureReferenceLocked: false,
     /** True only after Open Requests → Close → (blocks direct Closure tab). */
     closureAccessGranted: false,
+    closureDetailLoaded: false,
+    closureReloadBusy: false,
     closureViewOnly: false,
     closedClosureSource: [],
     closedPage: 1,
@@ -68,6 +96,7 @@ const page = {
     closedPaginatorReady: false,
     closedFilteredTotal: 0,
     closedClosureBusy: false,
+    closedClosureListFetched: false,
     closedCostingSource: [],
     closedCostPage: 1,
     closedCostPageSize: 10,
@@ -76,6 +105,13 @@ const page = {
     closedCostingBusy: false,
     pendingClosedHighlightCode: 0,
     pendingClosedCostHighlightCode: 0,
+    /** Tab to show after costing Save (ViewCosting from Closed Closure sets closedClosure). */
+    costingReturnTab: '',
+    /** ViewCosting open: skip client draft/cache until server detail is applied. */
+    costingOpenFreshLoad: false,
+    costingOpenMasterCode: 0,
+    /** Tab to show after closure Save (Edit from Closed Closure sets closedClosure). */
+    closureReturnTab: '',
     masterCode: 0,
     request: null,
     closure: null,
@@ -93,8 +129,15 @@ const page = {
     openPaginatorReady: false,
     openFilteredTotal: 0,
     scheduleLocateBusy: false,
+    scheduleListFetched: false,
     openRequestsBusy: false,
+    openRequestsListFetched: false,
+    reportListFetched: false,
+    reportDisplaySummary: null,
+    reportDisplayRows: null,
+    reportDisplayTotals: null,
     scheduleMastersByMachine: {},
+    maintenanceScheduleMasterCode: 0,
     upcomingSource: [],
     prefillFromSchedule: false,
     pendingScheduleRow: null,
@@ -108,23 +151,726 @@ const page = {
     closureCheckLists: [],
     persistedItemLists: [],
     raisedScheduleKeys: {},
+    scheduleRaisedClearedKeys: {},
+    scheduleGridHiddenKeys: {},
     activeScheduleRaiseRow: null,
     closureStores: [],
     sentOutVendors: [],
     sentOutDispositionOptions: null,
     glExpenseAccounts: [],
-    approvedByOptions: []
+    approvedByOptions: [],
+    rights: {
+        hasNew: true,
+        hasEdit: true,
+        hasDelete: true,
+        hasView: true,
+        allowNew: true,
+        allowEdit: true,
+        allowDelete: true
+    }
 };
 
 const MR_RAISED_SCHEDULE_STORAGE = 'mrMaintenanceRaisedSchedule';
 const MR_PAGE_STATE_STORAGE = 'mrMaintenancePageState_v1';
 const MR_REPORT_COST_CACHE = 'mrMaintenanceReportCostCache_v1';
+const MR_MODULE_NAME = 'Maintenance Request';
+const MR_WORKFLOW_TABS = ['closure', 'costing'];
+/** Main module: workflow screens open from Open / Closed Closure actions, not the tab bar. */
+const MR_TABS_HIDDEN_FROM_MAIN_NAV = ['closure', 'costing'];
+const MR_TAB_ORDER = ['schedule', 'request', 'open', 'closure', 'closedClosure', 'costing'];
+const MR_TAB_ORDER_FINANCE = ['report'];
+const MR_TAB_PANEL_IDS = {
+    schedule: 'panelSchedule',
+    request: 'panelRequest',
+    open: 'panelOpen',
+    closure: 'panelClosure',
+    closedClosure: 'panelClosedClosure',
+    costing: 'panelCosting',
+    report: 'panelReport'
+};
+
+/** Global ERP overlay loader (_Layout Showloader / HideLoader), with nested call support. */
+let mrLoaderDepth = 0;
+
+function mrShowLoader() {
+    mrLoaderDepth += 1;
+    if (mrLoaderDepth !== 1) return;
+    if (typeof window.Showloader === 'function') window.Showloader();
+    else if (typeof window.ShowLoader === 'function') window.ShowLoader();
+}
+
+function mrHideLoader() {
+    if (mrLoaderDepth <= 0) {
+        mrLoaderDepth = 0;
+        return;
+    }
+    mrLoaderDepth -= 1;
+    if (mrLoaderDepth === 0 && typeof window.HideLoader === 'function') window.HideLoader();
+}
+
+function mrIsFinancePage() {
+    const root = document.getElementById('mrModule');
+    return !!(root && root.getAttribute('data-mr-page') === 'finance');
+}
+
+function mrIsSingleReportPage() {
+    const root = document.getElementById('mrModule');
+    return !!(root && root.getAttribute('data-mr-single-report') === '1');
+}
+
+/** Refresh report from filters — AJAX only, no full-page ERP loader. */
+function loadReportFromFilters() {
+    loadReport(false, { filterRefresh: true });
+}
+
+function mrMaintenanceTabOrder() {
+    return mrIsFinancePage() ? MR_TAB_ORDER_FINANCE : MR_TAB_ORDER;
+}
+
+function mrFinanceReportPagePath() {
+    const path = window.location.pathname || '';
+    const search = window.location.search || '';
+    if (/MaintenanceRequestReport/i.test(path)) return path + search;
+    if (/MaintenanceRequest/i.test(path)) {
+        return path.replace(/MaintenanceRequest\/?$/i, 'MaintenanceRequestReport') + search;
+    }
+    return '/CommonMasters/RawMaterial/MaintenanceRequestReport' + search;
+}
+
+function mrMainMaintenancePagePath() {
+    const path = window.location.pathname || '';
+    const search = window.location.search || '';
+    if (/MaintenanceRequestReport/i.test(path)) {
+        return path.replace(/MaintenanceRequestReport\/?$/i, 'MaintenanceRequest') + search;
+    }
+    if (/MaintenanceRequest/i.test(path)) return path + search;
+    return '/CommonMasters/RawMaterial/MaintenanceRequest' + search;
+}
+
+function mrGoToMainModule(tab, statePatch) {
+    let saved = {};
+    try {
+        saved = readMaintenancePageState() || {};
+    } catch (e) { saved = {}; }
+    if (statePatch && typeof statePatch === 'object') {
+        Object.keys(statePatch).forEach(function (key) { saved[key] = statePatch[key]; });
+    }
+    saved.tab = tab || 'schedule';
+    try {
+        sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(saved));
+    } catch (e) { /* ignore */ }
+    window.location.href = mrMainMaintenancePagePath();
+}
+
+function mrGoToFinancePage(tab, statePatch) {
+    const targetTab = String(tab || 'report').trim() || 'report';
+    if (targetTab === 'closedClosure' || targetTab === 'costing') {
+        mrGoToMainModule(targetTab, statePatch);
+        return;
+    }
+    let saved = {};
+    try {
+        saved = readMaintenancePageState() || {};
+    } catch (e) { saved = {}; }
+    if (statePatch && typeof statePatch === 'object') {
+        Object.keys(statePatch).forEach(function (key) { saved[key] = statePatch[key]; });
+    }
+    saved.tab = targetTab === 'closedCosting' ? 'report' : targetTab;
+    try {
+        sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(saved));
+    } catch (e) { /* ignore */ }
+    window.location.href = mrFinanceReportPagePath();
+}
+const MR_TITLE_BRANCH_NEW = 'Adding a new maintenance request is not allowed for this branch.';
+const MR_TITLE_BRANCH_EDIT = 'Editing is not allowed for this branch.';
+const MR_TITLE_BRANCH_DELETE = 'Deleting is not allowed for this branch.';
+
+function mrModuleName() {
+    try {
+        const fromUrl = new URLSearchParams(window.location.search).get('ModuleDesp');
+        if (fromUrl && String(fromUrl).trim()) return decodeURIComponent(String(fromUrl).trim());
+    } catch (e) { /* fallback */ }
+    return MR_MODULE_NAME;
+}
+
+function mrFinYear() {
+    if (BizSolHelperFunction && typeof BizSolHelperFunction.getFinancialYear === 'function') {
+        return BizSolHelperFunction.getFinancialYear();
+    }
+    const now = new Date();
+    const y = now.getFullYear();
+    return now.getMonth() < 3 ? (y - 1) + '-' + y : y + '-' + (y + 1);
+}
+
+function mrCheckOptionRight(optionName, showMsg) {
+    const show = showMsg == null ? 'Y' : showMsg;
+    return MenuService.CheckModuleOptionRight(mrModuleName(), optionName, show, mrFinYear())
+        .then(function (response) {
+            if (response && response.CheckModuleOptionRight === 'N') {
+                if (show === 'Y') { 
+                    toastr.error((response.Msg || response.msg) || ('No rights for ' + optionName));
+                }
+                return false;
+            }
+            return true;
+        })
+        .catch(function () {
+            if (show === 'Y') toastr.error('Unable to verify module rights.');
+            return false;
+        });
+}
+
+function canMrNew() { return !!(page.rights && page.rights.hasNew && page.rights.allowNew); }
+function canMrEdit() { return !!(page.rights && page.rights.hasEdit && page.rights.allowEdit); }
+function canMrDelete() { return !!(page.rights && page.rights.hasDelete && page.rights.allowDelete); }
+function canMrView() { return !!(page.rights && page.rights.hasView); }
+
+function canMrAccessWorkflowTabs() {
+    return canMrNew() && canMrEdit() && canMrDelete();
+}
+
+function mrCostingAllowedOnFinancePage() {
+    return mrIsFinancePage() && canMrEdit();
+}
+
+/** Costing tab on main module (Finance queue) — edit right, same as former finance page. */
+function mrCostingAllowedOnMainModule() {
+    return !mrIsFinancePage() && !!document.getElementById('panelCosting') && canMrEdit() && page.rights.allowEdit;
+}
+
+function mrCostingTabUserAllowed() {
+    if (mrCostingAllowedOnFinancePage()) return true;
+    if (mrCostingAllowedOnMainModule()) return true;
+    if (canMrAccessWorkflowTabs()) return true;
+    return false;
+}
+
+function mrCanSaveCosting() {
+    if (!canMrEdit() || !page.rights.allowEdit) return false;
+    if (canMrAccessWorkflowTabs()) return true;
+    if (mrCostingAllowedOnFinancePage()) return true;
+    if (mrCostingAllowedOnMainModule()) return true;
+    return false;
+}
+
+function mrTabRequiresWorkflowRights(tab) {
+    return MR_WORKFLOW_TABS.indexOf(String(tab || '')) >= 0;
+}
+
+function mrWorkflowTabsRightsMessage() {
+    return 'You need New, Edit and Delete rights to open this tab.';
+}
+
+function mrHasAnyBrowseRight() {
+    return canMrView() || canMrNew() || canMrEdit() || canMrDelete();
+}
+
+/** Tab visibility — same idea as MachineMaintenance.js ApplyButtonPermissions (show/hide by option right). */
+function mrCanSeeTab(tabKey) {
+    const tab = String(tabKey || '');
+    if (tab === 'closedCosting') return false;
+    if (!mrHasAnyBrowseRight()) return false;
+    if (tab === 'schedule' || tab === 'open' || tab === 'report') {
+        return canMrView() || canMrNew() || canMrEdit() || canMrDelete();
+    }
+    if (tab === 'request') return canMrNew() || canMrEdit();
+    if (tab === 'closedClosure') return canMrView() || canMrEdit() || canMrAccessWorkflowTabs();
+    if (tab === 'costing') {
+        return canMrEdit() || canMrAccessWorkflowTabs();
+    }
+    if (MR_WORKFLOW_TABS.indexOf(tab) >= 0) return canMrAccessWorkflowTabs();
+    return true;
+}
+
+function mrTabShownInNav(tabKey) {
+    const tab = String(tabKey || '');
+    if (!mrIsFinancePage() && MR_TABS_HIDDEN_FROM_MAIN_NAV.indexOf(tab) >= 0) return false;
+    return mrCanSeeTab(tab);
+}
+
+function mrFirstAllowedTab() {
+    const order = mrMaintenanceTabOrder();
+    for (let i = 0; i < order.length; i++) {
+        if (mrTabShownInNav(order[i])) return order[i];
+    }
+    return mrIsFinancePage() ? 'report' : 'schedule';
+}
+
+function renumberVisibleMaintenanceTabs() {
+    const tabs = Array.from(document.querySelectorAll('#mrModule .mr-tab')).filter(function (btn) {
+        return !btn.hidden && btn.style.display !== 'none';
+    });
+    tabs.forEach(function (btn, index) {
+        const no = btn.querySelector('.mr-tab-no');
+        if (no) no.textContent = String(index + 1);
+    });
+}
+
+function ensureMaintenanceActiveTabIsAllowed() {
+    const current = page.tab || 'schedule';
+    if (mrCanSeeTab(current)) return false;
+    const fallback = mrFirstAllowedTab();
+    page.tab = fallback;
+    document.querySelectorAll('.mr-tab').forEach(function (button) {
+        const on = button.dataset.tab === fallback;
+        button.classList.toggle('is-active', on);
+        button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.mr-panel').forEach(function (panel) {
+        panel.classList.toggle('is-hidden', panel.dataset.panel !== fallback);
+    });
+    updateClosureTabAccessUI();
+    saveMaintenancePageState();
+    return true;
+}
+
+function loadMaintenanceRequestBranchPermissions() {
+    try {
+        if (!BranchDetailsFunction || typeof BranchDetailsFunction.AllowNew !== 'function') {
+            page.rights.allowNew = true;
+            page.rights.allowEdit = true;
+            page.rights.allowDelete = true;
+            return Promise.resolve();
+        }
+        return Promise.all([
+            BranchDetailsFunction.AllowNew(),
+            BranchDetailsFunction.AllowEdit(),
+            BranchDetailsFunction.AllowDelete()
+        ]).then(function (results) {
+            page.rights.allowNew = results[0] === true;
+            page.rights.allowEdit = results[1] === true;
+            page.rights.allowDelete = results[2] === true;
+        }).catch(function () {
+            page.rights.allowNew = false;
+            page.rights.allowEdit = false;
+            page.rights.allowDelete = false;
+        });
+    } catch (e) {
+        page.rights.allowNew = true;
+        page.rights.allowEdit = true;
+        page.rights.allowDelete = true;
+        return Promise.resolve();
+    }
+}
+
+function applyMaintenanceRequestTabRightsToUI() {
+    document.querySelectorAll('#mrModule .mr-tab').forEach(function (btn) {
+        const tabKey = btn.dataset.tab || '';
+        const visible = mrTabShownInNav(tabKey);
+        btn.hidden = !visible;
+        btn.style.display = visible ? '' : 'none';
+        btn.classList.remove('is-tab-rights-locked');
+        if (!visible) {
+            btn.classList.remove('is-active');
+            btn.setAttribute('aria-selected', 'false');
+            btn.removeAttribute('aria-disabled');
+            btn.title = '';
+            return;
+        }
+        if (tabKey !== 'closure') {
+            btn.setAttribute('aria-disabled', 'false');
+            if (MR_WORKFLOW_TABS.indexOf(tabKey) < 0) btn.title = '';
+        }
+    });
+    renumberVisibleMaintenanceTabs();
+    updateClosureTabAccessUI();
+    if (!page._mrInitComplete) return;
+    if (ensureMaintenanceActiveTabIsAllowed()) {
+        const tab = maintenanceSanitizeTabForCurrentPage(page.tab);
+        page.tab = tab;
+        if (tab === 'schedule') locateUpcomingSchedule();
+        if (tab === 'open') loadOpenRequests();
+        if (tab === 'report' && (mrIsFinancePage() || mrIsSingleReportPage())) loadReport();
+        if (tab === 'closedClosure') loadClosedClosureRequests();
+        if (tab === 'closedCosting' && mrIsFinancePage()) loadClosedCostingRequests();
+    }
+}
+
+function applyMaintenanceRequestActionRightsToUI() {
+    const show = function (id, visible) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = visible ? '' : 'none';
+        el.disabled = !visible;
+    };
+    show('btnOpenNewRequest', canMrNew());
+    const canSaveRequest = parseIntOr0(page.masterCode) <= 0 ? canMrNew() : canMrEdit();
+    show('btnSubmit', canSaveRequest);
+    const workflowActions = canMrAccessWorkflowTabs() && canMrEdit();
+    const costingActions = mrCanSaveCosting();
+    show('btnCloseItems', workflowActions);
+    show('btnPostCost', costingActions);
+    show('btnCostDraft', costingActions);
+    const raiseOverdue = document.getElementById('btnRaiseOverdue');
+    if (raiseOverdue) {
+        raiseOverdue.disabled = !canMrNew();
+        raiseOverdue.title = canMrNew() ? '' : 'You need New rights to raise a request.';
+    }
+}
+
+/** Parallel option checks — same pattern as MachineMaintenance.js ApplyButtonPermissions / CheckPermission. */
+function mrCheckPermission(optionName) {
+    return MenuService.CheckModuleOptionRight(mrModuleName(), optionName, 'N', mrFinYear())
+        .then(function (response) {
+            if (response && response.CheckModuleOptionRight === 'N') return false;
+            return true;
+        })
+        .catch(function () { return false; });
+}
+
+function loadMaintenanceRequestOptionRights() {
+    page.rights = page.rights || {};
+    page.rights.hasNew = false;
+    page.rights.hasEdit = false;
+    page.rights.hasDelete = false;
+    page.rights.hasView = false;
+    return Promise.all([
+        mrCheckPermission('New'),
+        mrCheckPermission('Edit'),
+        mrCheckPermission('Delete'),
+        mrCheckPermission('View')
+    ]).then(function (results) {
+        page.rights.hasNew = results[0] === true;
+        page.rights.hasEdit = results[1] === true;
+        page.rights.hasDelete = results[2] === true;
+        page.rights.hasView = results[3] === true;
+        return loadMaintenanceRequestBranchPermissions();
+    }).then(function () {
+        applyMaintenanceRequestTabRightsToUI();
+        applyMaintenanceRequestActionRightsToUI();
+        if (page.tab === 'open') renderOpenRequestsFromFilter();
+        if (page.tab === 'schedule') renderScheduleFromFilter();
+    }).catch(function () {
+        page.rights.hasNew = true;
+        page.rights.hasEdit = true;
+        page.rights.hasDelete = true;
+        page.rights.hasView = true;
+        page.rights.allowNew = true;
+        page.rights.allowEdit = true;
+        page.rights.allowDelete = true;
+        applyMaintenanceRequestTabRightsToUI();
+        applyMaintenanceRequestActionRightsToUI();
+    });
+}
+
+function mrGuardWorkflowTabAccess(tab, showMsg) {
+    if (!mrTabRequiresWorkflowRights(tab)) return true;
+    if (tab === 'costing' && mrCostingTabUserAllowed()) return true;
+    if (canMrAccessWorkflowTabs()) return true;
+    if (showMsg !== false) toastr.error(mrWorkflowTabsRightsMessage());
+    return false;
+}
 
 mountFieldSize();
 
 function resetMaintenancePageBusyFlags() {
     page.scheduleLocateBusy = false;
     page.openRequestsBusy = false;
+    page.closedClosureBusy = false;
+    page.closedCostingBusy = false;
+}
+
+function syncMaintenanceActiveTabFromDom() {
+    const root = document.getElementById('mrModule');
+    if (root && root.getAttribute('data-mr-single-report') === '1') {
+        page.tab = 'report';
+        return;
+    }
+    const active = document.querySelector('#mrModule .mr-tab.is-active');
+    if (active && active.dataset.tab) page.tab = String(active.dataset.tab);
+}
+
+function clearMaintenanceTabBusyFlag(tabKey) {
+    const tab = String(tabKey || '');
+    if (tab === 'schedule') page.scheduleLocateBusy = false;
+    if (tab === 'open') page.openRequestsBusy = false;
+    if (tab === 'closedClosure') page.closedClosureBusy = false;
+    if (tab === 'closedCosting') page.closedCostingBusy = false;
+}
+
+function maintenanceTabNeedsDataRefresh(previousTab, nextTab, options) {
+    options = options || {};
+    if (options.forceRefresh || options.userTabClick) return true;
+    return String(previousTab || '') !== String(nextTab || '');
+}
+
+function maintenanceResetSelectDefault(selectId, defaultValue) {
+    const select = document.getElementById(selectId);
+    if (!select || !select.options.length) return;
+    const token = defaultValue != null ? String(defaultValue) : '';
+    if (token && Array.from(select.options).some(function (option) { return option.value === token; })) {
+        select.value = token;
+    } else {
+        select.selectedIndex = 0;
+    }
+    markPlaceholder(select);
+}
+
+/** Reset list-tab filters to defaults when user picks another main tab. */
+function resetMaintenanceTabFilterInputs(tab) {
+    const key = String(tab || '').trim();
+    if (key === 'schedule') {
+        maintenanceResetSelectDefault('ddlScheduleWindow', '30');
+        maintenanceResetSelectDefault('ddlScheduleMachine', '');
+        maintenanceResetSelectDefault('ddlScheduleType', '');
+        maintenanceResetSelectDefault('ddlSchedulePriority', '');
+        page.schedulePage = 1;
+        page.scheduleFilterCount = -1;
+    } else if (key === 'open') {
+        maintenanceResetSelectDefault('ddlOpenStatus', '');
+        maintenanceResetSelectDefault('ddlOpenType', '');
+        maintenanceResetSelectDefault('ddlOpenPriority', '');
+        maintenanceResetSelectDefault('ddlOpenMachine', '');
+        page.openPage = 1;
+    } else if (key === 'closedClosure') {
+        maintenanceResetSelectDefault('ddlClosedType', '');
+        maintenanceResetSelectDefault('ddlClosedPriority', '');
+        maintenanceResetSelectDefault('ddlClosedMachine', '');
+        page.closedPage = 1;
+    } else if (key === 'closedCosting') {
+        maintenanceResetSelectDefault('ddlClosedCostType', '');
+        maintenanceResetSelectDefault('ddlClosedCostPriority', '');
+        maintenanceResetSelectDefault('ddlClosedCostMachine', '');
+        page.closedCostPage = 1;
+    } else if (key === 'report') {
+        maintenanceResetSelectDefault('ddlReportMachine', '');
+        maintenanceResetSelectDefault('ddlReportGroupBy', '');
+        if (typeof setDefaultDates === 'function') setDefaultDates();
+    }
+}
+
+/** Scroll module header + tab bar into view (do not anchor on a panel or tabs scroll off-screen). */
+function scrollMaintenanceModuleChromeIntoView() {
+    const anchor = document.querySelector('#mrModule .mr-hero')
+        || document.querySelector('#mrModule .mr-tabs')
+        || document.getElementById('mrModule');
+    if (!anchor || typeof anchor.scrollIntoView !== 'function') return;
+    window.requestAnimationFrame(function () {
+        try {
+            anchor.scrollIntoView({ behavior: 'auto', block: 'start' });
+        } catch (e) {
+            anchor.scrollIntoView(true);
+        }
+    });
+}
+
+function scrollMaintenancePanelIntoView(panelId, options) {
+    options = options || {};
+    if (options.keepTabsVisible !== false && String(panelId || '') === 'panelRequest') {
+        scrollMaintenanceModuleChromeIntoView();
+        return;
+    }
+    const panel = document.getElementById(panelId || '');
+    if (!panel || typeof panel.scrollIntoView !== 'function') return;
+    if (options.onlyIfNeeded) {
+        const tabs = document.querySelector('#mrModule .mr-tabs');
+        if (tabs) {
+            const tabsRect = tabs.getBoundingClientRect();
+            if (tabsRect.top >= 0 && tabsRect.bottom > 0) return;
+        }
+    }
+    window.requestAnimationFrame(function () {
+        try {
+            panel.scrollIntoView({ behavior: 'auto', block: 'start' });
+        } catch (e) {
+            panel.scrollIntoView(true);
+        }
+    });
+}
+
+function repaintClosureTabFromCache() {
+    if (!page.masterCode || !page.closureAccessGranted) return false;
+    refreshClosureReferenceFromState();
+    if (page.loadedMaster) {
+        fillClosureReferenceFields(page.loadedMaster);
+        applyClosureFieldsFromMaster(page.loadedMaster);
+    }
+    rerenderClosureGridsFromRequestDetails();
+    refreshClosureGridsColumnResize();
+    return true;
+}
+
+function reloadClosureTabFromServer(options) {
+    options = options || {};
+    const silent = !!options.silent;
+    const tabSwitch = !!options.tabSwitch;
+    const useOverlayLoader = !silent && !tabSwitch;
+    if (!page.masterCode || !page.closureAccessGranted) return Promise.resolve();
+    if (page.closureReloadBusy && !options.force) return Promise.resolve();
+    const saved = readMaintenancePageState();
+    const requestNo = valueOf('txtClosureRequestNo').trim() || saved.requestNo || '';
+    page.closureReloadBusy = true;
+    if (useOverlayLoader) mrShowLoader();
+    return ensureMaintenanceActionMasterLoaded().then(function () {
+        return fetchMaintenanceRequestDetailForClosure(page.masterCode, requestNo);
+    }).then(function (detail) {
+        return Promise.resolve(applyMaintenanceRequestDetail(detail)).then(function () {
+            if (page.loadedMaster) {
+                fillClosureReferenceFields(page.loadedMaster);
+                applyClosureFieldsFromMaster(page.loadedMaster);
+            }
+            return rerenderClosureGridsFromRequestDetails();
+        });
+    }).catch(function () {
+        refreshClosureReferenceFromState();
+        rerenderClosureGridsFromRequestDetails();
+        if (!silent && !tabSwitch) {
+            toastr.warning('Could not reload closure; showing last loaded data.');
+        }
+    }).finally(function () {
+        page.closureReloadBusy = false;
+        page.closureDetailLoaded = true;
+        refreshClosureGridsColumnResize();
+        if (useOverlayLoader) mrHideLoader();
+    });
+}
+
+function refreshScheduleTabPanel(ctx) {
+    ctx = ctx || {};
+    if (ctx.forceRefresh && page.scheduleListFetched) {
+        page.scheduleFilterCount = -1;
+        const runLocate = function () {
+            if (page.scheduleLocateBusy) return;
+            locateUpcomingSchedule(undefined, { force: true, silent: true, tabSwitch: true });
+        };
+        refreshMaintenanceQueuesFromServer({ silent: true })
+            .then(runLocate)
+            .catch(runLocate);
+        return;
+    }
+    if (page.scheduleListFetched) {
+        applyRaisedFromOpenRequestsToSchedule();
+        renderScheduleFromFilter();
+        ensureUpcomingTableColumnLayout();
+        return;
+    }
+    if (page.scheduleLocateBusy) {
+        renderSchedule();
+        return;
+    }
+    locateUpcomingSchedule(undefined, { force: true, tabSwitch: true });
+}
+
+function refreshOpenTabPanel(ctx) {
+    ctx = ctx || {};
+    const tabChanged = !!ctx.tabChanged;
+    if (page.openRequestsListFetched) {
+        if (ctx.forceRefresh) {
+            renderOpenRequestsFromFilter();
+            if (!page.openRequestsBusy) {
+                loadOpenRequests(true, { silent: true, tabSwitch: true });
+            }
+        } else {
+            renderOpenRequests();
+        }
+        return;
+    }
+    if (page.openRequestsBusy) {
+        renderOpenRequests();
+        return;
+    }
+    loadOpenRequests(true, { tabSwitch: true });
+}
+
+function repaintReportFromCache() {
+    if (!page.reportListFetched) return false;
+    paintReportKpis(page.reportDisplaySummary || {});
+    paintReport(page.reportDisplayRows || [], page.reportDisplayTotals || null);
+    return true;
+}
+
+function refreshReportTabPanel(ctx) {
+    ctx = ctx || {};
+    const tabChanged = !!ctx.tabChanged;
+    if (page.reportListFetched) {
+        repaintReportFromCache();
+        if (ctx.forceRefresh && !page.reportBusy) {
+            loadReport(true, { silent: true });
+        }
+        return;
+    }
+    if (page.reportBusy) {
+        repaintReportFromCache();
+        return;
+    }
+    loadReport(true, { tabSwitch: true });
+}
+
+function refreshFinanceClosedClosureTabPanel(ctx) {
+    ctx = ctx || {};
+    const forceRefresh = !!ctx.forceRefresh;
+    if (page.closedClosureListFetched) {
+        if (forceRefresh) {
+            renderClosedClosureFromFilter();
+            if (!page.closedClosureBusy) {
+                loadClosedClosureRequests(true, { silent: true, tabSwitch: true });
+            }
+        } else {
+            renderClosedClosureRequests();
+        }
+        return;
+    }
+    if (page.closedClosureBusy && !forceRefresh) {
+        renderClosedClosureRequests();
+        return;
+    }
+    loadClosedClosureRequests(true, { silent: true, tabSwitch: true });
+}
+
+function refreshClosureTabPanel(ctx) {
+    ctx = ctx || {};
+    const tabChanged = !!ctx.tabChanged;
+    if (!page.masterCode || !page.closureAccessGranted) return;
+    if (page.closureDetailLoaded || page.loadedMaster) {
+        repaintClosureTabFromCache();
+        if (tabChanged && !page.closureReloadBusy) {
+            reloadClosureTabFromServer({ silent: true });
+        }
+        return;
+    }
+    if (page.closureReloadBusy) {
+        repaintClosureTabFromCache();
+        return;
+    }
+    reloadClosureTabFromServer({ tabSwitch: true });
+    if (ctx.tabChanged) {
+        window.requestAnimationFrame(function () { refreshClosureGridsColumnResize(); });
+    }
+}
+
+function refreshMaintenanceTabPanel(tab, ctx) {
+    ctx = ctx || {};
+    const skipScheduleLocate = !!ctx.skipScheduleLocate;
+    if (tab === 'schedule' && !skipScheduleLocate) {
+        refreshScheduleTabPanel(ctx);
+    } else if (tab === 'open') {
+        refreshOpenTabPanel(ctx);
+    } else if (tab === 'request') {
+        refreshRequestPanelUI();
+        if (ctx.tabChanged) {
+            scrollMaintenanceModuleChromeIntoView();
+        }
+        return;
+    } else if (tab === 'closure') {
+        refreshClosureTabPanel(ctx);
+    } else if (tab === 'costing') {
+        renderCostSheet();
+    } else if (tab === 'report') {
+        refreshReportTabPanel(ctx);
+    } else if (tab === 'closedClosure') {
+        refreshFinanceClosedClosureTabPanel(ctx);
+    } else if (tab === 'closedCosting') {
+        if (ctx.forceRefresh) {
+            renderClosedCostingFromFilter();
+            if (!page.closedCostingBusy) loadClosedCostingRequests(true);
+        } else if (page.closedCostingSource && page.closedCostingSource.length) {
+            renderClosedCostingRequests();
+        } else if (!page.closedCostingBusy) {
+            loadClosedCostingRequests(true);
+        } else {
+            renderClosedCostingRequests();
+        }
+    }
 }
 
 function readMaintenancePageState() {
@@ -141,8 +887,9 @@ function readMaintenancePageState() {
 function saveMaintenancePageState() {
     try {
         const requestNo = valueOf('txtClosureRequestNo').trim() || valueOf('txtRequestNo').trim();
+        const rawTab = mrIsFinancePage() ? (page.tab || 'report') : (page.tab || 'schedule');
         sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify({
-            tab: page.tab || 'schedule',
+            tab: maintenanceSanitizeTabForCurrentPage(rawTab),
             masterCode: parseIntOr0(page.masterCode),
             requestNo: requestNo,
             closureReferenceLocked: !!page.closureReferenceLocked,
@@ -151,7 +898,18 @@ function saveMaintenancePageState() {
             scheduleMachine: valueOf('ddlScheduleMachine'),
             scheduleType: valueOf('ddlScheduleType'),
             schedulePriority: valueOf('ddlSchedulePriority'),
-            schedulePage: parseIntOr0(page.schedulePage) || 1
+            schedulePage: parseIntOr0(page.schedulePage) || 1,
+            openStatus: valueOf('ddlOpenStatus'),
+            openType: valueOf('ddlOpenType'),
+            openPriority: valueOf('ddlOpenPriority'),
+            openMachine: valueOf('ddlOpenMachine'),
+            openPage: parseIntOr0(page.openPage) || 1,
+            closedType: valueOf('ddlClosedType'),
+            closedPriority: valueOf('ddlClosedPriority'),
+            closedMachine: valueOf('ddlClosedMachine'),
+            closedPage: parseIntOr0(page.closedPage) || 1,
+            costingReturnTab: String(page.costingReturnTab || '').trim(),
+            closureReturnTab: String(page.closureReturnTab || '').trim()
         }));
     } catch (error) { /* ignore quota / privacy */ }
 }
@@ -171,6 +929,31 @@ function restoreScheduleFiltersFromSavedState(saved) {
         type: saved.scheduleType || '',
         priority: saved.schedulePriority || ''
     });
+    restoreTabFiltersFromSavedState(saved);
+}
+
+function restoreMaintenanceSelectValue(selectId, savedValue) {
+    if (savedValue == null || savedValue === '') return;
+    const select = document.getElementById(selectId);
+    if (!select) return;
+    const token = String(savedValue);
+    if (Array.from(select.options).some(function (option) { return option.value === token; })) {
+        select.value = token;
+        markPlaceholder(select);
+    }
+}
+
+function restoreTabFiltersFromSavedState(saved) {
+    if (!saved || typeof saved !== 'object') return;
+    restoreMaintenanceSelectValue('ddlOpenStatus', saved.openStatus);
+    restoreMaintenanceSelectValue('ddlOpenType', saved.openType);
+    restoreMaintenanceSelectValue('ddlOpenPriority', saved.openPriority);
+    restoreMaintenanceSelectValue('ddlOpenMachine', saved.openMachine);
+    restoreMaintenanceSelectValue('ddlClosedType', saved.closedType);
+    restoreMaintenanceSelectValue('ddlClosedPriority', saved.closedPriority);
+    restoreMaintenanceSelectValue('ddlClosedMachine', saved.closedMachine);
+    if (saved.openPage > 0) page.openPage = parseIntOr0(saved.openPage) || 1;
+    if (saved.closedPage > 0) page.closedPage = parseIntOr0(saved.closedPage) || 1;
 }
 
 function clearMaintenancePageState() {
@@ -179,23 +962,146 @@ function clearMaintenancePageState() {
     } catch (error) { /* ignore */ }
 }
 
+/** Finance-only panels are not hosted on the main Maintenance Request page. */
+function maintenanceTabRequiresFinancePage(tab) {
+    const key = String(tab || '').trim().toLowerCase();
+    return key === 'report' || key === 'closedcosting';
+}
+
+/** Map saved / requested tab to a panel that exists on the current HTML page. */
+function maintenanceSanitizeTabForCurrentPage(tab) {
+    const key = String(tab || '').trim();
+    if (mrIsSingleReportPage()) {
+        return key === 'costing' ? 'costing' : 'report';
+    }
+    if (mrIsFinancePage()) {
+        if (key === 'schedule' || key === 'request' || key === 'open' || key === 'closure') {
+            return 'report';
+        }
+        return key || 'report';
+    }
+    if (maintenanceTabRequiresFinancePage(key)) return 'schedule';
+    return key || 'schedule';
+}
+
+/** Sync visible tab/panels to the current page before async init (prevents finance HTML flash on F5). */
+function applyMaintenanceModuleDefaultView() {
+    const root = document.getElementById('mrModule');
+    if (!root) return;
+    if (root.getAttribute('data-mr-single-report') === '1') {
+        page.tab = 'report';
+        document.querySelectorAll('#mrModule .mr-panel').forEach(function (panel) {
+            panel.classList.toggle('is-hidden', panel.dataset.panel !== 'report');
+        });
+        return;
+    }
+    const defaultTab = maintenanceSanitizeTabForCurrentPage(mrIsFinancePage() ? 'report' : 'schedule');
+    page.tab = defaultTab;
+    document.querySelectorAll('#mrModule .mr-tab').forEach(function (button) {
+        const tabKey = button.dataset.tab || '';
+        const on = tabKey === defaultTab;
+        button.classList.toggle('is-active', on);
+        button.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('#mrModule .mr-panel').forEach(function (panel) {
+        const panelKey = panel.dataset.panel || '';
+        let hide = panelKey !== defaultTab;
+        if (!mrIsFinancePage() && (panelKey === 'report' || panelKey === 'closedCosting')) {
+            hide = true;
+        }
+        panel.classList.toggle('is-hidden', hide);
+    });
+}
+
+function prepareMaintenanceModuleReloadState(tab) {
+    try {
+        const saved = readMaintenancePageState() || {};
+        saved.tab = maintenanceSanitizeTabForCurrentPage(tab || 'schedule');
+        saved.masterCode = 0;
+        saved.closureAccessGranted = false;
+        saved.closureReferenceLocked = false;
+        delete saved.afterCostPost;
+        sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(saved));
+    } catch (error) { /* ignore */ }
+}
+
+/** True only for browser back/forward (incl. bfcache). Fresh URL entry and F5 reload open Upcoming Schedule. */
+function maintenancePageShouldRestoreSavedTab(options) {
+    options = options || {};
+    if (options.fromBFCache) return true;
+    try {
+        const nav = performance.getEntriesByType('navigation')[0];
+        if (!nav) return false;
+        if (nav.type === 'back_forward') return true;
+        if (nav.type === 'reload' || nav.type === 'navigate') return false;
+    } catch (error) { /* ignore */ }
+    return false;
+}
+
+function openMaintenanceUpcomingScheduleAsDefault(saved) {
+    if (mrIsFinancePage()) {
+        showTab('report', { skipScheduleLocate: true });
+        return;
+    }
+    restoreScheduleFiltersFromSavedState(saved);
+    showTab('schedule');
+}
+
+function restoreMaintenanceFinancePageAfterInit(options) {
+    options = options || {};
+    if (mrIsSingleReportPage()) {
+        showTab('report', { skipScheduleLocate: true });
+        loadReport(true, { silent: true });
+        return;
+    }
+    const saved = readMaintenancePageState();
+    let savedTab = String(saved.tab || 'report').trim() || 'report';
+    if (savedTab === 'closedClosure' || savedTab === 'costing' || savedTab === 'closedCosting') {
+        if (maintenancePageShouldRestoreSavedTab(options)) {
+            mrGoToMainModule(savedTab === 'closedCosting' ? 'closedClosure' : savedTab, saved);
+            return;
+        }
+        savedTab = 'report';
+    }
+    if (savedTab !== 'report') savedTab = 'report';
+
+    if (saved.afterCostPost) {
+        clearMaintenanceAfterCostPostFlag();
+        showTab('report', { skipScheduleLocate: true });
+        loadReport();
+        return;
+    }
+
+    if (!maintenancePageShouldRestoreSavedTab(options)) {
+        showTab('report', { skipScheduleLocate: true });
+        loadReport(true, { silent: true });
+        return;
+    }
+    if (!mrCanSeeTab(savedTab)) {
+        showTab(mrFirstAllowedTab(), { skipScheduleLocate: true });
+        return;
+    }
+    showTab(savedTab, { skipScheduleLocate: true });
+    if (savedTab === 'report') loadReport();
+}
+
 function reloadActiveMaintenanceTabData() {
     resetMaintenancePageBusyFlags();
     const tab = page.tab || 'schedule';
     if (tab === 'schedule') {
-        locateUpcomingSchedule();
+        locateUpcomingSchedule(undefined, { force: true });
         return;
     }
     if (tab === 'open') {
-        loadOpenRequests();
+        loadOpenRequests(true);
         return;
     }
     if (tab === 'closedClosure') {
-        loadClosedClosureRequests();
+        loadClosedClosureRequests(true);
         return;
     }
     if (tab === 'closedCosting') {
-        loadClosedCostingRequests();
+        loadClosedCostingRequests(true);
         return;
     }
     if (tab === 'report') {
@@ -206,27 +1112,30 @@ function reloadActiveMaintenanceTabData() {
         renderCostSheet();
         return;
     }
-    if (tab === 'closure' && page.masterCode > 0) {
-        const saved = readMaintenancePageState();
-        const requestNo = valueOf('txtClosureRequestNo').trim() || saved.requestNo || '';
-        fetchMaintenanceRequestDetailForClosure(page.masterCode, requestNo).then(function (detail) {
-            applyMaintenanceRequestDetail(detail);
-            if (page.loadedMaster) {
-                fillClosureReferenceFields(page.loadedMaster);
-                applyClosureFieldsFromMaster(page.loadedMaster);
-            }
-            rerenderClosureGridsFromRequestDetails();
-        }).catch(function () {
-            rerenderClosureGridsFromRequestDetails();
-        });
+    if (tab === 'request') {
+        refreshRequestPanelUI();
+        return;
+    }
+    if (tab === 'closure') {
+        reloadClosureTabFromServer();
     }
 }
 
-function restoreMaintenancePageAfterInit() {
+function restoreMaintenancePageAfterInit(options) {
+    options = options || {};
     const saved = readMaintenancePageState();
-    const savedTab = String(saved.tab || 'schedule').trim() || 'schedule';
+    let savedTab = maintenanceSanitizeTabForCurrentPage(String(saved.tab || 'schedule').trim() || 'schedule');
+    if (!maintenancePageShouldRestoreSavedTab(options)) {
+        openMaintenanceUpcomingScheduleAsDefault(saved);
+        return;
+    }
     const savedCode = parseIntOr0(saved.masterCode);
     if (savedTab === 'closure' && savedCode > 0 && saved.closureAccessGranted) {
+        if (!canMrAccessWorkflowTabs()) {
+            restoreScheduleFiltersFromSavedState(saved);
+            showTab('schedule');
+            return;
+        }
         page.masterCode = savedCode;
         page.closureAccessGranted = true;
         openRequestForClosure(savedCode, { requestNo: saved.requestNo || '' });
@@ -236,34 +1145,56 @@ function restoreMaintenancePageAfterInit() {
         showTab('open');
         return;
     }
+    if (saved.costingReturnTab) page.costingReturnTab = String(saved.costingReturnTab).trim();
     if (savedTab === 'closedClosure') {
         const highlight = parseIntOr0(saved.highlightClosedCode || saved.masterCode);
         if (highlight > 0) page.pendingClosedHighlightCode = highlight;
-        showTab('closedClosure');
+        restoreScheduleFiltersFromSavedState(saved);
+        showTab('closedClosure', { skipScheduleLocate: true });
+        loadClosedClosureRequests(saved.afterCostPost);
         if (saved.afterCostPost) {
-            loadOpenRequests(true);
-            loadClosedClosureRequests(true);
             loadClosedCostingRequests(true);
+            clearMaintenanceAfterCostPostFlag();
+        }
+        return;
+    }
+    if (savedTab === 'costing') {
+        const pendingCode = parseIntOr0(saved.masterCode);
+        restoreScheduleFiltersFromSavedState(saved);
+        showTab('costing', { skipScheduleLocate: true });
+        if (pendingCode > 0) {
+            openCostingForClosedRequest(pendingCode, {
+                code: pendingCode,
+                requestNo: saved.requestNo || '',
+                machine: saved.costingQueueMachine || '',
+                problem: saved.costingQueueProblem || '',
+                returnTab: saved.costingReturnTab || 'closedClosure'
+            });
         }
         return;
     }
     if (savedTab === 'closedCosting') {
-        const highlight = parseIntOr0(saved.highlightClosedCostCode || saved.masterCode);
-        if (highlight > 0) page.pendingClosedCostHighlightCode = highlight;
-        showTab('closedCosting');
-        if (saved.afterCostPost) {
-            loadOpenRequests(true);
-            loadClosedClosureRequests(true);
-            loadClosedCostingRequests(true);
-        }
+        const highlightCost = parseIntOr0(saved.highlightClosedCode || saved.masterCode);
+        if (highlightCost > 0) page.pendingClosedCostHighlightCode = highlightCost;
+        restoreScheduleFiltersFromSavedState(saved);
+        showTab('closedCosting', { skipScheduleLocate: true });
+        loadClosedCostingRequests(true);
+        if (saved.afterCostPost) clearMaintenanceAfterCostPostFlag();
+        return;
+    }
+    if (maintenanceTabRequiresFinancePage(savedTab)) {
+        mrGoToFinancePage(savedTab === 'closedCosting' ? 'report' : savedTab);
         return;
     }
     if (saved.afterCostPost) {
         clearMaintenanceAfterCostPostFlag();
-        showTab('report');
-        loadOpenRequests(true);
+        showTab('closedClosure', { skipScheduleLocate: true });
         loadClosedClosureRequests(true);
-        loadClosedCostingRequests(true);
+        return;
+    }
+    if (!mrCanSeeTab(savedTab)) {
+        restoreScheduleFiltersFromSavedState(saved);
+        showTab(mrFirstAllowedTab());
         return;
     }
     restoreScheduleFiltersFromSavedState(saved);
@@ -279,36 +1210,84 @@ function clearMaintenanceAfterCostPostFlag() {
     } catch (error) { /* ignore */ }
 }
 
+function maintenanceAcknowledgeMainPageEntry() {
+    if (mrIsFinancePage()) return;
+    try {
+        const nav = performance.getEntriesByType('navigation')[0];
+        if (nav && nav.type !== 'navigate' && nav.type !== 'reload') return;
+        const saved = readMaintenancePageState() || {};
+        if (maintenanceTabRequiresFinancePage(saved.tab)) {
+            saved.tab = 'schedule';
+            sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(saved));
+        }
+    } catch (error) { /* ignore */ }
+}
+
 document.addEventListener('DOMContentLoaded', function () {
+    maintenanceAcknowledgeMainPageEntry();
+    applyMaintenanceModuleDefaultView();
+    mrShowLoader();
     resetMaintenancePageBusyFlags();
-    loadRaisedScheduleStore();
+    syncMaintenanceActiveTabFromDom();
+    if (!mrIsFinancePage()) {
+        page.tab = maintenanceSanitizeTabForCurrentPage(page.tab || 'schedule');
+    }
+    if (!mrIsFinancePage()) loadRaisedScheduleStore();
     bindPage();
     setDefaultDates();
-    applyLoggedInReportedBy();
-    scheduleLoggedInReportedByRetry();
-    renderClosureItems();
-    if (!page.sentOutItems.length) page.sentOutItems = [blankSentOutItem(), blankSentOutItem(), blankSentOutItem()];
-    renderSentOutItems();
+    if (!mrIsFinancePage()) {
+        applyLoggedInReportedBy();
+        scheduleLoggedInReportedByRetry();
+    }
     loadLookups();
-    restoreMaintenancePageAfterInit();
-    loadOpenRequests();
-    renderPlannedSpares();
-    updateClosureTabAccessUI();
-    page._mrInitComplete = true;
+    loadMaintenanceRequestOptionRights().then(function () {
+        if (mrIsFinancePage()) {
+            restoreMaintenanceFinancePageAfterInit();
+            if (!mrIsSingleReportPage()) loadClosedClosureRequests();
+        } else {
+            restoreMaintenancePageAfterInit();
+            loadOpenRequests(false, { silent: true });
+            renderPlannedSpares();
+        }
+        applyMaintenanceRequestActionRightsToUI();
+        page._mrInitComplete = true;
+    }).finally(function () {
+        mrHideLoader();
+    });
 });
 
 window.addEventListener('pageshow', function (event) {
     resetMaintenancePageBusyFlags();
+    if (!event.persisted) {
+        try {
+            const nav = performance.getEntriesByType('navigation')[0];
+            if (nav && (nav.type === 'reload' || nav.type === 'navigate')) {
+                maintenanceAcknowledgeMainPageEntry();
+                applyMaintenanceModuleDefaultView();
+            }
+        } catch (error) { /* ignore */ }
+    }
     if (!page._mrInitComplete) return;
+    const saved = readMaintenancePageState();
     if (event.persisted) {
-        const saved = readMaintenancePageState();
         restoreScheduleFiltersFromSavedState(saved);
-        restoreMaintenancePageAfterInit();
+        mrShowLoader();
+        loadMaintenanceRequestOptionRights().then(function () {
+            if (mrIsFinancePage()) {
+                restoreMaintenanceFinancePageAfterInit({ fromBFCache: true });
+            } else {
+                restoreMaintenancePageAfterInit({ fromBFCache: true });
+            }
+            applyMaintenanceRequestActionRightsToUI();
+        }).finally(function () {
+            mrHideLoader();
+        });
         return;
     }
 });
 
 window.addEventListener('load', function () {
+    if (mrIsFinancePage()) return;
     if ((page.tab || 'schedule') !== 'schedule') return;
     ensureUpcomingTableColumnLayout();
     if (!scheduleDatasetRows().length && !page.scheduleLocateBusy) {
@@ -357,36 +1336,42 @@ function mountFieldSize() {
         '#mrModule .mr-planned-footer { display: flex !important; justify-content: flex-end !important; margin-top: 10px !important; }',
         '#mrModule .mr-add-spare { display: inline-flex !important; align-items: center !important; gap: 6px !important; height: 34px !important; padding: 0 14px !important; border: 0 !important; border-radius: 10px !important; background: #2563eb !important; color: #fff !important; font-size: 13px !important; font-weight: 700 !important; cursor: pointer !important; }',
         '#mrModule #tblSpares thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; }',
-        '#mrModule #tblSpares .col-no { width: 40px !important; text-align: center !important; }',
-        '#mrModule #tblSpares .col-qty { width: 96px !important; max-width: 96px !important; text-align: center !important; }',
-        '#mrModule #tblSpares .col-action { width: 148px !important; max-width: 148px !important; }',
-        '#mrModule #tblSpares .col-del { width: 48px !important; max-width: 48px !important; text-align: center !important; }',
+        '#mrModule #tblSpares .col-no { text-align: center !important; }',
+        '#mrModule #tblSpares thead th.col-qty { text-align: left !important; }',
+        '#mrModule #tblSpares tbody td.col-qty { text-align: right !important; }',
+        '#mrModule #tblSpares .col-del { text-align: center !important; }',
         '#mrModule #tblSpares .mr-spare-action { width: 100% !important; min-height: 34px !important; padding: 0 28px 0 10px !important; font-weight: 600 !important; }',
         '#mrModule #tblSpares .mr-spare-field { height: 34px !important; min-height: 34px !important; padding: 0 10px !important; }',
-        '#mrModule #tblSpares .mr-spare-qty { text-align: center !important; font-weight: 600 !important; -moz-appearance: textfield !important; }',
+        '#mrModule #tblSpares .mr-spare-qty { text-align: right !important; font-weight: 600 !important; -moz-appearance: textfield !important; }',
         '#mrModule #tblSpares .mr-spare-qty::-webkit-outer-spin-button, #mrModule #tblSpares .mr-spare-qty::-webkit-inner-spin-button { -webkit-appearance: none !important; margin: 0 !important; }',
         '#mrModule .mr-spare-delete { display: inline-grid !important; place-items: center !important; width: 34px !important; height: 34px !important; margin: 0 auto !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: #e11d48 !important; color: #fff !important; cursor: pointer !important; }',
         '#mrModule .mr-spare-delete svg { display: block !important; width: 16px !important; height: 16px !important; }',
         '#mrModule #tblItems thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; padding: 8px 10px !important; font-size: 12px !important; }',
         '#mrModule #tblItems tbody td { padding: 10px 14px !important; font-size: 13.5px !important; }',
-        '#mrModule #tblItems .col-no { width: 42px !important; text-align: center !important; }',
-        '#mrModule #tblItems .col-del { width: 52px !important; text-align: center !important; }',
+        '#mrModule #tblItems .col-no { text-align: center !important; }',
+        '#mrModule #tblItems .col-del { text-align: center !important; }',
+        '#mrModule #tblItems.bizsol-manual-cols, #mrModule #tblSentOut.bizsol-manual-cols { min-width: 100% !important; }',
         '#mrModule #tblItems .mr-spare-field { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; line-height: 30px !important; font-size: 13px !important; border-radius: 8px !important; }',
         '#mrModule #tblItems .mr-spare-field:focus { border-color: #7c4dff !important; box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14) !important; }',
-        '#mrModule .mr-closure-items-shell { max-height: none !important; overflow: visible !important; }',
+        '#mrModule #tblItems thead th[data-bizsol-col="qty-used"] { text-align: left !important; }',
+        '#mrModule #tblItems tbody td.col-qty-used { text-align: right !important; padding-right: 10px !important; }',
+        '#mrModule #tblItems .mr-item-qty { text-align: right !important; font-weight: 600 !important; }',
         '#mrModule #tblSentOut thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; font-size: 11px !important; padding: 8px 8px !important; }',
         '#mrModule #tblSentOut tbody td { padding: 8px 10px !important; font-size: 13px !important; }',
         '#mrModule #tblSentOut .mr-spare-field { height: 32px !important; min-height: 32px !important; padding: 0 8px !important; font-size: 12.5px !important; }',
-        '#mrModule .mr-sent-out-shell { max-height: none !important; overflow: visible !important; width: 100% !important; }',
-        '#mrModule #tblSentOut { min-width: 0 !important; width: 100% !important; }',
+        '#mrModule .mr-closure-items-shell.mr-spare-wrap, #mrModule .mr-sent-out-shell.mr-spare-wrap { width: 100% !important; }',
+        '#mrModule #tblItems, #mrModule #tblSentOut { width: 100% !important; }',
         '#mrModule #tblSentOut thead th { white-space: normal !important; font-size: 10px !important; padding: 6px 4px !important; text-align: center !important; }',
         '#mrModule #tblSentOut tbody td { padding: 6px 4px !important; }',
         '#mrModule #tblSentOut .mr-spare-field { height: 32px !important; min-height: 32px !important; font-size: 13px !important; line-height: 1.35 !important; padding: 0 8px !important; -webkit-font-smoothing: antialiased !important; }',
         '#mrModule #tblSentOut select.mr-spare-field.is-placeholder { color: #6b7280 !important; font-weight: 500 !important; }',
         '#mrModule #tblSentOut select.mr-spare-field:not(.is-placeholder) { color: #111827 !important; font-weight: 600 !important; }',
         '#mrModule #tblSentOut select.mr-spare-field option { color: #111827 !important; font-size: 14px !important; font-weight: 600 !important; }',
-        '#mrModule .mr-schedule-delete { display: inline-grid !important; place-items: center !important; width: 34px !important; height: 34px !important; margin: 0 auto !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: #e11d48 !important; color: #fff !important; cursor: pointer !important; }',
-        '#mrModule .mr-schedule-delete svg { display: block !important; width: 16px !important; height: 16px !important; }',
+        '#mrModule #tblSentOut td.mr-sent-date-cell, #mrModule #tblSentOut td.mr-sent-return-cell { padding: 4px 3px !important; overflow: hidden !important; vertical-align: middle !important; }',
+        '#mrModule #tblSentOut .mr-date-inline.mr-date-inline-fullpick { display: block !important; position: relative !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; height: 30px !important; min-height: 30px !important; box-sizing: border-box !important; border: 1px solid #d1d5db !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; }',
+        '#mrModule #tblSentOut .mr-date-inline-fullpick:focus-within { border-color: #7c4dff !important; box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14) !important; }',
+        '#mrModule #tblSentOut .mr-date-inline-fullpick .mr-sent-date-text, #mrModule #tblSentOut .mr-date-inline-fullpick .mr-sent-return-text { display: block !important; width: 100% !important; max-width: 100% !important; height: 28px !important; min-height: 28px !important; margin: 0 !important; padding: 0 24px 0 6px !important; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: 10px !important; font-weight: 600 !important; line-height: 28px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: clip !important; box-sizing: border-box !important; }',
+        '#mrModule #tblSentOut .mr-date-inline-fullpick .mr-date-inline-icon { position: absolute !important; top: 50% !important; right: 5px !important; width: 18px !important; transform: translateY(-50%) !important; display: flex !important; align-items: center !important; justify-content: center !important; font-size: 11px !important; margin: 0 !important; pointer-events: none !important; z-index: 2 !important; }',
         '#mrModule #paginator-tblUpcoming.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; }',
         '#mrModule #paginator-tblUpcoming.paginator button { margin: 0 !important; padding: 0 !important; }',
         '#mrModule #paginator-tblUpcoming .mr-pager-bar { display: inline-flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; margin: 0 !important; width: auto !important; max-width: 100% !important; }',
@@ -426,7 +1411,8 @@ function mountFieldSize() {
         '#mrModule #paginator-tblClosedCosting .mr-pager-nav { display: inline-flex !important; align-items: center !important; gap: 3px !important; margin: 0 !important; flex: 0 0 auto !important; flex-wrap: nowrap !important; min-width: 0 !important; }',
         '#mrModule #paginator-tblClosedCosting .mr-pager-info, #mrModule #paginator-tblClosedCosting .page-info { margin: 0 4px !important; white-space: nowrap !important; flex-shrink: 0 !important; font-size: 11px !important; }',
         '#mrModule #paginator-tblClosedCosting .mr-pager-btn { width: 26px !important; height: 26px !important; flex-shrink: 0 !important; border-radius: 5px !important; }',
-        '#mrModule .mr-tab[data-tab="closure"].is-closure-locked { opacity: 0.55 !important; cursor: not-allowed !important; }'
+        '#mrModule .mr-tab[data-tab="closure"].is-closure-locked { opacity: 0.55 !important; cursor: not-allowed !important; }',
+        '#mrModule .mr-tab.is-tab-rights-locked:not(.is-active) { opacity: 0.45 !important; cursor: not-allowed !important; filter: grayscale(0.12); }'
     ].join('\n');
     document.body.appendChild(style);
 }
@@ -473,10 +1459,169 @@ function resetUpcomingColumnWidthSnapshotIfNeeded() {
     return false;
 }
 
+function clipUpcomingScheduleActionCellsOverflow() {
+    const table = document.getElementById(UPCOMING_TABLE_ID);
+    if (!table) return;
+    table.querySelectorAll('td.col-schedule-action.bizsol-action-cell').forEach(function (cell) {
+        cell.style.overflow = 'hidden';
+        cell.style.textOverflow = 'clip';
+    });
+}
+
+function ensureUpcomingActionColumnMinWidth() {
+    const tableId = UPCOMING_TABLE_ID;
+    const widths = window['columnWidths_' + tableId];
+    if (!widths || !window['columnWidthsReady_' + tableId]) return;
+    const actionKey = '__bizsol_action__';
+    const minAction = 108;
+    if (!widths[actionKey] || widths[actionKey] < minAction) {
+        widths[actionKey] = minAction;
+        if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+            window.bizsolApplyManualColumnWidths(tableId);
+        }
+    }
+}
+
+function fitUpcomingScheduleTableInViewport() {
+    const scroll = document.getElementById('mrScheduleTableScroll');
+    const table = document.getElementById(UPCOMING_TABLE_ID);
+    if (!scroll || !table) return;
+    const clientW = scroll.clientWidth;
+    if (clientW <= 0) return;
+    const outerW = table.getBoundingClientRect().width;
+    if (outerW <= clientW + 1) {
+        table.style.maxWidth = '100%';
+        if (!table.classList.contains('bizsol-manual-cols')) {
+            table.style.width = '100%';
+        }
+    }
+}
+
+function copyUpcomingScheduleHeaderLayout() {
+    const head = document.getElementById(UPCOMING_HEADER_TABLE_ID);
+    if (!head) return;
+    const main = document.getElementById(UPCOMING_TABLE_ID);
+    const inner = document.getElementById('mrScheduleTheadInner');
+    const scroll = document.getElementById('mrScheduleTableScroll');
+    if (!main) return;
+    const mainThs = main.querySelectorAll('thead th');
+    const headThs = head.querySelectorAll('thead th');
+    mainThs.forEach(function (th, i) {
+        const mirror = headThs[i];
+        if (!mirror) return;
+        mirror.style.boxSizing = th.style.boxSizing || 'border-box';
+        mirror.style.width = th.style.width || '';
+        mirror.style.minWidth = th.style.minWidth || '';
+        mirror.style.maxWidth = th.style.maxWidth || '';
+    });
+    head.style.width = main.style.width || '100%';
+    if (inner && scroll) {
+        const gutter = Math.max(0, scroll.offsetWidth - scroll.clientWidth);
+        inner.style.paddingRight = gutter ? gutter + 'px' : '';
+        inner.scrollLeft = scroll.scrollLeft;
+    }
+}
+
+function bindUpcomingScheduleHeaderScrollSync() {
+    const scroll = document.getElementById('mrScheduleTableScroll');
+    const inner = document.getElementById('mrScheduleTheadInner');
+    if (!scroll || !inner || scroll.dataset.mrHeadScrollSync) return;
+    scroll.dataset.mrHeadScrollSync = '1';
+    scroll.addEventListener('scroll', function () {
+        inner.scrollLeft = scroll.scrollLeft;
+    }, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(function () { copyUpcomingScheduleHeaderLayout(); });
+        ro.observe(scroll);
+    }
+    if (!document.body.dataset.mrScheduleColResizeCopy) {
+        document.body.dataset.mrScheduleColResizeCopy = '1';
+        document.addEventListener('mouseup', function () {
+            if (document.body.classList.contains('bizsol-col-resizing')) return;
+            if (document.getElementById('panelSchedule') && !document.getElementById('panelSchedule').classList.contains('is-hidden')) {
+                copyUpcomingScheduleHeaderLayout();
+            }
+        });
+    }
+}
+
+const UPCOMING_SCHEDULE_COL_RATIO = {
+    machine: 12,
+    plan: 8,
+    periodicity: 16,
+    'last-done': 10,
+    'next-due': 10,
+    'due-in': 18,
+    priority: 13,
+    __bizsol_action__: 13
+};
+
+function seedUpcomingScheduleColumnWidths() {
+    const tableId = UPCOMING_TABLE_ID;
+    if (window['columnWidthsReady_' + tableId]) return false;
+    const scroll = document.getElementById('mrScheduleTableScroll');
+    const table = document.getElementById(tableId);
+    if (!scroll || !table || scroll.clientWidth <= 0) return false;
+    const containerW = scroll.clientWidth;
+    const widths = {};
+    const keys = [];
+    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+        const col = th.getAttribute('data-bizsol-col');
+        if (!col || th.style.display === 'none') return;
+        keys.push(col);
+    });
+    if (!keys.length) return false;
+    let sum = 0;
+    keys.forEach(function (col) {
+        const ratio = UPCOMING_SCHEDULE_COL_RATIO[col] || 10;
+        const w = Math.max(48, Math.round(containerW * ratio / 100));
+        widths[col] = w;
+        sum += w;
+    });
+    const gap = containerW - sum;
+    if (gap !== 0) {
+        const absorb = keys.indexOf('due-in') >= 0 ? 'due-in' : keys[keys.length - 1];
+        widths[absorb] = Math.max(48, (widths[absorb] || 48) + gap);
+    }
+    window['columnWidths_' + tableId] = widths;
+    window['columnWidthsReady_' + tableId] = true;
+    return true;
+}
+
+function stretchUpcomingScheduleTableToContainer() {
+    const tableId = UPCOMING_TABLE_ID;
+    const scroll = document.getElementById('mrScheduleTableScroll');
+    const widths = window['columnWidths_' + tableId];
+    if (!scroll || !widths || !window['columnWidthsReady_' + tableId]) return;
+    const clientW = scroll.clientWidth;
+    if (clientW <= 0) return;
+    const sum = upcomingColumnWidthTotal(tableId);
+    if (sum >= clientW - 2) return;
+    const absorb = widths['due-in'] != null ? 'due-in' : Object.keys(widths)[0];
+    widths[absorb] = Math.max(48, (parseInt(widths[absorb], 10) || 48) + (clientW - sum));
+    if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+        window.bizsolApplyManualColumnWidths(tableId);
+    }
+}
+
 function ensureUpcomingTableColumnLayout() {
     if (typeof window.jQuery === 'undefined') return;
     resetUpcomingColumnWidthSnapshotIfNeeded();
-    const run = function () { refreshBizsolTableColumnResize(UPCOMING_TABLE_ID); };
+    const run = function () {
+        seedUpcomingScheduleColumnWidths();
+        if (!window['columnWidthsReady_' + UPCOMING_TABLE_ID]) {
+            refreshBizsolTableColumnResize(UPCOMING_TABLE_ID);
+        } else {
+            if (typeof window.bizsolBindManualColumnExpand === 'function') {
+                window.bizsolBindManualColumnExpand(UPCOMING_TABLE_ID);
+            }
+            refreshBizsolTableColumnResize(UPCOMING_TABLE_ID);
+        }
+        ensureUpcomingActionColumnMinWidth();
+        stretchUpcomingScheduleTableToContainer();
+        fitUpcomingScheduleTableInViewport();
+        clipUpcomingScheduleActionCellsOverflow();
+    };
     if (typeof requestAnimationFrame === 'function') {
         requestAnimationFrame(function () { requestAnimationFrame(run); });
     } else {
@@ -488,12 +1633,327 @@ function refreshUpcomingScheduleColumnResize() {
     ensureUpcomingTableColumnLayout();
 }
 
+function closureGridScrollHost(tableId) {
+    const table = document.getElementById(tableId);
+    return table ? table.closest('.mr-spare-wrap') : null;
+}
+
+function closureGridLayoutPanelVisible(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return false;
+    const panel = table.closest('.mr-panel');
+    if (panel && panel.classList.contains('is-hidden')) return false;
+    const host = closureGridScrollHost(tableId);
+    return !!(host && host.clientWidth > 0);
+}
+
+function resetClosureGridColumnSnapshotIfNeeded(tableId) {
+    if (!closureGridLayoutPanelVisible(tableId)) return false;
+    const host = closureGridScrollHost(tableId);
+    if (!host) return false;
+    const ready = !!window['columnWidthsReady_' + tableId];
+    const total = closureGridColumnTotal(tableId);
+    const clientW = host.clientWidth;
+    if (!ready || total < clientW - 4) {
+        delete window['columnWidthsReady_' + tableId];
+        delete window['columnWidths_' + tableId];
+        return true;
+    }
+    return false;
+}
+
+function ensureClosureGridTableExpand(table) {
+    if (!table) return;
+    table.classList.add('fixed-width-table', 'bizsol-col-expand');
+    const legacyGroup = table.querySelector('colgroup');
+    if (legacyGroup) legacyGroup.remove();
+}
+
+function closureGridColumnTotal(tableId) {
+    return upcomingColumnWidthTotal(tableId);
+}
+
+function seedClosureGridColumnWidths(tableId, ratioMap) {
+    if (window['columnWidthsReady_' + tableId]) return false;
+    const host = closureGridScrollHost(tableId);
+    const table = document.getElementById(tableId);
+    if (!host || !table || host.clientWidth <= 0) return false;
+    const containerW = host.clientWidth;
+    const widths = {};
+    const keys = [];
+    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+        const col = th.getAttribute('data-bizsol-col');
+        if (!col || th.style.display === 'none') return;
+        keys.push(col);
+    });
+    if (!keys.length) return false;
+    const ratioSum = keys.reduce(function (sum, col) {
+        return sum + (ratioMap[col] || 8);
+    }, 0);
+    let allocated = 0;
+    keys.forEach(function (col, idx) {
+        const ratio = ratioMap[col] || 8;
+        let w = Math.max(col === '__row_no__' ? 36 : 48, Math.round(containerW * ratio / ratioSum));
+        if (col === 'sent-date' || col === 'expected-return') w = Math.max(122, w);
+        if (col === '__bizsol_action__') w = Math.max(44, w);
+        widths[col] = w;
+        allocated += w;
+    });
+    const gap = containerW - allocated;
+    if (gap !== 0) {
+        const absorb = keys.indexOf('item-name') >= 0 ? 'item-name'
+            : (keys.indexOf('item-part') >= 0 ? 'item-part' : keys[Math.max(0, keys.length - 2)]);
+        widths[absorb] = Math.max(48, (widths[absorb] || 48) + gap);
+    }
+    window['columnWidths_' + tableId] = widths;
+    window['columnWidthsReady_' + tableId] = true;
+    return true;
+}
+
+function stretchClosureGridTableToContainer(tableId) {
+    const host = closureGridScrollHost(tableId);
+    const widths = window['columnWidths_' + tableId];
+    if (!host || !widths || !window['columnWidthsReady_' + tableId]) return;
+    const clientW = host.clientWidth;
+    if (clientW <= 0) return;
+    const sum = closureGridColumnTotal(tableId);
+    if (sum >= clientW - 2) return;
+    const absorbKey = widths['item-name'] != null ? 'item-name'
+        : (widths['item-part'] != null ? 'item-part' : Object.keys(widths)[0]);
+    widths[absorbKey] = Math.max(48, (parseInt(widths[absorbKey], 10) || 48) + (clientW - sum));
+    if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+        window.bizsolApplyManualColumnWidths(tableId);
+    }
+}
+
+function ensureClosureGridColumnLayout(tableId, ratioMap) {
+    if (typeof window.jQuery === 'undefined') return;
+    const run = function () {
+        ensureClosureGridTableExpand(document.getElementById(tableId));
+        resetClosureGridColumnSnapshotIfNeeded(tableId);
+        seedClosureGridColumnWidths(tableId, ratioMap);
+        if (!window['columnWidthsReady_' + tableId]) {
+            refreshBizsolTableColumnResize(tableId);
+        } else {
+            if (typeof window.bizsolBindManualColumnExpand === 'function') {
+                window.bizsolBindManualColumnExpand(tableId);
+            }
+            refreshBizsolTableColumnResize(tableId);
+        }
+        const actionKey = '__bizsol_action__';
+        const widths = window['columnWidths_' + tableId];
+        if (widths && window['columnWidthsReady_' + tableId] && (!widths[actionKey] || widths[actionKey] < 44)) {
+            widths[actionKey] = 44;
+            if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+                window.bizsolApplyManualColumnWidths(tableId);
+            }
+        }
+        stretchClosureGridTableToContainer(tableId);
+        if (tableId === SENT_OUT_TABLE_ID) {
+            ensureSentOutDateColumnsMinWidth();
+            wireSentOutDatePickerCells();
+        }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { requestAnimationFrame(run); });
+    } else {
+        run();
+    }
+}
+
+function refreshClosureItemsColumnResize() {
+    ensureClosureGridColumnLayout(CLOSURE_ITEMS_TABLE_ID, CLOSURE_ITEMS_COL_RATIO);
+}
+
+function refreshSentOutColumnResize() {
+    ensureClosureGridColumnLayout(SENT_OUT_TABLE_ID, SENT_OUT_COL_RATIO);
+}
+
+function ensureSentOutDateColumnsMinWidth() {
+    const tableId = SENT_OUT_TABLE_ID;
+    const widths = window['columnWidths_' + tableId];
+    if (!widths || !window['columnWidthsReady_' + tableId]) return;
+    let changed = false;
+    ['sent-date', 'expected-return'].forEach(function (key) {
+        if (!widths[key] || widths[key] < 114) {
+            widths[key] = 114;
+            changed = true;
+        }
+    });
+    if (changed && typeof window.bizsolApplyManualColumnWidths === 'function') {
+        window.bizsolApplyManualColumnWidths(tableId);
+    }
+}
+
+function refreshPlannedSparesColumnResize() {
+    ensureClosureGridColumnLayout(PLANNED_SPARES_TABLE_ID, PLANNED_SPARES_COL_RATIO);
+}
+
+function refreshClosureGridsColumnResize() {
+    refreshClosureItemsColumnResize();
+    refreshSentOutColumnResize();
+}
+
+function bindMrModuleTableScrollStability() {
+    const hosts = document.querySelectorAll(
+        '#mrModule .mr-schedule-table-scroll, #mrModule .mr-open-table-scroll, #mrModule .mr-report-table-wrap'
+    );
+    hosts.forEach(function (el) {
+        if (el.dataset.mrScrollStable) return;
+        el.dataset.mrScrollStable = '1';
+        el.addEventListener('wheel', function (event) {
+            if (el.scrollHeight <= el.clientHeight + 1) return;
+            const dy = event.deltaY;
+            if (!dy) return;
+            const maxTop = el.scrollHeight - el.clientHeight;
+            const atTop = el.scrollTop <= 0;
+            const atBottom = el.scrollTop >= maxTop - 1;
+            if ((dy < 0 && atTop) || (dy > 0 && atBottom)) {
+                event.preventDefault();
+            }
+        }, { passive: false });
+    });
+}
+
+const OPEN_REQUESTS_COL_RATIO = {
+    request: 8,
+    machine: 10,
+    type: 7,
+    'problem-plan': 15,
+    raised: 6,
+    'assigned-to': 12,
+    priority: 8,
+    status: 9,
+    target: 6,
+    __bizsol_action__: 19
+};
+
+const OPEN_QUEUE_ACTION_COL_MIN = 120;
+
+function seedOpenRequestsColumnWidths() {
+    const tableId = OPEN_TABLE_ID;
+    if (window['columnWidthsReady_' + tableId]) return false;
+    const scroll = document.getElementById('mrOpenTableScroll');
+    const table = document.getElementById(tableId);
+    if (!scroll || !table || scroll.clientWidth <= 0) return false;
+    const containerW = scroll.clientWidth;
+    const widths = {};
+    const keys = [];
+    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+        const col = th.getAttribute('data-bizsol-col');
+        if (!col || th.style.display === 'none') return;
+        keys.push(col);
+    });
+    if (!keys.length) return false;
+    const ratioSum = keys.reduce(function (sum, col) {
+        return sum + (OPEN_REQUESTS_COL_RATIO[col] || 8);
+    }, 0);
+    let allocated = 0;
+    keys.forEach(function (col) {
+        const ratio = OPEN_REQUESTS_COL_RATIO[col] || 8;
+        let w = Math.max(48, Math.round(containerW * ratio / ratioSum));
+        if (col === '__bizsol_action__') w = Math.max(OPEN_QUEUE_ACTION_COL_MIN, w);
+        widths[col] = w;
+        allocated += w;
+    });
+    const gap = containerW - allocated;
+    if (gap !== 0) {
+        const absorb = keys.indexOf('problem-plan') >= 0 ? 'problem-plan' : keys[keys.length - 2];
+        widths[absorb] = Math.max(48, (widths[absorb] || 48) + gap);
+    }
+    window['columnWidths_' + tableId] = widths;
+    window['columnWidthsReady_' + tableId] = true;
+    return true;
+}
+
+function ensureOpenRequestsActionColumnMinWidth() {
+    const tableId = OPEN_TABLE_ID;
+    const widths = window['columnWidths_' + tableId];
+    if (!widths || !window['columnWidthsReady_' + tableId]) return;
+    const actionKey = '__bizsol_action__';
+    if (!widths[actionKey] || widths[actionKey] < OPEN_QUEUE_ACTION_COL_MIN) {
+        widths[actionKey] = OPEN_QUEUE_ACTION_COL_MIN;
+        if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+            window.bizsolApplyManualColumnWidths(tableId);
+        }
+    }
+}
+
+function stretchOpenRequestsTableToContainer() {
+    const tableId = OPEN_TABLE_ID;
+    const scroll = document.getElementById('mrOpenTableScroll');
+    const widths = window['columnWidths_' + tableId];
+    if (!scroll || !widths || !window['columnWidthsReady_' + tableId]) return;
+    const clientW = scroll.clientWidth;
+    if (clientW <= 0) return;
+    const sum = upcomingColumnWidthTotal(tableId);
+    if (sum >= clientW - 2) return;
+    const absorb = widths['problem-plan'] != null ? 'problem-plan' : Object.keys(widths)[0];
+    widths[absorb] = Math.max(48, (parseInt(widths[absorb], 10) || 48) + (clientW - sum));
+    if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+        window.bizsolApplyManualColumnWidths(tableId);
+    }
+}
+
+function clipOpenQueueActionCellsOverflow(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    table.querySelectorAll('td.col-open-action.bizsol-action-cell').forEach(function (cell) {
+        if (tableId === OPEN_TABLE_ID) {
+            cell.style.overflow = 'visible';
+            cell.style.textOverflow = 'clip';
+            return;
+        }
+        cell.style.overflow = 'hidden';
+        cell.style.textOverflow = 'clip';
+    });
+}
+
+function ensureOpenRequestsTableColumnLayout() {
+    if (typeof window.jQuery === 'undefined') return;
+    const tableId = OPEN_TABLE_ID;
+    const run = function () {
+        seedOpenRequestsColumnWidths();
+        if (!window['columnWidthsReady_' + tableId]) {
+            refreshBizsolTableColumnResize(tableId);
+        } else {
+            if (typeof window.bizsolBindManualColumnExpand === 'function') {
+                window.bizsolBindManualColumnExpand(tableId);
+            }
+            refreshBizsolTableColumnResize(tableId);
+        }
+        ensureOpenRequestsActionColumnMinWidth();
+        stretchOpenRequestsTableToContainer();
+        clipOpenQueueActionCellsOverflow(tableId);
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(function () { requestAnimationFrame(run); });
+    } else {
+        run();
+    }
+}
+
 function refreshOpenRequestsColumnResize() {
-    refreshBizsolTableColumnResize(OPEN_TABLE_ID);
+    ensureOpenRequestsTableColumnLayout();
+}
+
+function ensureClosedQueueActionColumnMinWidth() {
+    const tableId = CLOSED_TABLE_ID;
+    const widths = window['columnWidths_' + tableId];
+    if (!widths || !window['columnWidthsReady_' + tableId]) return;
+    const actionKey = '__bizsol_action__';
+    if (!widths[actionKey] || widths[actionKey] < OPEN_QUEUE_ACTION_COL_MIN) {
+        widths[actionKey] = OPEN_QUEUE_ACTION_COL_MIN;
+        if (typeof window.bizsolApplyManualColumnWidths === 'function') {
+            window.bizsolApplyManualColumnWidths(tableId);
+        }
+    }
 }
 
 function refreshClosedClosureColumnResize() {
     refreshBizsolTableColumnResize(CLOSED_TABLE_ID);
+    ensureClosedQueueActionColumnMinWidth();
+    clipOpenQueueActionCellsOverflow(CLOSED_TABLE_ID);
 }
 
 function refreshClosedCostingColumnResize() {
@@ -504,17 +1964,161 @@ function refreshReportColumnResize() {
     refreshBizsolTableColumnResize(REPORT_TABLE_ID);
 }
 
-function bindPage() {
-    document.querySelectorAll('.mr-tab').forEach(function (button) {
-        button.addEventListener('click', function () {
-            const nextTab = button.dataset.tab;
-            if (nextTab === 'closure' && (!page.closureAccessGranted || !page.masterCode)) {
-                showTab('open');
-                return;
-            }
-            showTab(nextTab);
+function bindFinancePageControls() {
+    const root = document.getElementById('mrModule');
+    if (!root || root.dataset.mrFinanceBound === '1') return;
+    if (!document.getElementById('panelClosedClosure') && !document.getElementById('panelCosting') && !document.getElementById('panelReport')) {
+        return;
+    }
+    root.dataset.mrFinanceBound = '1';
+    refreshClosedClosureColumnResize();
+    refreshClosedCostingColumnResize();
+    refreshReportColumnResize();
+    const closedBody = document.getElementById('tblClosedClosureBody');
+    if (closedBody && closedBody.dataset.mrClosedClosureClickBound !== '1') {
+        closedBody.dataset.mrClosedClosureClickBound = '1';
+        closedBody.addEventListener('click', onClosedClosureTableClick);
+    }
+    const closedType = document.getElementById('ddlClosedType');
+    if (closedType) closedType.addEventListener('change', renderClosedClosureFromFilter);
+    const closedPriority = document.getElementById('ddlClosedPriority');
+    if (closedPriority) closedPriority.addEventListener('change', renderClosedClosureFromFilter);
+    const closedMachine = document.getElementById('ddlClosedMachine');
+    if (closedMachine) closedMachine.addEventListener('change', renderClosedClosureFromFilter);
+    const btnClosedBackOpen = document.getElementById('btnClosedBackOpen');
+    if (btnClosedBackOpen) btnClosedBackOpen.addEventListener('click', function () {
+        mrGoToMainModule('open');
+    });
+    const closedCostBody = document.getElementById('tblClosedCostingBody');
+    if (closedCostBody) closedCostBody.addEventListener('click', function (event) {
+        const viewBtn = event.target.closest('.mr-closed-view');
+        if (!viewBtn) return;
+        const code = parseIntOr0(viewBtn.dataset.code);
+        openCostingForClosedRequest(code, {
+            code: code,
+            requestNo: viewBtn.dataset.requestNo || '',
+            machine: viewBtn.dataset.machine || '',
+            problem: viewBtn.dataset.problem || '',
+            returnTab: 'closedCosting'
         });
     });
+    const closedCostType = document.getElementById('ddlClosedCostType');
+    if (closedCostType) closedCostType.addEventListener('change', renderClosedCostingFromFilter);
+    const closedCostPriority = document.getElementById('ddlClosedCostPriority');
+    if (closedCostPriority) closedCostPriority.addEventListener('change', renderClosedCostingFromFilter);
+    const closedCostMachine = document.getElementById('ddlClosedCostMachine');
+    if (closedCostMachine) closedCostMachine.addEventListener('change', renderClosedCostingFromFilter);
+    const btnClosedCostBack = document.getElementById('btnClosedCostBack');
+    if (btnClosedCostBack) btnClosedCostBack.addEventListener('click', function () { showTab('costing'); });
+    const btnCostDraft = document.getElementById('btnCostDraft');
+    if (btnCostDraft) btnCostDraft.addEventListener('click', function () { saveCosting('Draft'); });
+    const btnPostCost = document.getElementById('btnPostCost');
+    if (btnPostCost) btnPostCost.addEventListener('click', function () { saveCosting('Post'); });
+    bindDateField('txtReportFrom', 'txtReportFromNative');
+    bindDateField('txtReportTo', 'txtReportToNative');
+    bindReportDateReload('txtReportFrom', 'txtReportFromNative');
+    bindReportDateReload('txtReportTo', 'txtReportToNative');
+    bindReportFilterEnterKey();
+    const btnShowReport = document.getElementById('btnShowReport');
+    if (btnShowReport) btnShowReport.addEventListener('click', loadReportFromFilters);
+    const btnReportCsv = document.getElementById('btnReportExportCsv');
+    if (btnReportCsv) btnReportCsv.addEventListener('click', exportReportCsv);
+    const btnReportPrint = document.getElementById('btnReportPrint');
+    if (btnReportPrint) btnReportPrint.addEventListener('click', function () { window.print(); });
+    const ddlReportGroupBy = document.getElementById('ddlReportGroupBy');
+    if (ddlReportGroupBy) ddlReportGroupBy.addEventListener('change', loadReportFromFilters);
+    const ddlReportMachine = document.getElementById('ddlReportMachine');
+    if (ddlReportMachine) ddlReportMachine.addEventListener('change', loadReportFromFilters);
+    document.querySelectorAll('#mrModule select.mr-control').forEach(function (select) {
+        select.addEventListener('change', function () {
+            markPlaceholder(select);
+            select.classList.remove('is-invalid');
+        });
+        markPlaceholder(select);
+    });
+    ['txtLabourRate', 'txtVendorCharge', 'txtMiscCharge'].forEach(function (id) {
+        const input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener('input', function (event) {
+            event.target.value = event.target.value.replace(/[^\d.]/g, '');
+            paintTotal();
+        });
+    });
+    const panelCosting = document.getElementById('panelCosting');
+    if (panelCosting) {
+        panelCosting.addEventListener('click', function (event) {
+            const remove = event.target.closest('#tblCostBody .mr-cost-delete');
+            if (!remove) return;
+            const row = remove.closest('tr');
+            const index = row ? Number(row.dataset.index) : -1;
+            if (index < 0) return;
+            const item = page.costItems[index];
+            if (item && isCostItemClosureLocked(item)) {
+                toastr.info('This line was carried from closure and cannot be removed.');
+                return;
+            }
+            page.costItems.splice(index, 1);
+            renderCostSheet();
+        });
+        panelCosting.addEventListener('change', function (event) {
+            const item = costItemAt(event.target);
+            if (!item) return;
+            if (event.target.classList.contains('mr-cost-uom')) {
+                const uomOpt = event.target.options[event.target.selectedIndex];
+                item.uomMaster_Code = event.target.value;
+                item.unit = uomOpt ? uomOpt.text : event.target.value;
+            }
+        });
+        panelCosting.addEventListener('input', function (event) {
+            const item = costItemAt(event.target);
+            if (!item) return;
+            if (event.target.classList.contains('mr-cost-rate')) {
+                event.target.value = event.target.value.replace(/[^\d.]/g, '');
+                item.rate = event.target.value;
+                paintTotal();
+                return;
+            }
+            if (isCostItemClosureLocked(item)) return;
+            if (event.target.classList.contains('mr-cost-code')) item.itemCode = event.target.value;
+            if (event.target.classList.contains('mr-cost-name')) item.itemName = event.target.value;
+            if (event.target.classList.contains('mr-cost-qty')) {
+                event.target.value = event.target.value.replace(/[^\d.]/g, '');
+                item.qtyUsed = event.target.value;
+                paintTotal();
+            }
+        });
+        panelCosting.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            const code = event.target.closest('.mr-cost-code');
+            const name = event.target.closest('.mr-cost-name');
+            const qty = event.target.closest('.mr-cost-qty');
+            const rate = event.target.closest('.mr-cost-rate');
+            if (!code && !name && !qty && !rate) return;
+            event.preventDefault();
+            if (code) onCostItemCodeEnter(code);
+            else if (name) onCostItemNameEnter(name);
+            else if (qty) onCostItemQtyEnter(qty);
+            else onCostItemRateEnter(rate);
+        });
+    }
+}
+
+function bindPage() {
+    document.querySelectorAll('.mr-tab').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            const nextTab = button.dataset.tab;
+            if (nextTab === 'closure' && (!page.closureAccessGranted || !page.masterCode)) {
+                toastr.info('Use Open Requests \u2192 Close \u2192 on a row first.');
+                showTab('open', { userTabClick: true });
+                return;
+            }
+            showTab(nextTab, { userTabClick: true });
+        });
+    });
+    bindFinancePageControls();
+    if (mrIsFinancePage()) return;
     const scheduleWindow = document.getElementById('ddlScheduleWindow');
     if (scheduleWindow) scheduleWindow.addEventListener('change', function () {
         page.schedulePage = 1;
@@ -554,8 +2158,6 @@ function bindPage() {
         if (windowSelect) windowSelect.value = 'overdue';
         renderScheduleFromFilter();
     });
-    const openReports = document.getElementById('btnOpenReports');
-    if (openReports) openReports.addEventListener('click', function () { showTab('report'); });
     const raiseOverdue = document.getElementById('btnRaiseOverdue');
     if (raiseOverdue) raiseOverdue.addEventListener('click', function () {
         const overdue = (page.upcoming || [])
@@ -565,13 +2167,33 @@ function bindPage() {
         if (overdue.length) raiseRequestFromScheduleRow(overdue[0]);
         else showTab('request');
     });
+    bindMrModuleTableScrollStability();
     refreshUpcomingScheduleColumnResize();
     refreshOpenRequestsColumnResize();
     refreshClosedClosureColumnResize();
     refreshClosedCostingColumnResize();
     refreshReportColumnResize();
+    refreshClosureItemsColumnResize();
+    refreshSentOutColumnResize();
     const upcomingBody = document.getElementById('tblUpcomingBody');
     if (upcomingBody) upcomingBody.addEventListener('click', function (event) {
+        const editRaisedBtn = event.target.closest('.mr-schedule-raised-edit');
+        if (editRaisedBtn) {
+            if (editRaisedBtn.disabled || editRaisedBtn.getAttribute('aria-disabled') === 'true') return;
+            const trEdit = editRaisedBtn.closest('tr');
+            const keyEdit = trEdit ? trEdit.getAttribute('data-row-key') : '';
+            const scheduleRowEdit = findUpcomingRowByKey(keyEdit);
+            if (scheduleRowEdit) editRaisedScheduleRow(scheduleRowEdit);
+            return;
+        }
+        const deleteRaisedBtn = event.target.closest('.mr-schedule-raised-delete');
+        if (deleteRaisedBtn) {
+            const tr = deleteRaisedBtn.closest('tr');
+            const key = tr ? tr.getAttribute('data-row-key') : '';
+            const scheduleRow = findUpcomingRowByKey(key);
+            if (scheduleRow) deleteRaisedScheduleRow(scheduleRow);
+            return;
+        }
         const button = event.target.closest('.mr-raise');
         if (!button) return;
         const row = resolveUpcomingRowFromRaiseButton(button);
@@ -579,10 +2201,30 @@ function bindPage() {
     });
     const openBody = document.getElementById('tblOpenRequestsBody');
     if (openBody) openBody.addEventListener('click', function (event) {
+        const editClosureBtn = event.target.closest('.mr-open-closure-edit');
+        if (editClosureBtn) {
+            if (editClosureBtn.disabled || editClosureBtn.getAttribute('aria-disabled') === 'true') return;
+            const editCode = parseIntOr0(editClosureBtn.dataset.code);
+            openRequestForClosure(editCode, {
+                code: editCode,
+                requestNo: editClosureBtn.dataset.requestNo || '',
+                machine: editClosureBtn.dataset.machine || '',
+                problem: editClosureBtn.dataset.problem || ''
+            }, { editCompleted: true });
+            return;
+        }
+        const deleteOpenBtn = event.target.closest('.mr-open-request-delete');
+        if (deleteOpenBtn) {
+            if (deleteOpenBtn.disabled || deleteOpenBtn.getAttribute('aria-disabled') === 'true') return;
+            deleteOpenRequest(parseIntOr0(deleteOpenBtn.dataset.code), {
+                requestNo: deleteOpenBtn.dataset.requestNo || ''
+            });
+            return;
+        }
         const closeBtn = event.target.closest('.mr-open-close');
         if (closeBtn) {
             if (closeBtn.disabled || closeBtn.getAttribute('aria-disabled') === 'true') {
-                toastr.info('This request is already completed — Close is not available.');
+                toastr.info('Closure is already completed — use Edit to change items.');
                 return;
             }
             const code = parseIntOr0(closeBtn.dataset.code);
@@ -604,17 +2246,10 @@ function bindPage() {
     const openMachine = document.getElementById('ddlOpenMachine');
     if (openMachine) openMachine.addEventListener('change', renderOpenRequestsFromFilter);
     const closedBody = document.getElementById('tblClosedClosureBody');
-    if (closedBody) closedBody.addEventListener('click', function (event) {
-        const viewBtn = event.target.closest('.mr-closed-view');
-        if (!viewBtn) return;
-        const code = parseIntOr0(viewBtn.dataset.code);
-        openCostingForClosedRequest(code, {
-            code: code,
-            requestNo: viewBtn.dataset.requestNo || '',
-            machine: viewBtn.dataset.machine || '',
-            problem: viewBtn.dataset.problem || ''
-        });
-    });
+    if (closedBody && closedBody.dataset.mrClosedClosureClickBound !== '1') {
+        closedBody.dataset.mrClosedClosureClickBound = '1';
+        closedBody.addEventListener('click', onClosedClosureTableClick);
+    }
     const closedType = document.getElementById('ddlClosedType');
     if (closedType) closedType.addEventListener('change', renderClosedClosureFromFilter);
     const closedPriority = document.getElementById('ddlClosedPriority');
@@ -630,7 +2265,8 @@ function bindPage() {
             code: code,
             requestNo: viewBtn.dataset.requestNo || '',
             machine: viewBtn.dataset.machine || '',
-            problem: viewBtn.dataset.problem || ''
+            problem: viewBtn.dataset.problem || '',
+            returnTab: 'closedCosting'
         });
     });
     const closedCostType = document.getElementById('ddlClosedCostType');
@@ -642,36 +2278,52 @@ function bindPage() {
     const btnClosedCostBack = document.getElementById('btnClosedCostBack');
     if (btnClosedCostBack) btnClosedCostBack.addEventListener('click', function () { showTab('costing'); });
     const btnClosedBackOpen = document.getElementById('btnClosedBackOpen');
-    if (btnClosedBackOpen) btnClosedBackOpen.addEventListener('click', function () { showTab('open'); });
+    if (btnClosedBackOpen) btnClosedBackOpen.addEventListener('click', function () {
+        if (mrIsFinancePage()) mrGoToMainModule('open');
+        else showTab('open');
+    });
     const btnOpenBack = document.getElementById('btnOpenBackSchedule');
     if (btnOpenBack) btnOpenBack.addEventListener('click', function () { showTab('schedule'); });
     const btnOpenNew = document.getElementById('btnOpenNewRequest');
     if (btnOpenNew) btnOpenNew.addEventListener('click', startNewMaintenanceRequest);
 
     const requestType = document.getElementById('ddlRequestType');
-    requestType.addEventListener('change', function () {
-        const option = requestType.options[requestType.selectedIndex];
-        const text = option ? String(option.text || '') : '';
-        if (!/schedule/i.test(text)) hideSchedulePrefillBanner();
-        showMachineSection();
-    });
-    requestType.addEventListener('input', showMachineSection);
-    if (window.jQuery) {
-        window.jQuery(requestType).on('change.mrMachine select2:select.mrMachine', showMachineSection);
-    }
-    document.getElementById('ddlMachine').addEventListener('change', showPlanSection);
-    document.getElementById('ddlPeriod').addEventListener('change', function () {
-        applyPeriodSelectionFromSchedule();
-    });
-    document.getElementById('mrPriority').addEventListener('click', function (event) {
-        const button = event.target.closest('.mr-priority-btn');
-        if (!button) return;
-        page.priority = button.textContent.trim();
-        document.querySelectorAll('.mr-priority-btn').forEach(function (item) {
-            item.classList.toggle('is-active', item === button);
+    if (requestType) {
+        requestType.addEventListener('change', function () {
+            const option = requestType.options[requestType.selectedIndex];
+            const text = option ? String(option.text || '') : '';
+            if (!/schedule/i.test(text)) hideSchedulePrefillBanner();
+            showMachineSection();
         });
-        document.getElementById('mrPriority').classList.remove('is-invalid');
-    });
+        requestType.addEventListener('input', showMachineSection);
+        if (window.jQuery) {
+            window.jQuery(requestType).on('change.mrMachine select2:select.mrMachine', showMachineSection);
+        }
+    }
+    const ddlMachine = document.getElementById('ddlMachine');
+    if (ddlMachine) {
+        ddlMachine.addEventListener('change', function () {
+            showPlanSection();
+        });
+    }
+    const ddlPeriod = document.getElementById('ddlPeriod');
+    if (ddlPeriod) {
+        ddlPeriod.addEventListener('change', function () {
+            applyPeriodSelectionFromSchedule();
+        });
+    }
+    const mrPriorityHost = document.getElementById('mrPriority');
+    if (mrPriorityHost) {
+        mrPriorityHost.addEventListener('click', function (event) {
+            const button = event.target.closest('.mr-priority-btn');
+            if (!button) return;
+            page.priority = button.textContent.trim();
+            document.querySelectorAll('.mr-priority-btn').forEach(function (item) {
+                item.classList.toggle('is-active', item === button);
+            });
+            mrPriorityHost.classList.remove('is-invalid');
+        });
+    }
     ensureChecklistSelect();
     const checklistSelect = document.getElementById('ddlChecklist');
     if (checklistSelect) {
@@ -682,22 +2334,33 @@ function bindPage() {
             markPlaceholder(checklistSelect);
         });
     }
-    document.getElementById('mrChips').addEventListener('click', function (event) {
-        const button = event.target.closest('.mr-chip-remove');
-        if (!button) return;
-        page.checklist = page.checklist.filter(function (item) {
-            return String(item.value || item.text || item) !== button.dataset.item;
+    const mrChips = document.getElementById('mrChips');
+    if (mrChips) {
+        mrChips.addEventListener('click', function (event) {
+            const button = event.target.closest('.mr-chip-remove');
+            if (!button) return;
+            page.checklist = page.checklist.filter(function (item) {
+                return String(item.value || item.text || item) !== button.dataset.item;
+            });
+            renderChecklist();
         });
-        renderChecklist();
+    }
+    bindDateTimeField('txtBreakdownAt', 'txtBreakdownAtNative', { fullPick: true });
+    bindDateTimeField('txtNotedOn', 'txtNotedOnNative', { fullPick: true });
+    bindDateTimeField('txtTargetOn', 'txtTargetOnNative', {
+        fullPick: true,
+        openOnMouseEnter: false,
+        openOnFocus: true,
+        onBeforeOpenPicker: function () {
+            ensureTargetCompletionDateTime(false);
+        }
     });
-    bindDateTimeField('txtBreakdownAt', 'txtBreakdownAtNative');
-    bindDateTimeField('txtNotedOn', 'txtNotedOnNative');
-    bindDateTimeField('txtTargetOn', 'txtTargetOnNative');
     bindIntegerHoursField('txtDowntime');
     bindIntegerHoursField('txtAssignDowntime');
     bindIntegerHoursField('txtClosureDowntime');
     bindIntegerHoursField('txtManHours');
-    document.getElementById('mrPlanTypes').addEventListener('click', function (event) {
+    const mrPlanTypes = document.getElementById('mrPlanTypes');
+    if (mrPlanTypes) mrPlanTypes.addEventListener('click', function (event) {
         const button = event.target.closest('.mr-type-btn');
         if (!button) return;
         chooseMaintenanceType(button.dataset.value, button.textContent.trim());
@@ -710,31 +2373,29 @@ function bindPage() {
         markPlaceholder(select);
     });
 
-    const requestDate = document.getElementById('txtRequestDate');
-    if (requestDate) {
-        requestDate.addEventListener('change', function () {
-            requestDate.classList.remove('is-invalid');
-        });
-    }
+    bindDateTimeField('txtRequestDate', 'txtRequestDateNative', { fullPick: true });
     bindDateField('txtReportFrom', 'txtReportFromNative');
     bindDateField('txtReportTo', 'txtReportToNative');
     bindReportDateReload('txtReportFrom', 'txtReportFromNative');
     bindReportDateReload('txtReportTo', 'txtReportToNative');
+    bindReportFilterEnterKey();
 
     const btnRequestBack = document.getElementById('btnRequestBack');
     if (btnRequestBack) {
-        btnRequestBack.addEventListener('click', function () { showTab('schedule'); });
+        btnRequestBack.addEventListener('click', returnFromMaintenanceRequestToSchedule);
     }
-    document.getElementById('btnSaveDraft').addEventListener('click', function () { saveRequest('Draft'); });
-    document.getElementById('btnSubmit').addEventListener('click', function () { saveRequest('Submit'); });
+    const btnSaveDraft = document.getElementById('btnSaveDraft');
+    if (btnSaveDraft) btnSaveDraft.addEventListener('click', function () { saveRequest('Draft'); });
+    const btnSubmit = document.getElementById('btnSubmit');
+    if (btnSubmit) btnSubmit.addEventListener('click', function () { saveRequest('Submit'); });
     const btnClosureBackOpen = document.getElementById('btnClosureBackOpen');
     if (btnClosureBackOpen) {
         btnClosureBackOpen.addEventListener('click', function () { showTab('open'); });
     }
-    document.getElementById('btnClosureDraft').addEventListener('click', function () { saveClosure('Draft'); });
-    document.getElementById('btnCloseItems').addEventListener('click', function () { saveClosure('Close'); });
-    document.getElementById('btnCostDraft').addEventListener('click', function () { saveCosting('Draft'); });
-    document.getElementById('btnPostCost').addEventListener('click', function () { saveCosting('Post'); });
+    const btnClosureDraft = document.getElementById('btnClosureDraft');
+    if (btnClosureDraft) btnClosureDraft.addEventListener('click', function () { saveClosure('Draft'); });
+    const btnCloseItems = document.getElementById('btnCloseItems');
+    if (btnCloseItems) btnCloseItems.addEventListener('click', function () { saveClosure('Close'); });
     const panelClosure = document.getElementById('panelClosure');
     const addItem = document.getElementById('btnAddItem');
     if (addItem) {
@@ -939,15 +2600,6 @@ function bindPage() {
             else onSpareQtyEnter(qty);
         });
     }
-    document.getElementById('btnShowReport').addEventListener('click', loadReport);
-    const btnReportCsv = document.getElementById('btnReportExportCsv');
-    if (btnReportCsv) btnReportCsv.addEventListener('click', exportReportCsv);
-    const btnReportPrint = document.getElementById('btnReportPrint');
-    if (btnReportPrint) btnReportPrint.addEventListener('click', function () { window.print(); });
-    const ddlReportGroupBy = document.getElementById('ddlReportGroupBy');
-    if (ddlReportGroupBy) ddlReportGroupBy.addEventListener('change', loadReport);
-    const ddlReportMachine = document.getElementById('ddlReportMachine');
-    if (ddlReportMachine) ddlReportMachine.addEventListener('change', loadReport);
     if (document.getElementById('txtActualStartNative')) {
         bindDateTimeField('txtActualStart', 'txtActualStartNative', { fullPick: true });
         bindDateTimeField('txtActualEnd', 'txtActualEndNative', { fullPick: true });
@@ -1024,18 +2676,29 @@ function bindPage() {
 function updateClosureTabAccessUI() {
     const btn = document.querySelector('.mr-tab[data-tab="closure"]');
     if (!btn) return;
+    if (!canMrAccessWorkflowTabs()) {
+        btn.classList.add('is-tab-rights-locked');
+        btn.classList.remove('is-closure-locked');
+        btn.setAttribute('aria-disabled', 'true');
+        btn.title = mrWorkflowTabsRightsMessage();
+        return;
+    }
+    btn.classList.remove('is-tab-rights-locked');
     const mayEnter = page.closureAccessGranted && page.masterCode > 0;
     btn.classList.toggle('is-closure-locked', !mayEnter);
     btn.setAttribute('aria-disabled', mayEnter ? 'false' : 'true');
-    btn.title = mayEnter ? '' : 'Use Open Requests → Close → on a row first';
+    btn.title = mayEnter ? '' : 'Use Open Requests \u2192 Close \u2192 on a row first';
 }
 
 function scrollMaintenanceActiveTabIntoView() {
     const nav = document.querySelector('#mrModule .mr-tabs');
     const active = nav ? nav.querySelector('.mr-tab.is-active') : null;
     if (!active || typeof active.scrollIntoView !== 'function') return;
+    const navRect = nav.getBoundingClientRect();
+    const tabRect = active.getBoundingClientRect();
+    if (tabRect.left >= navRect.left && tabRect.right <= navRect.right) return;
     try {
-        active.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        active.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
     } catch (e) {
         active.scrollIntoView(false);
     }
@@ -1043,9 +2706,37 @@ function scrollMaintenanceActiveTabIntoView() {
 
 function showTab(tab, options) {
     options = options || {};
+    tab = maintenanceSanitizeTabForCurrentPage(tab);
+    if (tab === 'closedCosting') {
+        if (mrIsFinancePage() || mrIsSingleReportPage()) {
+            showTab('report', options);
+        } else {
+            mrGoToFinancePage('report');
+        }
+        return;
+    }
+    if (tab === 'report' && !mrIsFinancePage() && !mrIsSingleReportPage()) {
+        mrGoToFinancePage('report');
+        return;
+    }
+    if (!mrCanSeeTab(tab)) {
+        if (mrTabRequiresWorkflowRights(tab)) mrGuardWorkflowTabAccess(tab);
+        else if (tab === 'request') toastr.error('You need New or Edit rights for Maintenance Request.');
+        else toastr.error('You do not have rights to open this section.');
+        ensureMaintenanceActiveTabIsAllowed();
+        return;
+    }
+    if (mrTabRequiresWorkflowRights(tab) && !canMrAccessWorkflowTabs()) {
+        if (!(tab === 'costing' && mrCostingTabUserAllowed())) {
+            mrGuardWorkflowTabAccess(tab);
+            return;
+        }
+    }
     const skipScheduleLocate = !!options.skipScheduleLocate;
     const previousTab = page.tab;
-    if (tab === 'schedule' && !document.getElementById('panelSchedule')) tab = 'request';
+    if (tab === 'schedule' && !document.getElementById('panelSchedule')) {
+        tab = mrIsFinancePage() ? 'costing' : 'request';
+    }
     if (options.fromCloseButton || options.fromClosedClosureView) {
         page.closureAccessGranted = true;
     }
@@ -1055,9 +2746,20 @@ function showTab(tab, options) {
         }
     }
     if (previousTab === 'closure' && tab !== 'closure' && !options.keepClosureAccess) {
-        page.closureAccessGranted = false;
         page.closureViewOnly = false;
         setClosureViewOnlyUI(false);
+    }
+    const tabChanged = String(previousTab || '') !== String(tab || '');
+    const userSwitchedTab = !!(options.userTabClick && tabChanged);
+    const refreshTabData = maintenanceTabNeedsDataRefresh(previousTab, tab, options);
+    if (refreshTabData && previousTab && tabChanged) {
+        clearMaintenanceTabBusyFlag(previousTab);
+    }
+    if (userSwitchedTab) {
+        resetMaintenanceTabFilterInputs(tab);
+        if (tab === 'request' && !options.keepRequestForm) {
+            resetMaintenanceRequestForm({ fetchNextNo: true });
+        }
     }
     page.tab = tab;
     document.querySelectorAll('.mr-tab').forEach(function (button) {
@@ -1069,24 +2771,25 @@ function showTab(tab, options) {
         panel.classList.toggle('is-hidden', panel.dataset.panel !== tab);
     });
     if (tab === 'closure' || tab === 'costing') copyRequestLink();
-    if (tab === 'closure' && page.masterCode > 0) refreshClosureReferenceFromState();
-    if (tab === 'costing') renderCostSheet();
-    if (tab === 'report') loadReport();
-    if (tab === 'schedule' && !skipScheduleLocate) locateUpcomingSchedule();
-    if (tab === 'open') loadOpenRequests();
-    if (tab === 'closedClosure') loadClosedClosureRequests();
-    if (tab === 'closedCosting') loadClosedCostingRequests();
-    if (tab === 'request') {
-        refreshRequestPanelUI();
-        const panel = document.getElementById('panelRequest');
-        if (panel) {
-            window.requestAnimationFrame(function () {
-                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            });
+    if (tab === 'closure' && !mrIsFinancePage()) {
+        if (!page.sentOutItems.length) {
+            page.sentOutItems = [blankSentOutItem(), blankSentOutItem(), blankSentOutItem()];
         }
+        renderClosureItems();
+        renderSentOutItems();
     }
+    refreshMaintenanceTabPanel(tab, {
+        previousTab: previousTab,
+        tabChanged: tabChanged,
+        userTabClick: !!options.userTabClick,
+        forceRefresh: !!(options.forceRefresh || userSwitchedTab),
+        skipScheduleLocate: skipScheduleLocate
+    });
     updateClosureTabAccessUI();
-    window.requestAnimationFrame(scrollMaintenanceActiveTabIntoView);
+    applyMaintenanceRequestActionRightsToUI();
+    if (options.scrollTabsIntoView) {
+        window.requestAnimationFrame(scrollMaintenanceActiveTabIntoView);
+    }
     saveMaintenancePageState();
 }
 
@@ -1219,7 +2922,6 @@ function priorityClass(priority) {
     return '';
 }
 
-var SCHEDULE_DELETE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>';
 
 function scheduleRowKey(row, index) {
     if (row && row.rowKey) return String(row.rowKey);
@@ -1388,6 +3090,41 @@ function periodicityItemValue(item, label) {
     return String(label || '').trim();
 }
 
+function scheduleMasterCodeFromApiItem(item) {
+    return parseIntOr0(scheduleField(item, [
+        'MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code', 'scheduleCode', 'ScheduleCode'
+    ]));
+}
+
+function scheduleMasterCodeFromSelectedPeriodOption() {
+    const period = document.getElementById('ddlPeriod');
+    if (!period || period.selectedIndex < 0) return 0;
+    const opt = period.options[period.selectedIndex];
+    if (!opt || !opt.value) return 0;
+    const fromAttr = parseIntOr0(opt.getAttribute('data-schedule-master-code'));
+    if (fromAttr > 0) return fromAttr;
+    const cached = (page.periodicityOptionsCache || []).find(function (item) {
+        return String(item.value) === String(opt.value);
+    });
+    return cached ? parseIntOr0(cached.scheduleMasterCode) : 0;
+}
+
+function cacheScheduleMasterForMachine(machineCode, scheduleMasterCode) {
+    const machine = parseIntOr0(machineCode);
+    const schedule = parseIntOr0(scheduleMasterCode);
+    if (machine > 0 && schedule > 0) {
+        page.scheduleMastersByMachine[machine] = schedule;
+        page.maintenanceScheduleMasterCode = schedule;
+    }
+}
+
+function rememberMaintenanceScheduleMasterCode(scheduleMasterCode, machineCode) {
+    const schedule = parseIntOr0(scheduleMasterCode);
+    if (schedule <= 0) return;
+    page.maintenanceScheduleMasterCode = schedule;
+    if (machineCode) cacheScheduleMasterForMachine(machineCode, schedule);
+}
+
 function mapPeriodicityListFromApi(list) {
     const options = [];
     const seen = {};
@@ -1398,7 +3135,11 @@ function mapPeriodicityListFromApi(list) {
         const key = value + '|' + label;
         if (seen[key]) return;
         seen[key] = true;
-        options.push({ value: value, text: label });
+        options.push({
+            value: value,
+            text: label,
+            scheduleMasterCode: scheduleMasterCodeFromApiItem(item)
+        });
     });
     return options;
 }
@@ -1495,7 +3236,10 @@ function mapPeriodOccurrenceListFromApi(list) {
         const key = value + '|' + label;
         if (seen[key]) return;
         seen[key] = true;
-        options.push({ value: value, text: label });
+        const scheduleMasterCode = typeof item === 'object' && item
+            ? scheduleMasterCodeFromApiItem(item)
+            : 0;
+        options.push({ value: value, text: label, scheduleMasterCode: scheduleMasterCode });
     });
     return options;
 }
@@ -1610,9 +3354,10 @@ function filterPeriodicityListForPlan(list, machineCode, typeCode, typeText) {
     return mapPeriodicityListFromApi(filtered.length ? filtered : rows);
 }
 
-function periodOptionsFromScheduleTransactions(transactions, typeCode, typeText) {
+function periodOptionsFromScheduleTransactions(transactions, typeCode, typeText, scheduleMasterCode) {
     const options = [];
     const seen = {};
+    const masterCode = parseIntOr0(scheduleMasterCode);
     (transactions || []).forEach(function (item) {
         if (!maintenanceTypeMatchesFilter(item, typeCode, typeText)) return;
         const periodicity = scheduleField(item, ['periodicity', 'Periodicity']);
@@ -1632,7 +3377,7 @@ function periodOptionsFromScheduleTransactions(transactions, typeCode, typeText)
         const key = value + '|' + label;
         if (seen[key]) return;
         seen[key] = true;
-        options.push({ value: value, text: label });
+        options.push({ value: value, text: label, scheduleMasterCode: masterCode });
     });
     return options;
 }
@@ -1640,7 +3385,7 @@ function periodOptionsFromScheduleTransactions(transactions, typeCode, typeText)
 function buildRowForPeriodSelection(machineCode, typeCode, typeText) {
     return {
         machineCode: machineCode,
-        scheduleCode: scheduleCodeForMachine(machineCode),
+        scheduleCode: scheduleMasterCodeFromSelectedPeriodOption() || scheduleCodeForMachine(machineCode),
         scheduleTransactionCode: parseIntOr0(valueOf('ddlPeriod')),
         maintenanceTypeCode: typeCode,
         plan: typeText,
@@ -1662,6 +3407,7 @@ function applyPeriodSelectionFromSchedule() {
     const scheduleCode = parseIntOr0(row.scheduleCode) || scheduleCodeForMachine(machineCode);
     if (!scheduleCode) return;
     row.scheduleCode = scheduleCode;
+    rememberMaintenanceScheduleMasterCode(scheduleCode, machineCode);
     MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
         .then(function (detail) {
             enrichRequestFromScheduleDetail(detail, row);
@@ -1734,9 +3480,9 @@ function loadPeriodOccurrenceFallbackOptions(machineCode, typeCode, typeText) {
         return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
             .then(function (detail) {
                 const transactions = scheduleDetailList(detail, ['transactions', 'Transactions']);
-                let options = periodOptionsFromScheduleTransactions(transactions, typeCode, typeText);
+                let options = periodOptionsFromScheduleTransactions(transactions, typeCode, typeText, scheduleCode);
                 if (!options.length && transactions.length) {
-                    options = periodOptionsFromScheduleTransactions(transactions, 0, '');
+                    options = periodOptionsFromScheduleTransactions(transactions, 0, '', scheduleCode);
                 }
                 if (options.length) return options;
                 return loadPeriodicityOptionsFromApi(machineCode, typeCode, typeText);
@@ -1823,31 +3569,115 @@ function mapUpcomingLocateRow(item, index) {
         lastDone: scheduleField(item, ['LastDone', 'lastDone']),
         nextDue: scheduleField(item, ['NextDue', 'nextDue']),
         dueDays: dueDays,
-        priority: scheduleField(item, ['Priority', 'priority']) || priorityFromDueDays(dueDays),
+        priority: String(scheduleField(item, ['Priority', 'priority']) || '').trim(),
         scheduleCode: scheduleCode,
         scheduleTransactionCode: txCode,
         createdOn: scheduleField(item, ['CreatedOn', 'createdOn']),
         rowKey: [scheduleCode, txCode, typeCode, machineCode, index].join('-'),
+        openRequestCode: parseIntOr0(scheduleField(item, [
+            'MaintenanceRequestMaster_Code', 'maintenanceRequestMaster_Code', 'RequestCode', 'requestCode',
+            'MaintenanceRequest_Code', 'maintenanceRequest_Code'
+        ])),
+        openRequestNo: String(scheduleField(item, [
+            'RequestNo', 'requestNo', 'MaintenanceRequestNo', 'maintenanceRequestNo'
+        ]) || '').trim(),
         isRaised: scheduleRowRaisedFromApiItem(item)
     };
 }
 
 function loadRaisedScheduleStore() {
+    page.raisedScheduleKeys = {};
+    page.scheduleRaisedClearedKeys = {};
+    page.scheduleGridHiddenKeys = {};
     try {
         const raw = localStorage.getItem(MR_RAISED_SCHEDULE_STORAGE);
-        page.raisedScheduleKeys = raw ? JSON.parse(raw) : {};
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            if (parsed.raised || parsed.cleared || parsed.hidden) {
+                page.raisedScheduleKeys = parsed.raised && typeof parsed.raised === 'object' ? parsed.raised : {};
+                page.scheduleRaisedClearedKeys = parsed.cleared && typeof parsed.cleared === 'object' ? parsed.cleared : {};
+                page.scheduleGridHiddenKeys = parsed.hidden && typeof parsed.hidden === 'object' ? parsed.hidden : {};
+                return;
+            }
+            page.raisedScheduleKeys = parsed;
+        }
     } catch (e) {
         page.raisedScheduleKeys = {};
+        page.scheduleRaisedClearedKeys = {};
+        page.scheduleGridHiddenKeys = {};
     }
     if (!page.raisedScheduleKeys || typeof page.raisedScheduleKeys !== 'object') {
         page.raisedScheduleKeys = {};
+    }
+    if (!page.scheduleRaisedClearedKeys || typeof page.scheduleRaisedClearedKeys !== 'object') {
+        page.scheduleRaisedClearedKeys = {};
+    }
+    if (!page.scheduleGridHiddenKeys || typeof page.scheduleGridHiddenKeys !== 'object') {
+        page.scheduleGridHiddenKeys = {};
     }
 }
 
 function persistRaisedScheduleStore() {
     try {
-        localStorage.setItem(MR_RAISED_SCHEDULE_STORAGE, JSON.stringify(page.raisedScheduleKeys || {}));
+        localStorage.setItem(MR_RAISED_SCHEDULE_STORAGE, JSON.stringify({
+            raised: page.raisedScheduleKeys || {},
+            cleared: page.scheduleRaisedClearedKeys || {},
+            hidden: page.scheduleGridHiddenKeys || {}
+        }));
     } catch (e) { /* storage full or disabled */ }
+}
+
+function maintenanceRequestMasterCodeInQueues(masterCode) {
+    const code = parseIntOr0(masterCode);
+    if (code <= 0) return false;
+    return allMaintenanceRequestQueueRows().some(function (row) {
+        return parseIntOr0(row.code) === code;
+    });
+}
+
+function markScheduleRowHiddenFromUpcomingGrid(row) {
+    if (!row) return;
+    if (!page.scheduleGridHiddenKeys) page.scheduleGridHiddenKeys = {};
+    scheduleRowRaisedIdentityKeys(row).forEach(function (key) {
+        page.scheduleGridHiddenKeys[key] = true;
+    });
+    persistRaisedScheduleStore();
+}
+
+function clearScheduleRowHiddenFromUpcomingGrid(row) {
+    if (!row || !page.scheduleGridHiddenKeys) return;
+    scheduleRowRaisedIdentityKeys(row).forEach(function (key) {
+        delete page.scheduleGridHiddenKeys[key];
+    });
+    persistRaisedScheduleStore();
+}
+
+function isScheduleRowPersistentlyHiddenFromUpcomingGrid(row) {
+    if (!row) return false;
+    const hidden = page.scheduleGridHiddenKeys || {};
+    const keys = scheduleRowRaisedIdentityKeys(row);
+    for (let index = 0; index < keys.length; index++) {
+        if (hidden[keys[index]]) return true;
+    }
+    return false;
+}
+
+/** After maintenance-request delete: keep linked schedule rows off the Upcoming grid. */
+function preserveScheduleRowsAfterOpenRequestDelete(code, openRow, scheduleRowHint) {
+    const masterCode = parseIntOr0(code);
+    if (masterCode <= 0) return;
+    let linked = findScheduleRowsLinkedToOpenRequest(masterCode, openRow);
+    if (!linked.length && scheduleRowHint) linked = [scheduleRowHint];
+    if (!linked.length) return;
+    const requestNo = String((openRow && openRow.requestNo) || (scheduleRowHint && scheduleRowHint.openRequestNo) || '').trim();
+    linked.forEach(function (scheduleRow) {
+        scheduleRow.openRequestCode = masterCode;
+        if (requestNo) scheduleRow.openRequestNo = requestNo;
+        markScheduleRowRaisedPermanent(scheduleRow);
+        markScheduleRowHiddenFromUpcomingGrid(scheduleRow);
+    });
+    applyRaisedFlagsToScheduleRows(page.upcomingSource);
+    applyRaisedFlagsToScheduleRows(page.upcoming);
 }
 
 function scheduleRowPersistenceKey(row) {
@@ -1859,6 +3689,16 @@ function scheduleRowPersistenceKey(row) {
     const plan = String(row.plan || '').trim().toLowerCase();
     const period = normalizePeriodMatchText(row.periodOccurrence || row.periodicity);
     return [scheduleCode, txCode, typeCode, machineCode, plan, period].join('|');
+}
+
+function persistScheduleRaisedFromApiRows(rows) {
+    (rows || []).forEach(function (row) {
+        if (!row || parseIntOr0(row.openRequestCode) <= 0) return;
+        const hidden = page.scheduleGridHiddenKeys || {};
+        const idKeys = scheduleRowRaisedIdentityKeys(row);
+        if (idKeys.some(function (key) { return hidden[key]; })) return;
+        markScheduleRowRaisedPermanent(row);
+    });
 }
 
 function scheduleRowRaisedFromApiItem(item) {
@@ -1874,16 +3714,24 @@ function scheduleRowRaisedFromApiItem(item) {
     return openRequestCode > 0 || /^(y|yes|true|1|raised|submitted|done)$/.test(raisedText);
 }
 
-function isScheduleRowRaised(row) {
-    if (!row) return false;
-    if (row.isRaised === true) return true;
-    const store = page.raisedScheduleKeys || {};
-    const keys = [
+function scheduleRowRaisedIdentityKeys(row) {
+    return [
         scheduleRowPersistenceKey(row),
         String(row.rowKey || '').trim()
     ].filter(Boolean);
+}
+
+function isScheduleRowRaised(row) {
+    if (!row) return false;
+    const keys = scheduleRowRaisedIdentityKeys(row);
+    const cleared = page.scheduleRaisedClearedKeys || {};
     for (let index = 0; index < keys.length; index++) {
-        if (store[keys[index]]) return true;
+        if (cleared[keys[index]]) return false;
+    }
+    if (row.isRaised === true) return true;
+    const store = page.raisedScheduleKeys || {};
+    for (let i = 0; i < keys.length; i++) {
+        if (store[keys[i]]) return true;
     }
     return false;
 }
@@ -1891,23 +3739,344 @@ function isScheduleRowRaised(row) {
 function markScheduleRowRaisedPermanent(row) {
     if (!row) return;
     if (!page.raisedScheduleKeys) page.raisedScheduleKeys = {};
-    const keys = [
-        scheduleRowPersistenceKey(row),
-        String(row.rowKey || '').trim()
-    ].filter(Boolean);
-    keys.forEach(function (key) { page.raisedScheduleKeys[key] = true; });
+    const keys = scheduleRowRaisedIdentityKeys(row);
+    keys.forEach(function (key) {
+        page.raisedScheduleKeys[key] = true;
+        if (page.scheduleRaisedClearedKeys && page.scheduleRaisedClearedKeys[key]) {
+            delete page.scheduleRaisedClearedKeys[key];
+        }
+    });
     row.isRaised = true;
     persistRaisedScheduleStore();
 }
 
+function unmarkScheduleRowRaised(row) {
+    if (!row) return;
+    const keys = scheduleRowRaisedIdentityKeys(row);
+    if (!page.raisedScheduleKeys) page.raisedScheduleKeys = {};
+    if (!page.scheduleRaisedClearedKeys) page.scheduleRaisedClearedKeys = {};
+    keys.forEach(function (key) {
+        delete page.raisedScheduleKeys[key];
+        page.scheduleRaisedClearedKeys[key] = true;
+    });
+    clearScheduleRowHiddenFromUpcomingGrid(row);
+    row.isRaised = false;
+    persistRaisedScheduleStore();
+    function clearInList(list) {
+        (list || []).forEach(function (item) {
+            const itemKeys = scheduleRowRaisedIdentityKeys(item);
+            const same = keys.some(function (key) { return itemKeys.indexOf(key) >= 0; });
+            if (same) item.isRaised = false;
+        });
+    }
+    clearInList(page.upcoming);
+    clearInList(page.upcomingSource);
+}
+
 function applyRaisedFlagsToScheduleRows(rows) {
     (rows || []).forEach(function (row) {
-        if (isScheduleRowRaised(row)) row.isRaised = true;
+        row.isRaised = isScheduleRowRaised(row);
+    });
+}
+
+function findOpenRequestForScheduleRow(scheduleRow) {
+    const opens = page.openRequestsSource || [];
+    const directCode = parseIntOr0(scheduleRow && scheduleRow.openRequestCode);
+    if (directCode > 0) {
+        for (let index = 0; index < opens.length; index++) {
+            if (parseIntOr0(opens[index].code) === directCode) return opens[index];
+        }
+    }
+    for (let index = 0; index < opens.length; index++) {
+        if (openRequestMatchesScheduleRow(opens[index], scheduleRow)) return opens[index];
+    }
+    return null;
+}
+
+function resolvePendingMaintenanceRequestForScheduleEdit(scheduleRow) {
+    if (!scheduleRow) return null;
+    const pending = findPendingOpenRequestForScheduleRow(scheduleRow);
+    if (pending) return pending;
+    const directCode = parseIntOr0(scheduleRow.openRequestCode);
+    const directNo = String(scheduleRow.openRequestNo || '').trim();
+    if (directCode > 0) {
+        return { code: directCode, requestNo: directNo, rawItem: {} };
+    }
+    return null;
+}
+
+function allMaintenanceRequestQueueRows() {
+    const seen = {};
+    const rows = [];
+    function pushList(list) {
+        (list || []).forEach(function (row) {
+            const code = parseIntOr0(row.code);
+            const key = code > 0 ? ('c:' + code) : ('r:' + String(row.requestNo || row.rowKey || ''));
+            if (seen[key]) return;
+            seen[key] = true;
+            rows.push(row);
+        });
+    }
+    pushList(page.openRequestsSource);
+    pushList(page.closedClosureSource);
+    pushList(page.closedCostingSource);
+    return rows;
+}
+
+function findMaintenanceRequestForScheduleRow(scheduleRow) {
+    const list = allMaintenanceRequestQueueRows();
+    for (let index = 0; index < list.length; index++) {
+        if (openRequestMatchesScheduleRow(list[index], scheduleRow)) return list[index];
+    }
+    return null;
+}
+
+function maintenanceRequestClosureStatus(requestRow) {
+    if (!requestRow) return '';
+    const raw = requestRow.rawItem || {};
+    const fromRaw = scheduleField(raw, ['ClosureStatus', 'closureStatus']);
+    if (fromRaw != null && String(fromRaw).trim() !== '') return String(fromRaw).trim();
+    return String(requestRow.status || '').trim();
+}
+
+function isMaintenanceRequestClosureCompleted(requestRow) {
+    return maintenanceRequestClosureStatus(requestRow).toLowerCase() === 'completed';
+}
+
+function isMaintenanceRequestClosurePending(requestRow) {
+    if (!requestRow) return false;
+    const closure = maintenanceRequestClosureStatus(requestRow).toLowerCase();
+    if (closure === 'pending') return true;
+    const display = String(requestRow.status || '').trim().toLowerCase();
+    return display === 'pending' || display === 'open';
+}
+
+function findPendingOpenRequestForScheduleRow(scheduleRow) {
+    const openRow = findOpenRequestForScheduleRow(scheduleRow);
+    if (!openRow || !isMaintenanceRequestClosurePending(openRow)) return null;
+    return openRow;
+}
+
+function scheduleRaisedResetBlocked(scheduleRow) {
+    const openRow = findOpenRequestForScheduleRow(scheduleRow) || findMaintenanceRequestForScheduleRow(scheduleRow);
+    if (!openRow) return false;
+    if (isCostedMaintenanceStatus(openRow.status, openRow.rawItem)) return true;
+    if (openRow.rawItem && hasMaintenanceRequestCostingRecord(openRow.rawItem)) return true;
+    return false;
+}
+
+function scheduleRaisedDeleteAllowed(scheduleRow) {
+    if (!isScheduleRowRaised(scheduleRow)) return false;
+    return !scheduleRaisedResetBlocked(scheduleRow);
+}
+
+function scheduleRaisedEditAllowed(scheduleRow) {
+    return !!findPendingOpenRequestForScheduleRow(scheduleRow);
+}
+
+function scheduleRaisedEditBlockMessage(scheduleRow) {
+    const msg = scheduleRaisedDeleteBlockMessage(scheduleRow);
+    return msg.replace(/^Delete\b/, 'Edit');
+}
+
+function scheduleRaisedDeleteBlocked(scheduleRow) {
+    return !scheduleRaisedDeleteAllowed(scheduleRow);
+}
+
+/** Upcoming grid: hide schedule lines tied to a completed open/closed request, or costed rows that cannot be reset. */
+function scheduleRowHiddenFromUpcomingGrid(scheduleRow) {
+    if (isScheduleRowPersistentlyHiddenFromUpcomingGrid(scheduleRow)) return true;
+    const linked = findMaintenanceRequestForScheduleRow(scheduleRow);
+    if (linked && openRequestIsClosureCompleted(linked)) return true;
+    const linkedCode = parseIntOr0(scheduleRow && scheduleRow.openRequestCode);
+    if (linkedCode > 0 && !maintenanceRequestMasterCodeInQueues(linkedCode)) return true;
+    if (isScheduleRowRaised(scheduleRow) && scheduleRaisedDeleteBlocked(scheduleRow)) return true;
+    return false;
+}
+
+function upcomingScheduleDisplayRows() {
+    return (scheduleDatasetRows() || []).filter(function (row) {
+        return !scheduleRowHiddenFromUpcomingGrid(row);
+    });
+}
+
+function scheduleRaisedDeleteBlockMessage(scheduleRow) {
+    if (scheduleRaisedResetBlocked(scheduleRow)) {
+        return 'Cannot reset this schedule while costing is posted for the linked request.';
+    }
+    return 'Reset is not available for this schedule row.';
+}
+
+function findScheduleRowsLinkedToOpenRequest(code, openRow) {
+    const requestCode = parseIntOr0(code);
+    const matches = [];
+    const seenKeys = {};
+    if (requestCode > 0) {
+        function considerByRequestCode(row) {
+            if (!row || parseIntOr0(row.openRequestCode) !== requestCode) return;
+            const key = scheduleRowPersistenceKey(row) || String(row.rowKey || '');
+            if (key && seenKeys[key]) return;
+            if (key) seenKeys[key] = true;
+            matches.push(row);
+        }
+        (page.upcomingSource || []).forEach(considerByRequestCode);
+        (page.upcoming || []).forEach(considerByRequestCode);
+        if (matches.length) return matches;
+    }
+    if (!openRow || requestCode <= 0) return [];
+    function considerFallback(row) {
+        if (!row || !openRequestMatchesScheduleRow(openRow, row)) return;
+        if (parseIntOr0(row.openRequestCode) > 0 && parseIntOr0(row.openRequestCode) !== requestCode) return;
+        const key = scheduleRowPersistenceKey(row) || String(row.rowKey || '');
+        if (key && seenKeys[key]) return;
+        if (key) seenKeys[key] = true;
+        matches.push(row);
+    }
+    (page.upcomingSource || []).forEach(considerFallback);
+    (page.upcoming || []).forEach(considerFallback);
+    return matches;
+}
+
+function clearScheduleRaiseLinkForDeletedOpenRequest(code, openRow) {
+    const linked = findScheduleRowsLinkedToOpenRequest(code, openRow);
+    if (!linked.length) return false;
+    linked.forEach(clearScheduleRowRaiseLink);
+    applyRaisedFlagsToScheduleRows(page.upcomingSource);
+    applyRaisedFlagsToScheduleRows(page.upcoming);
+    return true;
+}
+
+function clearScheduleRowRaiseLink(scheduleRow) {
+    if (!scheduleRow) return;
+    unmarkScheduleRowRaised(scheduleRow);
+    function touchRow(item) {
+        const keys = scheduleRowRaisedIdentityKeys(scheduleRow);
+        const itemKeys = scheduleRowRaisedIdentityKeys(item);
+        if (!keys.some(function (key) { return itemKeys.indexOf(key) >= 0; })) return;
+        item.isRaised = false;
+        item.openRequestCode = 0;
+        item.openRequestNo = '';
+    }
+    scheduleRow.isRaised = false;
+    scheduleRow.openRequestCode = 0;
+    scheduleRow.openRequestNo = '';
+    (page.upcoming || []).forEach(touchRow);
+    (page.upcomingSource || []).forEach(touchRow);
+    persistRaisedScheduleStore();
+}
+
+function resolveMaintenanceRequestCodeForScheduleRow(scheduleRow) {
+    if (!scheduleRow) return { code: 0, requestNo: '', openRow: null };
+    const openRow = findOpenRequestForScheduleRow(scheduleRow) || findMaintenanceRequestForScheduleRow(scheduleRow);
+    const code = parseIntOr0(scheduleRow.openRequestCode) || parseIntOr0(openRow && openRow.code);
+    const requestNo = String(scheduleRow.openRequestNo || (openRow && openRow.requestNo) || '').trim();
+    return { code: code, requestNo: requestNo, openRow: openRow };
+}
+
+function deleteRaisedScheduleRow(scheduleRow) {
+    if (!scheduleRow || !isScheduleRowRaised(scheduleRow)) return;
+    if (scheduleRaisedResetBlocked(scheduleRow)) {
+        toastr.warning(scheduleRaisedDeleteBlockMessage(scheduleRow));
+        return;
+    }
+    if (!canMrDelete()) {
+        mrCheckOptionRight('Delete', 'Y');
+        return;
+    }
+    if (!page.rights.allowDelete) {
+        toastr.warning(MR_TITLE_BRANCH_DELETE);
+        return;
+    }
+    const resolved = resolveMaintenanceRequestCodeForScheduleRow(scheduleRow);
+    if (!resolved.code) {
+        toastr.warning('Unable to resolve the linked maintenance request for this schedule row.');
+        return;
+    }
+    deleteOpenRequest(resolved.code, {
+        requestNo: resolved.requestNo,
+        fromScheduleGrid: true,
+        scheduleRow: scheduleRow,
+        queueHint: resolved.openRow
+    });
+}
+
+function applyScheduleContextAfterRequestHydrate(scheduleRow) {
+    if (!scheduleRow) return;
+    page.activeScheduleRaiseRow = scheduleRow;
+    const periodText = String(page.pendingPeriodOccurrence || scheduleRow.periodOccurrence || scheduleRow.periodicity || '').trim();
+    if (periodText) {
+        page.pendingPeriodOccurrence = periodText;
+        applyPendingPeriodOccurrence();
+    }
+    updateScheduleMatchBanner(scheduleRow);
+    const scheduleCode = parseIntOr0(scheduleRow.scheduleCode)
+        || (scheduleRow.machineCode ? page.scheduleMastersByMachine[scheduleRow.machineCode] : 0);
+    if (!scheduleCode) return;
+    MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
+        .then(function (detail) {
+            if (detail) enrichRequestFromScheduleDetail(detail, scheduleRow);
+        })
+        .catch(function () { });
+}
+
+function editRaisedScheduleRow(scheduleRow) {
+    if (!scheduleRow || !isScheduleRowRaised(scheduleRow)) return;
+    const openRow = resolvePendingMaintenanceRequestForScheduleEdit(scheduleRow);
+    if (!openRow) {
+        toastr.warning(scheduleRaisedEditBlockMessage(scheduleRow));
+        return;
+    }
+    if (!canMrEdit()) {
+        mrCheckOptionRight('Edit', 'Y');
+        return;
+    }
+    if (!page.rights.allowEdit) {
+        toastr.warning(MR_TITLE_BRANCH_EDIT);
+        return;
+    }
+    const code = parseIntOr0(openRow.code);
+    if (!code) {
+        toastr.warning('Unable to resolve the maintenance request.');
+        return;
+    }
+    page.activeScheduleRaiseRow = scheduleRow;
+    page.prefillFromSchedule = false;
+    page.pendingScheduleRow = null;
+    hideSchedulePrefillBanner();
+    page.closureAccessGranted = false;
+    page.closureReferenceLocked = false;
+    clearClosureReferenceLock();
+
+    const requestNo = String(openRow.requestNo || '').trim();
+    mrShowLoader();
+    fetchMaintenanceRequestDetailForClosure(code, requestNo).then(function (detail) {
+        if (!hydrateRequestPanelFromDetail(detail)) {
+            toastr.warning('Request data not found.');
+            return;
+        }
+        applyScheduleContextAfterRequestHydrate(scheduleRow);
+        showTab('request');
+        scrollMaintenanceModuleChromeIntoView();
+    }).catch(function () {
+        toastr.error('Unable to load request for editing.');
+    }).finally(function () {
+        mrHideLoader();
     });
 }
 
 function openRequestMatchesScheduleRow(openRow, scheduleRow) {
     if (!openRow || !scheduleRow) return false;
+    const raw = openRow.rawItem || {};
+    const schedTx = parseIntOr0(scheduleRow.scheduleTransactionCode);
+    if (schedTx > 0) {
+        const openTx = parseIntOr0(scheduleField(raw, [
+            'MaintenanceScheduleTransaction_Code', 'maintenanceScheduleTransaction_Code',
+            'ScheduleTransactionCode', 'scheduleTransactionCode'
+        ]));
+        if (openTx > 0 && openTx === schedTx) return true;
+    }
+    const directCode = parseIntOr0(scheduleRow.openRequestCode);
+    if (directCode > 0 && parseIntOr0(openRow.code) === directCode) return true;
     const openMachine = parseIntOr0(openRow.machineCode);
     const schedMachine = parseIntOr0(scheduleRow.machineCode);
     if (openMachine && schedMachine && openMachine !== schedMachine) return false;
@@ -1917,7 +4086,6 @@ function openRequestMatchesScheduleRow(openRow, scheduleRow) {
         if (openName && schedName && openName !== schedName) return false;
     }
     const plan = String(scheduleRow.plan || '').trim().toLowerCase();
-    const raw = openRow.rawItem || {};
     const typeName = String(scheduleField(raw, [
         'MaintenanceTypeName', 'maintenanceTypeName', 'Plan', 'plan'
     ]) || '').trim().toLowerCase();
@@ -1937,31 +4105,61 @@ function openRequestMatchesScheduleRow(openRow, scheduleRow) {
     return true;
 }
 
+function maintenanceRequestsForScheduleRaiseSync() {
+    const seen = {};
+    const rows = [];
+    function push(row) {
+        const code = parseIntOr0(row && row.code);
+        if (code <= 0) return;
+        const key = 'c:' + code;
+        if (seen[key]) return;
+        seen[key] = true;
+        rows.push(row);
+    }
+    (page.openRequestsSource || []).forEach(push);
+    (page.closedClosureSource || []).forEach(push);
+    return rows;
+}
+
 function applyRaisedFromOpenRequestsToSchedule() {
-    const opens = page.openRequestsSource || [];
-    const rows = page.upcomingSource || [];
-    if (!opens.length || !rows.length) return;
+    const queues = maintenanceRequestsForScheduleRaiseSync();
+    const rows = (page.upcomingSource && page.upcomingSource.length)
+        ? page.upcomingSource
+        : (page.upcoming || []);
+    if (!queues.length || !rows.length) return;
     let changed = false;
     rows.forEach(function (scheduleRow) {
         if (isScheduleRowRaised(scheduleRow)) return;
-        const matched = opens.some(function (openRow) {
+        const cleared = page.scheduleRaisedClearedKeys || {};
+        const idKeys = scheduleRowRaisedIdentityKeys(scheduleRow);
+        if (idKeys.some(function (key) { return cleared[key]; })) return;
+        const matchedOpen = queues.find(function (openRow) {
             return openRequestMatchesScheduleRow(openRow, scheduleRow);
         });
-        if (matched) {
+        if (matchedOpen) {
+            scheduleRow.openRequestCode = parseIntOr0(matchedOpen.code);
+            scheduleRow.openRequestNo = String(matchedOpen.requestNo || '').trim();
             markScheduleRowRaisedPermanent(scheduleRow);
             changed = true;
         }
     });
     if (changed) {
-        applyRaisedFlagsToScheduleRows(page.upcoming);
-        renderSchedule();
+        applyRaisedFlagsToScheduleRows(rows);
+        page.upcomingSource = sortUpcomingScheduleRows(rows.slice());
+        page.upcoming = page.upcomingSource.slice();
+        if (page.tab === 'schedule') renderSchedule();
     }
 }
 
-function markRaisedFromSubmittedRequest() {
+function markRaisedFromSubmittedRequest(savedCode, savedRequestNo) {
+    const masterCode = parseIntOr0(savedCode);
+    const requestNo = String(savedRequestNo || '').trim();
     const active = page.activeScheduleRaiseRow;
     if (active) {
+        if (masterCode > 0) active.openRequestCode = masterCode;
+        if (requestNo) active.openRequestNo = requestNo;
         markScheduleRowRaisedPermanent(active);
+        clearScheduleRowHiddenFromUpcomingGrid(active);
         page.activeScheduleRaiseRow = null;
         return;
     }
@@ -1976,8 +4174,19 @@ function markRaisedFromSubmittedRequest() {
         if (!typeCode && planText && String(row.plan || '').trim().toLowerCase() !== planText) return;
         const rowPeriod = normalizePeriodMatchText(row.periodOccurrence || row.periodicity);
         if (period && rowPeriod && rowPeriod !== period) return;
+        if (masterCode > 0) row.openRequestCode = masterCode;
+        if (requestNo) row.openRequestNo = requestNo;
         markScheduleRowRaisedPermanent(row);
+        clearScheduleRowHiddenFromUpcomingGrid(row);
     });
+}
+
+function ensureUpcomingScheduleLoadedForSync(machineMaster_Code) {
+    const hasRows = (page.upcomingSource && page.upcomingSource.length)
+        || (page.upcoming && page.upcoming.length);
+    if (hasRows) return Promise.resolve();
+    const machineCode = parseIntOr0(machineMaster_Code);
+    return locateUpcomingSchedule(machineCode, { force: true, silent: true });
 }
 
 function isValidUpcomingRow(row) {
@@ -1996,7 +4205,10 @@ function isValidUpcomingRow(row) {
 /** Upcoming Schedule tab — locate via Maintenance Request API only. */
 function locateUpcomingSchedule(machineMaster_Code, options) {
     options = options || {};
-    if (page.scheduleLocateBusy && !options.force) return;
+    const silent = !!options.silent;
+    const tabSwitch = !!options.tabSwitch;
+    const useOverlayLoader = !silent && !tabSwitch;
+    if (page.scheduleLocateBusy && !options.force) return Promise.resolve();
     if (options.force) page.scheduleLocateBusy = false;
     page.schedulePage = 1;
     page.scheduleLocateBusy = true;
@@ -2006,20 +4218,27 @@ function locateUpcomingSchedule(machineMaster_Code, options) {
         const machineEl = document.getElementById('ddlScheduleMachine');
         if (machineEl && machineEl.value) machineCode = parseIntOr0(machineEl.value);
     }
-    page.upcoming = [];
-    renderSchedule();
-    MaintenanceRequestService.GetUpcomingScheduleLocate(machineCode)
+    if (!silent) {
+        if (!tabSwitch) page.upcoming = [];
+        renderSchedule();
+        if (useOverlayLoader) mrShowLoader();
+    }
+    return MaintenanceRequestService.GetUpcomingScheduleLocate(machineCode)
         .then(function (response) {
             const list = asList(response);
             page.upcoming = sortUpcomingScheduleRows(list.map(mapUpcomingLocateRow).filter(isValidUpcomingRow));
-            applyRaisedFlagsToScheduleRows(page.upcoming);
-            applyRaisedFromOpenRequestsToSchedule();
             page.upcomingSource = sortUpcomingScheduleRows(page.upcoming.slice());
+            persistScheduleRaisedFromApiRows(page.upcomingSource);
+            applyRaisedFlagsToScheduleRows(page.upcomingSource);
+            applyRaisedFromOpenRequestsToSchedule();
+            page.upcoming = page.upcomingSource.slice();
             page.scheduleFilterCount = 0;
-            if (!page.upcoming.length && list.length > 0) {
-                toastr.warning('Schedule data returned but could not be mapped. Check procedure column names.');
-            } else if (!page.upcoming.length) {
-                toastr.info('No maintenance schedules found. Save plans in Maintenance Schedule Master first.');
+            if (!silent) {
+                if (!page.upcoming.length && list.length > 0) {
+                    toastr.warning('Schedule data returned but could not be mapped. Check procedure column names.');
+                } else if (!page.upcoming.length) {
+                    toastr.info('No maintenance schedules found. Save plans in Maintenance Schedule Master first.');
+                }
             }
             renderSchedule();
         })
@@ -2037,6 +4256,8 @@ function locateUpcomingSchedule(machineMaster_Code, options) {
         })
         .finally(function () {
             page.scheduleLocateBusy = false;
+            page.scheduleListFetched = true;
+            if (useOverlayLoader) mrHideLoader();
         });
 }
 
@@ -2247,6 +4468,7 @@ function partitionMaintenanceRequestRows(rows) {
     const master = [];
     const checkLists = [];
     const itemLists = [];
+    const costing = [];
     asList(rows).forEach(function (row) {
         if (isMaintenanceRequestMasterRow(row)) {
             master.push(row);
@@ -2256,11 +4478,15 @@ function partitionMaintenanceRequestRows(rows) {
             checkLists.push(row);
             return;
         }
+        if (isMaintenanceRequestCostingRow(row)) {
+            costing.push(row);
+            return;
+        }
         if (isMaintenanceRequestItemListRow(row)) {
             itemLists.push(row);
         }
     });
-    return { master: master, checkLists: checkLists, itemLists: itemLists };
+    return { master: master, checkLists: checkLists, itemLists: itemLists, costing: costing };
 }
 
 function isMaintenanceRequestCostingRow(row) {
@@ -2284,13 +4510,34 @@ function mergeNormalizedDetailParts(master, checkLists, itemLists, costing) {
     let cost = asList(costing);
     if (m.length > 1 && !i.length && !c.length && !cost.length) {
         const split = partitionMaintenanceRequestRows(m);
-        if (split.master.length || split.itemLists.length || split.checkLists.length) {
+        if (split.master.length || split.itemLists.length || split.checkLists.length || split.costing.length) {
             m = split.master.length ? split.master : m.slice(0, 1);
             c = c.concat(split.checkLists);
             i = i.concat(split.itemLists);
+            cost = cost.concat(split.costing || []);
         }
     }
     return { master: m, checkLists: c, itemLists: i, costing: cost };
+}
+
+function mergeNormalizedMaintenanceDetails(primary, secondary) {
+    const a = normalizeMaintenanceRequestDetail(primary);
+    const b = normalizeMaintenanceRequestDetail(secondary);
+    return {
+        master: a.master.length ? a.master : b.master,
+        checkLists: a.checkLists.length ? a.checkLists : b.checkLists,
+        itemLists: a.itemLists.length ? a.itemLists : b.itemLists,
+        costing: a.costing.length ? a.costing : b.costing
+    };
+}
+
+function flattenNormalizedMaintenanceDetail(normalized) {
+    if (!normalized) return [];
+    return []
+        .concat(normalized.master || [])
+        .concat(normalized.checkLists || [])
+        .concat(normalized.itemLists || [])
+        .concat(normalized.costing || []);
 }
 
 /** Normalizes Locate / GetByCode API shapes to { master, checkLists, itemLists, costing }. */
@@ -2301,8 +4548,13 @@ function normalizeMaintenanceRequestDetail(response) {
             return mergeNormalizedDetailParts(response[0], response[1], response[2], response[3]);
         }
         const partitioned = partitionMaintenanceRequestRows(response);
-        if (partitioned.master.length || partitioned.itemLists.length || partitioned.checkLists.length) {
-            return partitioned;
+        if (partitioned.master.length || partitioned.itemLists.length || partitioned.checkLists.length || partitioned.costing.length) {
+            return {
+                master: partitioned.master,
+                checkLists: partitioned.checkLists,
+                itemLists: partitioned.itemLists,
+                costing: partitioned.costing
+            };
         }
         if (response.length === 1 && response[0] && typeof response[0] === 'object') {
             return normalizeMaintenanceRequestDetail(response[0]);
@@ -2315,10 +4567,26 @@ function normalizeMaintenanceRequestDetail(response) {
     const checkLists = scheduleDetailList(response, [
         'checkLists', 'CheckLists', 'CheckListDetails', 'checkListDetails'
     ]);
-    const itemLists = scheduleDetailList(response, [
+    let itemLists = scheduleDetailList(response, [
         'itemLists', 'ItemLists', 'ItemListDetails', 'itemListDetails',
         'MaintenanceRequestItemListDetails', 'maintenanceRequestItemListDetails'
     ]);
+    const spares = scheduleDetailList(response, ['spares', 'Spares']);
+    if (!itemLists.length && spares.length) {
+        itemLists = spares;
+    } else if (spares.length) {
+        const seen = {};
+        itemLists.forEach(function (row) {
+            const key = parseIntOr0(scheduleField(row, ['Code', 'code']))
+                || (String(parseIntOr0(scheduleField(row, ['ItemMaster_Code', 'itemMaster_Code']))) + '|' + parseIntOr0(scheduleField(row, ['Qty', 'qty'])));
+            if (key) seen[key] = true;
+        });
+        spares.forEach(function (row) {
+            const key = parseIntOr0(scheduleField(row, ['Code', 'code']))
+                || (String(parseIntOr0(scheduleField(row, ['ItemMaster_Code', 'itemMaster_Code']))) + '|' + parseIntOr0(scheduleField(row, ['Qty', 'qty'])));
+            if (!key || !seen[key]) itemLists.push(row);
+        });
+    }
     const costing = scheduleDetailList(response, [
         'costing', 'Costing', 'MaintenanceRequestCosting', 'maintenanceRequestCosting'
     ]);
@@ -2368,6 +4636,41 @@ function applyLoadedCostingRow(costRow) {
     if (approvedBy) renderApprovedBySelect(String(approvedBy));
     const gl = scheduleField(costRow, ['GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount']);
     if (gl) renderGlAccountSelect(String(gl));
+    const vendor = scheduleField(costRow, [
+        'VendorAmcCharge', 'vendorAmcCharge', 'VendorCharge', 'vendorCharge'
+    ]);
+    if (vendor != null && vendor !== '') {
+        const vendorEl = document.getElementById('txtVendorCharge');
+        if (vendorEl) vendorEl.value = String(vendor);
+    }
+    const misc = scheduleField(costRow, [
+        'OtherMiscCharge', 'otherMiscCharge', 'OtherMisc', 'otherMisc'
+    ]);
+    if (misc != null && misc !== '') {
+        const miscEl = document.getElementById('txtMiscCharge');
+        if (miscEl) miscEl.value = String(misc);
+    }
+}
+
+function applyCostingRatesFromPersistedItemLists() {
+    const lists = page.persistedItemLists || [];
+    if (!lists.length || !(page.costItems || []).length) return;
+    page.costItems.forEach(function (row) {
+        const itemMasterCode = parseIntOr0(row.itemKey);
+        const itemCodeKey = String(row.itemCode || '').trim().toLowerCase();
+        const itemNameKey = String(row.itemName || '').trim().toLowerCase();
+        const match = lists.find(function (item) {
+            const imc = parseIntOr0(scheduleField(item, ['ItemMaster_Code', 'itemMaster_Code']));
+            if (itemMasterCode > 0 && imc === itemMasterCode) return true;
+            const code = String(scheduleField(item, ['ItemCode', 'itemCode']) || '').trim().toLowerCase();
+            const name = String(scheduleField(item, ['ItemName', 'itemName', 'Desp']) || '').trim().toLowerCase();
+            return (itemCodeKey && code && code === itemCodeKey)
+                || (itemNameKey && name && name === itemNameKey);
+        });
+        if (!match) return;
+        const rate = costRateFromPersisted(scheduleField(match, ['Rate', 'rate']));
+        if (rate) row.rate = rate;
+    });
 }
 
 function formatClosureMachineLabel(master) {
@@ -2514,26 +4817,40 @@ function checklistLabelForCode(code) {
 }
 
 function applyScheduleTargetFromRow(row) {
-    const due = parseApiDate(row && row.nextDue);
-    if (!due) return;
-    const target = new Date(due.getTime());
-    target.setHours(17, 0, 0, 0);
-    setDateTimeFieldsFromAny('txtTargetOn', 'txtTargetOnNative', target);
+    ensureTargetCompletionDateTime(true);
 }
 
 function defaultTargetCompletionDateTime() {
-    const anchor = new Date();
-    anchor.setDate(anchor.getDate() + 7);
-    anchor.setHours(17, 0, 0, 0);
-    return anchor;
+    return closureActualDateTimeNowRounded();
 }
 
-function ensureTargetCompletionDateTime() {
+function setTargetCompletionDateTime(date) {
+    const text = document.getElementById('txtTargetOn');
+    const native = document.getElementById('txtTargetOnNative');
+    if (!text || !native || !date) return;
+    native.value = toNativeDateTimeValue(date);
+    text.value = formatDisplayDateTime(date);
+    text.classList.remove('is-invalid');
+}
+
+function ensureTargetCompletionDateTime(forceNow) {
     const text = document.getElementById('txtTargetOn');
     const native = document.getElementById('txtTargetOnNative');
     if (!text || !native) return;
-    if (String(text.value || '').trim() || String(native.value || '').trim()) return;
-    setDateTimeFieldsFromAny('txtTargetOn', 'txtTargetOnNative', defaultTargetCompletionDateTime());
+    const now = defaultTargetCompletionDateTime();
+    const hasText = String(text.value || '').trim();
+    const hasNative = String(native.value || '').trim();
+    if (forceNow) {
+        setTargetCompletionDateTime(now);
+        return;
+    }
+    if (!hasText && !hasNative) {
+        setTargetCompletionDateTime(now);
+        return;
+    }
+    if (hasText) syncTextDateTimeToNative(text, native);
+    else if (hasNative) syncNativeDateTimeToText(text, native);
+    if (!String(native.value || '').trim()) setTargetCompletionDateTime(now);
 }
 
 function closureActualDateTimeNowRounded() {
@@ -2595,6 +4912,13 @@ function toLocalDateTimeIsoString(date) {
 }
 
 function enrichRequestFromScheduleDetail(detail, row) {
+    const masterScheduleCode = parseIntOr0(scheduleField(detail, [
+        'code', 'Code', 'MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code'
+    ])) || parseIntOr0(row && row.scheduleCode);
+    rememberMaintenanceScheduleMasterCode(
+        masterScheduleCode,
+        row && (row.machineCode || parseIntOr0(valueOf('ddlMachine')))
+    );
     const transactions = scheduleDetailList(detail, ['transactions', 'Transactions']);
     const checkLists = scheduleDetailList(detail, ['checkLists', 'CheckLists']);
     const items = scheduleDetailList(detail, ['items', 'Items']);
@@ -2696,10 +5020,20 @@ function loadScheduleDetailForRequest(row) {
 
 function raiseRequestFromScheduleRow(row) {
     if (!row) return;
+    if (!canMrNew()) {
+        mrCheckOptionRight('New', 'Y');
+        return;
+    }
+    if (!page.rights.allowNew) {
+        toastr.warning(MR_TITLE_BRANCH_NEW);
+        return;
+    }
     if (isScheduleRowRaised(row)) {
         toastr.info('A request is already raised for this schedule row.');
         return;
     }
+    resetMaintenanceRequestForm({ fetchNextNo: true });
+    rememberMaintenanceScheduleMasterCode(row.scheduleCode, row.machineCode);
     page.activeScheduleRaiseRow = row;
     page.prefillFromSchedule = true;
     page.pendingScheduleRow = row;
@@ -2768,12 +5102,101 @@ function isCostedMaintenanceStatus(status, rawItem) {
     return false;
 }
 
+function hasMaintenanceRequestCostingRecord(rawItem) {
+    if (!rawItem || typeof rawItem !== 'object') return false;
+    const costingStatus = String(scheduleField(rawItem, ['CostingStatus', 'costingStatus']) || '').trim();
+    if (costingStatus) return true;
+    const total = parseFloat(scheduleField(rawItem, ['TotalCost', 'totalCost']));
+    return isFinite(total) && total > 0;
+}
+
+/** Closed Closure (Items): keep completed rows visible after costing draft/post (API-driven list). */
+function belongsInClosedClosureQueue(row) {
+    if (!row || parseIntOr0(row.code) <= 0) return false;
+    const closure = maintenanceRequestClosureStatus(row).toLowerCase();
+    if (closure === 'completed') return true;
+    if (openRequestIsClosureCompleted(row)) return true;
+    if (isMaintenanceRequestClosureCompleted(row)) return true;
+    if (isClosedMaintenanceStatus(row.status)) return true;
+    if (isCostedMaintenanceStatus(row.status, row.rawItem)) return true;
+    if (hasMaintenanceRequestCostingRecord(row.rawItem)) return true;
+    const costingStatus = String(scheduleField(row.rawItem || {}, ['CostingStatus', 'costingStatus']) || '').trim().toLowerCase();
+    return costingStatus === 'draft' || costingStatus === 'costed';
+}
+
+function mapMaintenanceRequestListRows(list) {
+    return (list || []).map(function (row) {
+        if (row && row.rawItem !== undefined && parseIntOr0(row.code) > 0) return row;
+        return mapOpenRequestRow(row);
+    }).filter(function (row) {
+        return parseIntOr0(row.code) > 0;
+    });
+}
+
+function applyClosedClosureQueuesFromApiList(list) {
+    const mapped = mapMaintenanceRequestListRows(list);
+    page.openRequestsSource = mapped.filter(belongsInOpenRequestsQueue);
+    page.openRequests = page.openRequestsSource.slice();
+    page.closedClosureSource = mapped.filter(belongsInClosedClosureQueue);
+    page.closedCostingSource = mapped.filter(function (row) {
+        return isCostedMaintenanceStatus(row.status, row.rawItem);
+    });
+    page.closedClosureListFetched = true;
+    page.openRequestsListFetched = true;
+}
+
+/** Reload open / closed queues from API (keeps schedule raised flags in sync). */
+function refreshMaintenanceQueuesFromServer(options) {
+    options = options || {};
+    const silent = !!options.silent;
+    if (!silent) mrShowLoader();
+    return MaintenanceRequestService.GetMaintenanceRequestList().then(function (response) {
+        const list = listFromApiResponse(response);
+        applyClosedClosureQueuesFromApiList(list);
+        refreshOpenRequestFilters();
+        refreshClosedClosureFilters();
+        refreshClosedCostingFilters();
+        remapClosedClosureAssignments();
+        if (!options.skipScheduleSync) {
+            applyRaisedFromOpenRequestsToSchedule();
+            if (page.tab === 'schedule') renderSchedule();
+        }
+        return list;
+    }).catch(function () {
+        return [];
+    }).finally(function () {
+        if (!silent) mrHideLoader();
+    });
+}
+
+function refreshClosedClosureQueuesFromServer(options) {
+    options = options || {};
+    return refreshMaintenanceQueuesFromServer(options).then(function (list) {
+        renderClosedClosureKpis(page.closedClosureSource || []);
+        renderClosedCostingKpis(page.closedCostingSource || []);
+        renderClosedClosureRequests();
+        if (page.tab === 'closedCosting') renderClosedCostingRequests();
+        return list;
+    });
+}
+
 function isOpenMaintenanceStatus(status) {
     const text = String(status || '').trim().toLowerCase();
     if (!text) return true;
+    if (text.indexOf('completed') !== -1) return true;
     if (isClosedMaintenanceStatus(status)) return false;
     if (text === 'y' || text === 'n') return text !== 'y';
     return true;
+}
+
+/** Open Requests tab: pending/open rows plus closure Completed (until finance posts costing). */
+function belongsInOpenRequestsQueue(row) {
+    if (!row || parseIntOr0(row.code) <= 0) return false;
+    if (isCostedMaintenanceStatus(row.status, row.rawItem)) return false;
+    if (isMaintenanceRequestClosureCompleted(row)) return true;
+    const statusLower = String(row.status || '').trim().toLowerCase();
+    if (statusLower.indexOf('completed') >= 0) return true;
+    return row.isOpen !== false && !isClosedMaintenanceStatus(row.status);
 }
 
 function openRequestTypeMeta(requestType) {
@@ -2918,7 +5341,11 @@ function mapOpenRequestRow(item) {
     const requestTypeRaw = scheduleField(item, ['RequestType', 'requestType']);
     const typeMeta = openRequestTypeMeta(requestTypeRaw);
     const statusRaw = scheduleField(item, ['ClosureStatus', 'closureStatus', 'Status', 'status', 'RequestStatus', 'requestStatus']) || 'Open';
-    const statusMeta = openStatusMeta(statusRaw);
+    let statusMeta = openStatusMeta(statusRaw);
+    const costingStatusLabel = String(scheduleField(item, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    if (costingStatusLabel === 'COSTED') {
+        statusMeta = { text: 'Costed', tone: 'is-completed', filterKey: 'costed' };
+    }
     const raisedAt = parseApiDateTime(
         scheduleField(item, ['RequestDate', 'requestDate', 'RaisedOn', 'raisedOn', 'EntryDate']),
         scheduleField(item, ['RequestTime', 'requestTime', 'RaisedTime', 'raisedTime', 'EntryTime'])
@@ -2967,8 +5394,42 @@ function mapOpenRequestRow(item) {
         isBreakdown: typeMeta.filterKey === 'breakdown',
         isAwaitingClosure: statusMeta.filterKey.indexOf('await') !== -1,
         isPastTarget: isPastTarget,
-        canClose: statusMeta.filterKey !== 'completed'
+        canClose: statusMeta.filterKey !== 'completed',
+        isClosureCompleted: maintenanceRequestRowClosureIsCompleted(item)
+            || statusMeta.filterKey === 'completed'
     };
+}
+
+function maintenanceRequestRowClosureIsCompleted(source) {
+    const raw = source && source.rawItem ? source.rawItem : source;
+    if (!raw || typeof raw !== 'object') return false;
+    const closure = String(scheduleField(raw, ['ClosureStatus', 'closureStatus']) || '').trim().toLowerCase();
+    if (closure === 'completed' || closure === 'closed') return true;
+    const isClosed = scheduleField(raw, ['IsClosed', 'isClosed']);
+    if (isClosed === 1 || isClosed === true || String(isClosed).trim() === '1') return true;
+    return false;
+}
+
+function openRequestIsClosureCompleted(row) {
+    if (!row) return false;
+    if (row.isClosureCompleted) return true;
+    if (maintenanceRequestRowClosureIsCompleted(row)) return true;
+    const closure = maintenanceRequestClosureStatus(row).toLowerCase();
+    if (closure === 'completed' || closure === 'closed') return true;
+    if (String(row.statusFilterKey || '').indexOf('completed') >= 0) return true;
+    return String(row.status || '').trim().toLowerCase().indexOf('completed') >= 0;
+}
+
+function openRequestDeleteBlocked(row) {
+    if (!row) return true;
+    return isCostedMaintenanceStatus(row.status, row.rawItem);
+}
+
+function openRequestQueueActionDataAttrs(row) {
+    return ' data-code="' + esc(row.code) + '"'
+        + ' data-request-no="' + esc(row.requestNo) + '"'
+        + ' data-machine="' + esc(openQueueMachineLabel(row)) + '"'
+        + ' data-problem="' + esc(row.problem) + '"';
 }
 
 function filteredOpenRequestRows() {
@@ -3037,24 +5498,21 @@ function renderOpenRequestKpis(rows) {
     }
 }
 
-function loadOpenRequests(forceReload) {
+function loadOpenRequests(forceReload, options) {
+    options = options || {};
+    const silent = !!options.silent;
+    const tabSwitch = !!options.tabSwitch;
+    const useOverlayLoader = !silent && !tabSwitch;
     if (page.openRequestsBusy && !forceReload) return;
     page.openRequestsBusy = true;
-    renderOpenRequests();
+    if (!silent) {
+        renderOpenRequests();
+        if (useOverlayLoader) mrShowLoader();
+    }
     MaintenanceRequestService.GetMaintenanceRequestList()
         .then(function (response) {
             const list = listFromApiResponse(response);
-            const mapped = list.map(mapOpenRequestRow).filter(function (row) { return row.code > 0; });
-            page.openRequestsSource = mapped.filter(function (row) {
-                return row.isOpen !== false && !isClosedMaintenanceStatus(row.status);
-            });
-            page.openRequests = page.openRequestsSource.slice();
-            page.closedClosureSource = mapped.filter(function (row) {
-                return isClosedMaintenanceStatus(row.status) && !isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
-            page.closedCostingSource = mapped.filter(function (row) {
-                return isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
+            applyClosedClosureQueuesFromApiList(list);
             refreshOpenRequestFilters();
             refreshClosedClosureFilters();
             refreshClosedCostingFilters();
@@ -3063,15 +5521,22 @@ function loadOpenRequests(forceReload) {
             renderClosedCostingKpis(page.closedCostingSource || []);
             if (page.tab === 'closedClosure') renderClosedClosureRequests();
             if (page.tab === 'closedCosting') renderClosedCostingRequests();
-            applyRaisedFromOpenRequestsToSchedule();
+            if (!options.skipScheduleSync) {
+                applyRaisedFromOpenRequestsToSchedule();
+                renderSchedule();
+            }
         })
         .catch(function () {
             page.openRequestsSource = [];
             page.openRequests = [];
             renderOpenRequests();
+            if (!options.skipScheduleSync) renderSchedule();
         })
         .finally(function () {
             page.openRequestsBusy = false;
+            page.openRequestsListFetched = true;
+            if (useOverlayLoader) mrHideLoader();
+            if ((silent || tabSwitch) && page.tab === 'open') renderOpenRequestsFromFilter();
         });
 }
 
@@ -3162,24 +5627,28 @@ function renderClosedClosureKpis(rows) {
     }
 }
 
-function loadClosedClosureRequests(forceReload) {
+function loadClosedClosureRequests(forceReload, options) {
+    options = options || {};
+    const silent = !!options.silent || !!options.tabSwitch;
+    const tabSwitch = !!options.tabSwitch;
+    const useOverlayLoader = !silent && !tabSwitch;
     if (page.closedClosureBusy && !forceReload) return;
     page.closedClosureBusy = true;
-    renderClosedClosureRequests();
+    if (!silent) {
+        renderClosedClosureRequests();
+        if (useOverlayLoader) mrShowLoader();
+    }
     MaintenanceRequestService.GetMaintenanceRequestList()
         .then(function (response) {
             const list = listFromApiResponse(response);
-            page.closedClosureSource = list.map(mapOpenRequestRow).filter(function (row) {
-                return row.code > 0 && isClosedMaintenanceStatus(row.status) && !isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
-            page.closedCostingSource = list.map(mapOpenRequestRow).filter(function (row) {
-                return row.code > 0 && isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
+            applyClosedClosureQueuesFromApiList(list);
             refreshClosedClosureFilters();
             refreshClosedCostingFilters();
             remapClosedClosureAssignments();
+            applyRaisedFromOpenRequestsToSchedule();
             renderClosedClosureRequests();
             renderClosedCostingKpis(page.closedCostingSource || []);
+            if (page.tab === 'schedule') renderSchedule();
         })
         .catch(function () {
             page.closedClosureSource = [];
@@ -3189,6 +5658,8 @@ function loadClosedClosureRequests(forceReload) {
         })
         .finally(function () {
             page.closedClosureBusy = false;
+            page.closedClosureListFetched = true;
+            if (useOverlayLoader) mrHideLoader();
             if (page.pendingClosedHighlightCode > 0) {
                 const code = page.pendingClosedHighlightCode;
                 page.pendingClosedHighlightCode = 0;
@@ -3222,13 +5693,113 @@ function remapClosedClosureAssignments() {
     renderClosedClosureRequests();
 }
 
-function closedClosureRowHtml(row, options) {
+function closedClosureRowIsCosted(row) {
+    if (!row) return false;
+    const display = String(row.status || '').trim().toLowerCase();
+    if (display === 'costed') return true;
+    if (String(row.statusFilterKey || '').trim().toLowerCase() === 'costed') return true;
+    const costingStatus = String(scheduleField(row.rawItem || {}, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    return costingStatus === 'COSTED';
+}
+
+/** Closed Closure grid: Pending until finance posts costing (ViewCosting saved as Costed). */
+function closedClosureGridStatusDisplay(row) {
+    if (closedClosureRowIsCosted(row)) {
+        return { text: 'Costed', tone: 'is-costed' };
+    }
+    return { text: 'Pending', tone: 'is-default' };
+}
+
+function closedClosureGridStatusCellHtml(row) {
+    const display = closedClosureGridStatusDisplay(row);
+    return '<span class="mr-open-status-cell">'
+        + '<span class="mr-status-pill ' + esc(display.tone) + '">' + esc(display.text) + '</span>'
+        + '</span>';
+}
+
+function closedClosureActionHtml(row, options) {
     options = options || {};
     const actionLabel = options.actionLabel || 'ViewCosting';
+    const dataAttrs = openRequestQueueActionDataAttrs(row);
+    const isViewCosting = String(actionLabel).toLowerCase() === 'viewcosting';
+    const isCosted = closedClosureRowIsCosted(row);
+    const showView = options.showView !== false && (isViewCosting || String(actionLabel).toLowerCase() === 'viewreport');
+    const showEdit = options.showEdit !== false && isViewCosting && isCosted;
+    const showDelete = isCosted;
+    const wrapClass = 'mr-closed-action-wrap'
+        + (showEdit || showDelete ? ' has-edit-icons' : ' is-view-only');
+    let html = '<span class="' + wrapClass + '">';
+    if (showView) {
+        html += '<button type="button" class="mr-closed-view" title="' + esc(actionLabel) + '" aria-label="' + esc(actionLabel) + '"'
+            + dataAttrs + '>' + esc(actionLabel) + '</button>';
+    }
+    if (showEdit || showDelete) {
+        html += '<span class="mr-closed-action-icons">';
+        if (showEdit) {
+            const editBlocked = !canMrEdit() || !mrCostingTabUserAllowed();
+            const editTitle = editBlocked
+                ? (!canMrEdit() ? 'You need Edit rights to change costing.' : 'You do not have rights to open Costing (Finance).')
+                : 'Edit costing (Finance) for this request';
+            html += '<button type="button" class="mr-closed-closure-edit is-icon-only'
+                + (editBlocked ? ' is-disabled' : '')
+                + '"' + (editBlocked ? ' disabled aria-disabled="true"' : '')
+                + ' title="' + esc(editTitle) + '" aria-label="' + esc(editTitle) + '"'
+                + dataAttrs + '>' + MR_SCHEDULE_RAISED_EDIT_ICON + '</button>';
+        }
+        if (showDelete) {
+            const deleteBlocked = !canMrDelete() || !page.rights.allowDelete;
+            let deleteTitle = 'Delete this maintenance request';
+            if (!canMrDelete() || !page.rights.allowDelete) deleteTitle = 'You need Delete rights to remove this request.';
+            html += '<button type="button" class="mr-closed-request-delete is-icon-only'
+                + (deleteBlocked ? ' is-disabled' : '')
+                + '"' + (deleteBlocked ? ' disabled aria-disabled="true"' : '')
+                + ' title="' + esc(deleteTitle) + '" aria-label="' + esc(deleteTitle) + '"'
+                + dataAttrs + '>' + MR_SCHEDULE_RAISED_DELETE_ICON + '</button>';
+        }
+        html += '</span>';
+    }
+    html += '</span>';
+    return html;
+}
+
+function openClosedClosureCostingFromAction(el) {
+    if (!el) return;
+    const code = parseIntOr0(el.dataset.code);
+    if (!code) return;
+    openCostingForClosedRequest(code, {
+        code: code,
+        requestNo: el.dataset.requestNo || '',
+        machine: el.dataset.machine || '',
+        problem: el.dataset.problem || '',
+        returnTab: 'closedClosure'
+    });
+}
+
+function onClosedClosureTableClick(event) {
+    const editBtn = event.target.closest('.mr-closed-closure-edit');
+    if (editBtn) {
+        if (editBtn.disabled || editBtn.getAttribute('aria-disabled') === 'true') return;
+        openClosedClosureCostingFromAction(editBtn);
+        return;
+    }
+    const deleteClosedBtn = event.target.closest('.mr-closed-request-delete');
+    if (deleteClosedBtn) {
+        if (deleteClosedBtn.disabled || deleteClosedBtn.getAttribute('aria-disabled') === 'true') return;
+        deleteOpenRequest(parseIntOr0(deleteClosedBtn.dataset.code), {
+            requestNo: deleteClosedBtn.dataset.requestNo || '',
+            fromClosedGrid: true
+        });
+        return;
+    }
+    const viewBtn = event.target.closest('.mr-closed-view');
+    if (!viewBtn) return;
+    openClosedClosureCostingFromAction(viewBtn);
+}
+
+function closedClosureRowHtml(row, options) {
+    options = options || {};
     const tone = priorityClass(row.priority);
-    const statusCell = '<span class="mr-open-status-cell">'
-        + '<span class="mr-status-pill ' + esc(row.statusTone) + '">' + esc(row.status) + '</span>'
-        + '</span>';
+    const statusCell = closedClosureGridStatusCellHtml(row);
     return '<tr>'
         + '<td class="col-open-req"><strong>' + esc(row.requestNo) + '</strong></td>'
         + '<td class="col-open-machine"><span class="mr-machine-name">' + esc(row.machine) + '</span>'
@@ -3240,11 +5811,7 @@ function closedClosureRowHtml(row, options) {
         + '<td class="col-open-priority"><span class="mr-pri ' + tone + '"><i></i>' + esc(row.priority) + '</span></td>'
         + '<td class="col-open-status">' + statusCell + '</td>'
         + '<td class="col-open-target">' + esc(row.target) + '</td>'
-        + '<td class="col-open-action bizsol-action-cell"><button type="button" class="mr-closed-view"'
-        + ' data-code="' + esc(row.code) + '"'
-        + ' data-request-no="' + esc(row.requestNo) + '"'
-        + ' data-machine="' + esc(openQueueMachineLabel(row)) + '"'
-        + ' data-problem="' + esc(row.problem) + '">' + esc(actionLabel) + '</button></td>'
+        + '<td class="col-open-action bizsol-action-cell">' + closedClosureActionHtml(row, options) + '</td>'
         + '</tr>';
 }
 
@@ -3360,15 +5927,11 @@ function loadClosedCostingRequests(forceReload) {
     if (page.closedCostingBusy && !forceReload) return;
     page.closedCostingBusy = true;
     renderClosedCostingRequests();
+    mrShowLoader();
     MaintenanceRequestService.GetMaintenanceRequestList()
         .then(function (response) {
             const list = listFromApiResponse(response);
-            page.closedClosureSource = list.map(mapOpenRequestRow).filter(function (row) {
-                return row.code > 0 && isClosedMaintenanceStatus(row.status) && !isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
-            page.closedCostingSource = list.map(mapOpenRequestRow).filter(function (row) {
-                return row.code > 0 && isCostedMaintenanceStatus(row.status, row.rawItem);
-            });
+            applyClosedClosureQueuesFromApiList(list);
             refreshClosedClosureFilters();
             refreshClosedCostingFilters();
             remapClosedClosureAssignments();
@@ -3385,6 +5948,7 @@ function loadClosedCostingRequests(forceReload) {
         })
         .finally(function () {
             page.closedCostingBusy = false;
+            mrHideLoader();
             if (page.pendingClosedCostHighlightCode > 0) {
                 const code = page.pendingClosedCostHighlightCode;
                 page.pendingClosedCostHighlightCode = 0;
@@ -3475,11 +6039,71 @@ function renderOpenRequests() {
     refreshOpenRequestsColumnResize();
 }
 
+function openRequestCloseActionHtml(row) {
+    if (!canMrAccessWorkflowTabs()) {
+        return '<span class="mr-open-close-denied" title="' + esc(mrWorkflowTabsRightsMessage()) + '">\u2014</span>';
+    }
+    const completed = openRequestIsClosureCompleted(row);
+    const closeDisabled = completed || row.canClose === false;
+    const closeTitle = closeDisabled
+        ? 'Closure already completed — use Edit to change items.'
+        : 'Open closure (items) for this request';
+    const dataAttrs = openRequestQueueActionDataAttrs(row);
+    const wrapClass = 'mr-open-action-wrap' + (completed ? ' has-action-icons is-closure-completed' : '');
+    const closeLabel = completed ? 'Close' : 'Close \u2192';
+    let html = '<span class="' + wrapClass + '">';
+    html += '<button type="button" class="mr-open-close' + (closeDisabled ? ' is-disabled' : '') + '"'
+        + (closeDisabled ? ' disabled aria-disabled="true"' : '')
+        + ' title="' + esc(closeTitle) + '" aria-label="' + esc(closeTitle) + '"'
+        + dataAttrs + '>' + closeLabel + '</button>';
+    if (completed) {
+        const editBlocked = !canMrEdit();
+        const editTitle = editBlocked
+            ? 'You need Edit rights to change closure.'
+            : 'Edit closure (items) for this request';
+        const deleteBlocked = !canMrDelete() || !page.rights.allowDelete || openRequestDeleteBlocked(row);
+        let deleteTitle = 'Delete this maintenance request';
+        if (openRequestDeleteBlocked(row)) deleteTitle = 'Cannot delete — costing has been posted.';
+        else if (!canMrDelete() || !page.rights.allowDelete) deleteTitle = 'You need Delete rights to remove this request.';
+        html += '<span class="mr-open-action-icons">';
+        html += '<button type="button" class="mr-open-closure-edit is-icon-only'
+            + (editBlocked ? ' is-disabled' : '')
+            + '"' + (editBlocked ? ' disabled aria-disabled="true"' : '')
+            + ' title="' + esc(editTitle) + '" aria-label="' + esc(editTitle) + '"'
+            + dataAttrs + '>' + MR_SCHEDULE_RAISED_EDIT_ICON + '</button>';
+        html += '<button type="button" class="mr-open-request-delete is-icon-only'
+            + (deleteBlocked ? ' is-disabled' : '')
+            + '"' + (deleteBlocked ? ' disabled aria-disabled="true"' : '')
+            + ' title="' + esc(deleteTitle) + '" aria-label="' + esc(deleteTitle) + '"'
+            + dataAttrs + '>' + MR_SCHEDULE_RAISED_DELETE_ICON + '</button>';
+        html += '</span>';
+    }
+    html += '</span>';
+    return html;
+}
+
+function openRequestGridStatusDisplay(row) {
+    if (openRequestIsClosureCompleted(row)) {
+        return { text: 'Completed', tone: 'is-completed' };
+    }
+    const closure = maintenanceRequestClosureStatus(row).toLowerCase();
+    if (closure === 'pending' || !closure) {
+        return { text: 'Pending', tone: 'is-default' };
+    }
+    const meta = openStatusMeta(row.status || closure);
+    return { text: meta.text, tone: meta.tone };
+}
+
+function openRequestGridStatusCellHtml(row) {
+    const display = openRequestGridStatusDisplay(row);
+    return '<span class="mr-open-status-cell">'
+        + '<span class="mr-status-pill ' + esc(display.tone) + '">' + esc(display.text) + '</span>'
+        + '</span>';
+}
+
 function openRequestRowHtml(row) {
     const tone = priorityClass(row.priority);
-    const statusCell = '<span class="mr-open-status-cell">'
-        + '<span class="mr-status-pill ' + esc(row.statusTone) + '">' + esc(row.status) + '</span>'
-        + '</span>';
+    const statusCell = openRequestGridStatusCellHtml(row);
     return '<tr>'
         + '<td class="col-open-req"><strong>' + esc(row.requestNo) + '</strong></td>'
         + '<td class="col-open-machine"><span class="mr-machine-name">' + esc(row.machine) + '</span>'
@@ -3491,12 +6115,7 @@ function openRequestRowHtml(row) {
         + '<td class="col-open-priority"><span class="mr-pri ' + tone + '"><i></i>' + esc(row.priority) + '</span></td>'
         + '<td class="col-open-status">' + statusCell + '</td>'
         + '<td class="col-open-target">' + esc(row.target) + '</td>'
-        + '<td class="col-open-action bizsol-action-cell"><button type="button" class="mr-open-close' + (row.canClose !== false ? '' : ' is-disabled') + '"'
-        + (row.canClose !== false ? '' : ' disabled aria-disabled="true" title="Close is not available when status is Completed"')
-        + ' data-code="' + esc(row.code) + '"'
-        + ' data-request-no="' + esc(row.requestNo) + '"'
-        + ' data-machine="' + esc(openQueueMachineLabel(row)) + '"'
-        + ' data-problem="' + esc(row.problem) + '">Close \u2192</button></td>'
+        + '<td class="col-open-action bizsol-action-cell">' + openRequestCloseActionHtml(row) + '</td>'
         + '</tr>';
 }
 
@@ -3532,7 +6151,7 @@ function setClosureViewOnlyUI(viewOnly) {
     page.closureViewOnly = !!viewOnly;
     const panel = document.getElementById('panelClosure');
     if (panel) panel.classList.toggle('is-view-only', !!viewOnly);
-    ['btnClosureDraft', 'btnCloseItems', 'btnAddItem', 'btnAddSentOut'].forEach(function (id) {
+    ['btnCloseItems', 'btnAddItem', 'btnAddSentOut'].forEach(function (id) {
         const el = document.getElementById(id);
         if (!el) return;
         el.disabled = !!viewOnly;
@@ -3577,17 +6196,38 @@ function resetClosureFormForEditLoad() {
     ensureClosureActualDateTimeDefaults();
 }
 
+function maintenanceDetailHasItemRows(detail) {
+    const normalized = normalizeMaintenanceRequestDetail(detail);
+    return !!(normalized.itemLists && normalized.itemLists.length);
+}
+
+function maintenanceDetailHasCostingRows(detail) {
+    const normalized = normalizeMaintenanceRequestDetail(detail);
+    return !!(normalized.costing && normalized.costing.length);
+}
+
 function fetchMaintenanceRequestDetailForClosure(code, requestNo) {
     const reqNo = String(requestNo || '').trim();
     const byCode = function () {
         return MaintenanceRequestService.GetMaintenanceRequestByCode(code);
     };
-    if (!reqNo) return byCode();
-    return MaintenanceRequestService.LocateMaintenanceRequest(reqNo, code).then(function (detail) {
-        const normalized = normalizeMaintenanceRequestDetail(detail);
-        if (normalized.master.length) return detail;
-        return byCode();
-    }).catch(byCode);
+    return byCode().then(function (detailByCode) {
+        const resolveItemDetail = function () {
+            if (maintenanceDetailHasItemRows(detailByCode) || !reqNo) {
+                return Promise.resolve(detailByCode);
+            }
+            return MaintenanceRequestService.LocateMaintenanceRequest(reqNo, code).then(function (located) {
+                return maintenanceDetailHasItemRows(located) ? located : detailByCode;
+            }).catch(function () {
+                return detailByCode;
+            });
+        };
+        return resolveItemDetail().then(function (detail) {
+            const merged = mergeNormalizedMaintenanceDetails(detail, detailByCode);
+            const flat = flattenNormalizedMaintenanceDetail(merged);
+            return flat.length ? flat : detail;
+        });
+    });
 }
 
 function applyClosureDefaultsFromOpenRow(queueRow) {
@@ -3653,6 +6293,8 @@ function resetClosureLocatePage() {
     clearClosureReferenceLock();
     clearMaintenancePageState();
     page.closureAccessGranted = false;
+    page.closureDetailLoaded = false;
+    page.closureReloadBusy = false;
     page.closureViewOnly = false;
     setClosureViewOnlyUI(false);
     page.masterCode = 0;
@@ -3735,9 +6377,23 @@ function applyClosureReferenceFields(requestNo, machine, problem, options) {
 }
 
 function startNewMaintenanceRequest() {
+    if (!canMrNew()) {
+        mrCheckOptionRight('New', 'Y');
+        return;
+    }
+    if (!page.rights.allowNew) {
+        toastr.warning(MR_TITLE_BRANCH_NEW);
+        return;
+    }
     resetMaintenanceRequestForm({ fetchNextNo: true });
     clearClosureReferenceLock();
     showTab('request');
+}
+
+function returnFromMaintenanceRequestToSchedule() {
+    resetMaintenanceRequestForm({ fetchNextNo: false });
+    page.scheduleFilterCount = -1;
+    showTab('schedule', { forceRefresh: true, scrollTabsIntoView: true });
 }
 
 function resetMaintenanceRequestForm(options) {
@@ -3752,6 +6408,7 @@ function resetMaintenanceRequestForm(options) {
     page.pendingScheduleRow = null;
     page.pendingPeriodOccurrence = '';
     page.activeScheduleRaiseRow = null;
+    page.maintenanceScheduleMasterCode = 0;
     clearInvalid();
     hideSchedulePrefillBanner();
     setStatus('OPEN');
@@ -3762,7 +6419,7 @@ function resetMaintenanceRequestForm(options) {
     });
     document.querySelectorAll('#panelRequest input.mr-control, #panelRequest textarea.mr-control').forEach(function (field) {
         if (field.id === 'txtRequestNo') return;
-        if (field.type === 'date' || field.type === 'datetime-local' || field.id === 'txtRequestDate') return;
+        if (field.type === 'date' || field.type === 'datetime-local' || field.id === 'txtRequestDate' || field.id === 'txtRequestDateNative') return;
         if (field.readOnly && (field.id === 'txtReportedBy' || field.id === 'txtLocation')) {
             field.value = '';
             return;
@@ -3770,7 +6427,10 @@ function resetMaintenanceRequestForm(options) {
         if (field.readOnly) return;
         field.value = '';
     });
-    ['txtBreakdownAtNative', 'txtNotedOnNative', 'txtTargetOnNative'].forEach(function (nativeId) {
+    clearMrDateTimePair('txtTargetOn', 'txtTargetOnNative');
+    clearMrDateTimePair('txtBreakdownAt', 'txtBreakdownAtNative');
+    clearMrDateTimePair('txtNotedOn', 'txtNotedOnNative');
+    ['txtRequestDateNative'].forEach(function (nativeId) {
         const native = document.getElementById(nativeId);
         if (native) native.value = '';
     });
@@ -3808,11 +6468,26 @@ function resetMaintenanceRequestForm(options) {
     }
 }
 
+function resetCostingFinanceInputFields() {
+    ['txtLabourRate', 'txtCostManHours', 'txtVendorCharge', 'txtMiscCharge'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    ['ddlCostCentre', 'ddlApprovedBy', 'ddlGlAccount'].forEach(function (id) {
+        const select = document.getElementById(id);
+        if (!select) return;
+        select.selectedIndex = 0;
+        markPlaceholder(select);
+    });
+}
+
 function applyCostingDraftFieldsIfMatching() {
     const draft = page.costing;
     if (!draft) return;
     const req = valueOf('txtClosureRequestNo').trim() || valueOf('txtCostRequestNo').trim();
     if (!req || String(draft.RequestNo || '').trim() !== req) return;
+    const draftMaster = parseIntOr0(draft.MasterCode || draft.masterCode);
+    if (draftMaster > 0 && page.masterCode > 0 && draftMaster !== page.masterCode) return;
     const setIf = function (id, val) {
         if (val == null || val === '') return;
         const el = document.getElementById(id);
@@ -3832,30 +6507,112 @@ function applyCostingDraftFieldsIfMatching() {
             const rn = String(row.itemName || '').trim().toLowerCase();
             return (c && rc && c === rc) || (n && rn && n === rn);
         });
-        if (saved && saved.Rate != null && saved.Rate !== '') row.rate = String(saved.Rate);
+        const draftRate = saved ? costRateFromPersisted(saved.Rate) : '';
+        if (draftRate) row.rate = draftRate;
+    });
+}
+
+function costLabelsFromClosureRow(src) {
+    let itemCode = String(src.itemCode || '').trim();
+    let itemName = String(src.itemName || '').trim();
+    let itemKey = String(src.itemKey || '').trim();
+    const masterCode = parseIntOr0(itemKey);
+    if (masterCode > 0) {
+        const master = findItemMasterByCode(masterCode);
+        if (master) {
+            if (!itemCode) itemCode = spareCode(master) || '';
+            if (!itemName) itemName = spareName(master) || '';
+            itemKey = String(masterCode);
+        }
+    }
+    return { itemCode: itemCode, itemName: itemName, itemKey: itemKey };
+}
+
+function enrichCostItemsFromItemMaster() {
+    (page.costItems || []).forEach(function (row) {
+        const labels = costLabelsFromClosureRow(row);
+        if (labels.itemCode) row.itemCode = labels.itemCode;
+        if (labels.itemName) row.itemName = labels.itemName;
+        if (labels.itemKey) row.itemKey = labels.itemKey;
     });
 }
 
 function finishCostingLoadFromClosedRequest() {
-    copyRequestLink();
-    page.costItemsMasterCode = 0;
-    syncCostItemsFromClosure();
-    applyCostingDraftFieldsIfMatching();
-    if (page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
-    const master = page.loadedMaster || {};
-    const savedApprover = scheduleField(page.loadedCosting || {}, ['EmployeeMaster_Code', 'employeeMaster_Code', 'ApprovedBy', 'approvedBy'])
-        || scheduleField(master, ['ApprovedBy', 'approvedBy']);
-    if (savedApprover && !valueOf('ddlApprovedBy')) renderApprovedBySelect(String(savedApprover));
-    const savedGl = scheduleField(page.loadedCosting || {}, ['GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount'])
-        || scheduleField(master, ['GlAccount', 'glAccount', 'AccountMaster_Code', 'accountMaster_Code']);
-    if (savedGl && !valueOf('ddlGlAccount')) renderGlAccountSelect(String(savedGl));
-    renderCostSheet();
-    paintTotal();
-    showTab('costing');
+    const freshCostingOpen = !!page.costingOpenFreshLoad;
+    page.costingOpenFreshLoad = false;
+    return loadMaintenanceRequestItemMasterPickList().then(function () {
+        enrichClosureGridRowsFromItemMaster();
+        if (page.loadedMaster) fillClosureReferenceFields(page.loadedMaster);
+        copyRequestLink();
+        if (freshCostingOpen) resetCostingFinanceInputFields();
+        page.costItemsMasterCode = 0;
+        syncCostItemsFromClosure();
+        enrichCostItemsFromItemMaster();
+        if (!freshCostingOpen) applyCostingDraftFieldsIfMatching();
+        if (page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
+        applyCostingRatesFromPersistedItemLists();
+        if (!freshCostingOpen) {
+            applyCostingFormCache(page.masterCode, valueOf('txtClosureRequestNo').trim() || valueOf('txtCostRequestNo').trim());
+        }
+        applyCostingClosureSummaryFromMaster(page.loadedMaster);
+        const master = page.loadedMaster || {};
+        const savedApprover = scheduleField(page.loadedCosting || {}, ['EmployeeMaster_Code', 'employeeMaster_Code', 'ApprovedBy', 'approvedBy'])
+            || scheduleField(master, ['ApprovedBy', 'approvedBy']);
+        if (savedApprover && !valueOf('ddlApprovedBy')) renderApprovedBySelect(String(savedApprover));
+        const savedGl = scheduleField(page.loadedCosting || {}, ['GlAccount', 'glAccount', 'GlExpenseAccount', 'glExpenseAccount'])
+            || scheduleField(master, ['GlAccount', 'glAccount', 'AccountMaster_Code', 'accountMaster_Code']);
+        if (savedGl && !valueOf('ddlGlAccount')) renderGlAccountSelect(String(savedGl));
+        renderCostSheet();
+        paintTotal();
+        applyMaintenanceRequestActionRightsToUI();
+        showTab('costing');
+        scrollMaintenanceCostingPanelIntoView();
+        saveMaintenancePageState();
+    }).catch(function () {
+        copyRequestLink();
+        applyCostingClosureSummaryFromMaster(page.loadedMaster);
+        page.costItemsMasterCode = 0;
+        syncCostItemsFromClosure();
+        renderCostSheet();
+        paintTotal();
+        applyMaintenanceRequestActionRightsToUI();
+        showTab('costing');
+        scrollMaintenanceCostingPanelIntoView();
+        saveMaintenancePageState();
+    });
+}
+
+function scrollMaintenanceCostingPanelIntoView() {
+    scrollMaintenancePanelIntoView('panelCosting');
 }
 
 function openCostingForClosedRequest(code, queueHint) {
     if (!code) return;
+    queueHint = queueHint || {};
+    if (queueHint.returnTab) {
+        page.costingReturnTab = String(queueHint.returnTab).trim();
+        saveMaintenancePageState();
+    }
+    if (!mrCanSeeTab('costing')) {
+        toastr.error('You do not have rights to open costing.');
+        return;
+    }
+    if (!mrCostingTabUserAllowed()) {
+        mrGuardWorkflowTabAccess('costing');
+        return;
+    }
+    if (!document.getElementById('panelCosting')) {
+        mrGoToFinancePage('costing', {
+            masterCode: code,
+            closureAccessGranted: true,
+            pendingFinanceCosting: true,
+            requestNo: queueHint.requestNo ? String(queueHint.requestNo) : '',
+            costingQueueMachine: queueHint.machine != null ? String(queueHint.machine) : '',
+            costingQueueProblem: queueHint.problem != null ? String(queueHint.problem) : '',
+            costingReturnTab: page.costingReturnTab || queueHint.returnTab || 'closedClosure'
+        });
+        return;
+    }
     page.closureViewOnly = false;
     setClosureViewOnlyUI(false);
     let queue = queueHint;
@@ -3874,33 +6631,63 @@ function openCostingForClosedRequest(code, queueHint) {
             { lock: true }
         );
     }
-    page.masterCode = code;
+    const openingCode = parseIntOr0(code);
+    if (parseIntOr0(page.costingOpenMasterCode) !== openingCode) {
+        page.costing = null;
+    }
+    page.costingOpenMasterCode = openingCode;
+    page.costingOpenFreshLoad = true;
+    page.loadedCosting = null;
+    resetCostingFinanceInputFields();
+    page.masterCode = openingCode;
     page.costItemsMasterCode = 0;
     page.costItems = [];
     if (queue && queue.rawItem) page.loadedMaster = queue.rawItem;
     const requestNo = queue && queue.requestNo ? String(queue.requestNo).trim() : '';
+    mrShowLoader();
     fetchMaintenanceRequestDetailForClosure(code, requestNo).then(function (detail) {
-        applyMaintenanceRequestDetail(detail);
-        if (page.loadedMaster) {
-            fillClosureReferenceFields(page.loadedMaster);
-            applyClosureFieldsFromMaster(page.loadedMaster);
-        }
-        applyClosureDefaultsFromOpenRow(queue);
-        finishCostingLoadFromClosedRequest();
+        return Promise.resolve(applyMaintenanceRequestDetail(detail)).then(function () {
+            if (page.loadedMaster) {
+                fillClosureReferenceFields(page.loadedMaster);
+                applyClosureFieldsFromMaster(page.loadedMaster);
+            }
+            applyClosureDefaultsFromOpenRow(queue);
+            return finishCostingLoadFromClosedRequest();
+        });
     }).catch(function () {
         toastr.warning('Using list data; full costing detail could not be loaded.');
         if (queue) seedClosureEditFromOpenQueue(queue);
-        finishCostingLoadFromClosedRequest();
+        return finishCostingLoadFromClosedRequest();
+    }).finally(function () {
+        mrHideLoader();
     });
 }
 
-function openRequestForClosure(code, queueHint) {
+function openRequestForClosure(code, queueHint, options) {
+    options = options || {};
     if (!code) return;
+    if (!mrGuardWorkflowTabAccess('closure')) return;
+    if (options.editCompleted && !canMrEdit()) {
+        mrCheckOptionRight('Edit', 'Y');
+        return;
+    }
+    if (options.editCompleted && !page.rights.allowEdit) {
+        toastr.warning(MR_TITLE_BRANCH_EDIT);
+        return;
+    }
+    if (options.returnTab) {
+        page.closureReturnTab = String(options.returnTab).trim();
+        saveMaintenancePageState();
+    } else if (!options.fromCloseButton) {
+        page.closureReturnTab = '';
+    }
     page.closureViewOnly = false;
     setClosureViewOnlyUI(false);
     let queue = queueHint;
     if (!queue || (!queue.requestNo && !queue.machine && !queue.problem)) {
-        queue = (page.openRequestsSource || []).find(function (row) {
+        queue = (page.closedClosureSource || []).find(function (row) {
+            return parseIntOr0(row.code) === code;
+        }) || (page.openRequestsSource || []).find(function (row) {
             return parseIntOr0(row.code) === code;
         });
     }
@@ -3918,14 +6705,22 @@ function openRequestForClosure(code, queueHint) {
     if (queue) seedClosureEditFromOpenQueue(queue);
     showTab('closure', { fromCloseButton: true, keepClosureAccess: true });
     const requestNo = queue && queue.requestNo ? String(queue.requestNo).trim() : '';
-    fetchMaintenanceRequestDetailForClosure(code, requestNo).then(function (detail) {
-        applyMaintenanceRequestDetail(detail);
-        if (page.loadedMaster) {
-            fillClosureReferenceFields(page.loadedMaster);
-            applyClosureFieldsFromMaster(page.loadedMaster);
-        }
-        applyClosureDefaultsFromOpenRow(queue);
-        ensureClosureActualDateTimeDefaults();
+    mrShowLoader();
+    ensureMaintenanceActionMasterLoaded().then(function () {
+        return fetchMaintenanceRequestDetailForClosure(code, requestNo);
+    }).then(function (detail) {
+        return Promise.resolve(applyMaintenanceRequestDetail(detail)).then(function () {
+            if (page.loadedMaster) {
+                fillClosureReferenceFields(page.loadedMaster);
+                applyClosureFieldsFromMaster(page.loadedMaster);
+            }
+            applyClosureDefaultsFromOpenRow(queue);
+            ensureClosureActualDateTimeDefaults();
+            if (!maintenanceDetailHasItemRows(detail)) {
+                return finishClosureGridsAfterItemMasterLoad();
+            }
+            return rerenderClosureGridsFromRequestDetails();
+        });
     }).catch(function () {
         toastr.warning('Could not load full request detail; showing values from the open queue.');
         if (queue) {
@@ -3933,18 +6728,116 @@ function openRequestForClosure(code, queueHint) {
             seedClosureEditFromOpenQueue(queue);
         }
         ensureClosureActualDateTimeDefaults();
+    }).finally(function () {
+        page.closureDetailLoaded = true;
+        mrHideLoader();
     });
 }
 
-function deleteOpenRequest(code) {
-    if (!code) return;
-    if (!window.confirm('Delete this maintenance request?')) return;
-    MaintenanceRequestService.DeleteMaintenanceRequest(code).then(function (response) {
+function findMaintenanceRequestQueueRow(masterCode, requestNo) {
+    const lists = [page.openRequestsSource, page.closedClosureSource, page.closedCostingSource];
+    for (let index = 0; index < lists.length; index++) {
+        const list = lists[index] || [];
+        for (let rowIndex = 0; rowIndex < list.length; rowIndex++) {
+            if (openRequestQueueRowMatchesTarget(list[rowIndex], masterCode, requestNo)) return list[rowIndex];
+        }
+    }
+    return null;
+}
+
+/** Drop one request from client queues. Open delete: keep Costed on Closed Closure; Closed grid delete removes that row only. */
+function purgeMaintenanceRequestFromClientQueues(masterCode, requestNo, options) {
+    options = options || {};
+    const fromClosedGrid = !!options.fromClosedGrid;
+    const code = parseIntOr0(masterCode);
+    if (!code && !String(requestNo || '').trim()) return;
+    function isTarget(row) {
+        return openRequestQueueRowMatchesTarget(row, code, requestNo);
+    }
+    if (!fromClosedGrid) {
+        page.openRequestsSource = (page.openRequestsSource || []).filter(function (row) { return !isTarget(row); });
+        page.openRequests = page.openRequestsSource.slice();
+    }
+    page.closedClosureSource = (page.closedClosureSource || []).filter(function (row) {
+        if (!isTarget(row)) return true;
+        if (fromClosedGrid) return false;
+        return closedClosureRowIsCosted(row);
+    });
+    page.closedCostingSource = (page.closedCostingSource || []).filter(function (row) { return !isTarget(row); });
+}
+
+function deleteOpenRequest(code, options) {
+    options = options || {};
+    const masterCode = parseIntOr0(code);
+    if (!masterCode) return;
+    if (!canMrDelete()) {
+        mrCheckOptionRight('Delete', 'Y');
+        return;
+    }
+    if (!page.rights.allowDelete) {
+        toastr.warning(MR_TITLE_BRANCH_DELETE);
+        return;
+    }
+    const requestNo = String(options.requestNo || '').trim();
+    const fromClosedGrid = !!options.fromClosedGrid;
+    const fromScheduleGrid = !!options.fromScheduleGrid;
+    const scheduleRowHint = options.scheduleRow || null;
+    const targetRow = findMaintenanceRequestQueueRow(masterCode, requestNo)
+        || options.queueHint
+        || null;
+    const resolvedRequestNo = requestNo || (targetRow && targetRow.requestNo) || '';
+    const closedMatch = (page.closedClosureSource || []).find(function (row) {
+        return openRequestQueueRowMatchesTarget(row, masterCode, resolvedRequestNo);
+    }) || null;
+    if (fromClosedGrid) {
+        if (closedMatch && !closedClosureRowIsCosted(closedMatch)) {
+            toastr.warning('Pending rows are removed from Closed Closure when you delete from Open Requests.');
+            return;
+        }
+    }
+    const confirmLabel = resolvedRequestNo || ('#' + masterCode);
+    let confirmText = 'Delete maintenance request ' + confirmLabel + '?';
+    if (fromScheduleGrid) {
+        confirmText += '\n\nThis removes the request from Open Requests and hides this schedule line.';
+    }
+    if (!window.confirm(confirmText)) return;
+    const deletedQueueRow = targetRow
+        || closedMatch
+        || (page.openRequestsSource || []).find(function (row) {
+            return openRequestQueueRowMatchesTarget(row, masterCode, resolvedRequestNo);
+        })
+        || (page.closedClosureSource || []).find(function (row) {
+            return openRequestQueueRowMatchesTarget(row, masterCode, resolvedRequestNo);
+        })
+        || null;
+    MaintenanceRequestService.DeleteMaintenanceRequest(masterCode).then(function (response) {
         const row = Array.isArray(response) ? (response[0] || {}) : (response || {});
         const status = String(row.Status || row.status || '').trim().toUpperCase();
         if (status === 'Y') {
             toastr.success(serverMessage(row, 'Request deleted.'));
-            loadOpenRequests();
+            clearReportCostCacheForRequest(masterCode, resolvedRequestNo);
+            invalidateMaintenanceReportClientCache();
+            purgeMaintenanceRequestFromClientQueues(masterCode, resolvedRequestNo, { fromClosedGrid: fromClosedGrid });
+            preserveScheduleRowsAfterOpenRequestDelete(masterCode, deletedQueueRow, scheduleRowHint);
+            const skipScheduleOnDelete = true;
+            if (page.masterCode === masterCode) {
+                page.masterCode = 0;
+                page.closureAccessGranted = false;
+                page.activeScheduleRaiseRow = null;
+            }
+            const queueReloadOptions = { silent: true, skipScheduleSync: skipScheduleOnDelete };
+            renderOpenRequests();
+            renderOpenRequestKpis(page.openRequestsSource || []);
+            renderClosedClosureRequests();
+            renderClosedClosureKpis(page.closedClosureSource || []);
+            renderClosedCostingKpis(page.closedCostingSource || []);
+            loadOpenRequests(true, queueReloadOptions);
+            refreshClosedClosureQueuesFromServer(queueReloadOptions).then(function () {
+                renderOpenRequests();
+                renderClosedClosureRequests();
+                if (fromScheduleGrid) renderSchedule();
+            });
+            if (fromScheduleGrid) renderSchedule();
             return;
         }
         toastr.error(serverMessage(row, 'Unable to delete request.'));
@@ -4100,6 +6993,83 @@ function updateUpcomingPaginator(total, currentPage, pageSize) {
 function renderOpenRequestsFromFilter() {
     page.openPage = 1;
     renderOpenRequests();
+}
+
+function openRequestQueueRowMatchesTarget(row, masterCode, requestNo) {
+    if (!row) return false;
+    const code = parseIntOr0(masterCode);
+    const reqToken = String(requestNo || '').trim().toUpperCase();
+    const rowCode = parseIntOr0(row.code);
+    const rowReq = String(row.requestNo || '').trim().toUpperCase();
+    if (code > 0 && rowCode === code) return true;
+    if (reqToken && rowReq === reqToken) return true;
+    return false;
+}
+
+function syncUpcomingScheduleWithOpenRequest(masterCode, requestNo) {
+    const code = parseIntOr0(masterCode);
+    const reqNo = String(requestNo || '').trim();
+    let openRow = null;
+    (page.openRequestsSource || []).some(function (row) {
+        if (openRequestQueueRowMatchesTarget(row, code, reqNo)) {
+            openRow = row;
+            return true;
+        }
+        return false;
+    });
+    if (!openRow && code > 0) {
+        (page.closedClosureSource || []).some(function (row) {
+            if (openRequestQueueRowMatchesTarget(row, code, reqNo)) {
+                openRow = row;
+                return true;
+            }
+            return false;
+        });
+    }
+    markRaisedFromSubmittedRequest(code, reqNo);
+    const linked = findScheduleRowsLinkedToOpenRequest(code, openRow);
+    if (linked.length) {
+        linked.forEach(function (scheduleRow) {
+            if (openRow) {
+                scheduleRow.openRequestCode = parseIntOr0(openRow.code);
+                scheduleRow.openRequestNo = String(openRow.requestNo || '').trim();
+            } else if (code > 0) {
+                scheduleRow.openRequestCode = code;
+                if (reqNo) scheduleRow.openRequestNo = reqNo;
+            }
+            markScheduleRowRaisedPermanent(scheduleRow);
+            clearScheduleRowHiddenFromUpcomingGrid(scheduleRow);
+        });
+    }
+    applyRaisedFromOpenRequestsToSchedule();
+    applyRaisedFlagsToScheduleRows(page.upcomingSource || page.upcoming || []);
+    if (page.upcomingSource && page.upcomingSource.length) {
+        page.upcoming = page.upcomingSource.slice();
+    }
+    page.scheduleListFetched = true;
+}
+
+function syncUpcomingScheduleAfterClosureSave(masterCode, requestNo) {
+    syncUpcomingScheduleWithOpenRequest(masterCode, requestNo);
+}
+
+function markOpenRequestCompletedInQueue(masterCode, requestNo) {
+    const code = parseIntOr0(masterCode);
+    const reqToken = String(requestNo || '').trim().toUpperCase();
+    if (!code && !reqToken) return false;
+    let touched = false;
+    page.openRequestsSource = (page.openRequestsSource || []).map(function (row) {
+        if (!openRequestQueueRowMatchesTarget(row, code, requestNo)) return row;
+        touched = true;
+        const raw = Object.assign({}, row.rawItem || {}, {
+            ClosureStatus: 'Completed',
+            Status: 'Completed'
+        });
+        return mapOpenRequestRow(raw);
+    }).filter(belongsInOpenRequestsQueue);
+    page.openRequests = page.openRequestsSource.slice();
+    if (touched) renderOpenRequests();
+    return touched;
 }
 
 function openPageSizeOptionsHtml(cfg) {
@@ -4324,9 +7294,40 @@ function updateClosedCostPaginator(total, currentPage, pageSize) {
     });
 }
 
+const MR_SCHEDULE_RAISED_EDIT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path fill="currentColor" d="M4 20h4l10.5-10.5a1.5 1.5 0 0 0-4.24-4.24L3.76 15.76 4 20zm14.71-9.04a1 1 0 0 0 0-1.41l-1.26-1.26a1 1 0 0 0-1.41 0l-1.13 1.13 2.67 2.67 1.13-1.13z"/></svg>';
+
+const MR_SCHEDULE_RAISED_DELETE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
+    + 'd="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg>';
+
 function upcomingScheduleActionHtml(row) {
     if (isScheduleRowRaised(row)) {
-        return '<span class="mr-raised" aria-label="Request raised">\u2713 Raised</span>';
+        const deleteBlocked = scheduleRaisedDeleteBlocked(row);
+        const editBlocked = deleteBlocked || !canMrEdit();
+        const editTitle = editBlocked
+            ? (deleteBlocked ? scheduleRaisedEditBlockMessage(row) : 'You need Edit rights to change this request.')
+            : 'Edit the raised maintenance request';
+        const editAttrs = editBlocked
+            ? ' class="mr-schedule-raised-edit is-disabled" disabled aria-disabled="true"'
+            : ' class="mr-schedule-raised-edit"';
+        const deleteTitle = deleteBlocked
+            ? scheduleRaisedDeleteBlockMessage(row)
+            : 'Delete linked request and remove this line from Upcoming Schedule';
+        const deleteAttrs = deleteBlocked
+            ? ' class="mr-schedule-raised-delete is-disabled" disabled aria-disabled="true"'
+            : ' class="mr-schedule-raised-delete"';
+        return '<span class="mr-schedule-raised-wrap">'
+            + '<span class="mr-raised" aria-label="Request raised">\u2713 Raised</span>'
+            + '<span class="mr-schedule-raised-actions">'
+            + '<button type="button"' + editAttrs + ' title="' + esc(editTitle) + '" '
+            + 'aria-label="' + esc(editTitle) + '">' + MR_SCHEDULE_RAISED_EDIT_ICON + '</button>'
+            + '<button type="button"' + deleteAttrs + ' title="' + esc(deleteTitle) + '" '
+            + 'aria-label="' + esc(deleteTitle) + '">' + MR_SCHEDULE_RAISED_DELETE_ICON + '</button>'
+            + '</span></span>';
+    }
+    if (!canMrNew()) {
+        return '<span class="mr-raise-denied" title="You need New rights to raise a request.">\u2014</span>';
     }
     return '<button type="button" class="mr-raise"'
         + ' data-schedule-code="' + esc(row.scheduleCode || '') + '"'
@@ -4375,7 +7376,7 @@ function fillScheduleFilters() {
         type: valueOf('ddlScheduleType'),
         priority: valueOf('ddlSchedulePriority')
     };
-    const dataset = scheduleDatasetRows();
+    const dataset = upcomingScheduleDisplayRows();
     const types = [];
     const priorities = [];
     dataset.forEach(function (row) {
@@ -4394,7 +7395,7 @@ function fillScheduleFilters() {
 
 function renderSchedule() {
     const body = document.getElementById('tblUpcomingBody');
-    const dataset = scheduleDatasetRows();
+    const dataset = upcomingScheduleDisplayRows();
     if (!body) return;
     if (page.scheduleFilterCount !== dataset.length) {
         fillScheduleFilters();
@@ -4473,7 +7474,7 @@ function renderSchedule() {
     const pageRows = visible.slice(sliceStart, sliceStart + pageSize);
     body.innerHTML = pageRows.length
         ? pageRows.map(function (row) { return upcomingScheduleRowHtml(row, rows); }).join('')
-        : '<tr class="mr-schedule-empty"><td colspan="8">' + (page.scheduleLocateBusy ? 'Loading schedules…' : 'No schedules in this window. Adjust filters or click Locate to reload.') + '</td></tr>';
+        : '<tr class="mr-schedule-empty"><td colspan="8">' + (page.scheduleLocateBusy ? 'Loading schedules…' : 'No schedules in this window. Adjust filters or change the window.') + '</td></tr>';
     updateUpcomingPaginator(visible.length, pageNum, pageSize);
     const scrollHost = document.getElementById('mrScheduleTableScroll')
         || document.querySelector('#panelSchedule .mr-schedule-table-scroll');
@@ -4596,6 +7597,9 @@ const SPARE_OBJECT_LIST_COLUMNS = [
     { field: 'StockOnHand', visible: false },
     { field: 'QtyUsed', visible: false }
 ];
+
+/** One modal only — ObjectList control uses global #objListTableBody; multiple modals leave the visible grid empty. */
+const MR_ITEM_OBJECT_LIST_MODAL_ID = 'MaintenanceRequestItemObjectListModal';
 
 const SENT_OUT_OBJECT_LIST_COLUMNS = [
     { field: 'Item Code', header: 'Item Code', visible: true },
@@ -4753,24 +7757,156 @@ function loadClosureItemStockLookup(masterCode, godownValue) {
         });
     }
     return fetchStock(godownCode).then(function (rows) {
+        function finishStockRows(rows) {
+            if (rows.length) {
+                mergeStockQtyMapsFromStockRows(rows);
+                return absorbRowsIntoSpareItemCache(rows).then(function () { return rows; });
+            }
+            return Promise.resolve(rows);
+        }
         if (rows.length) {
-            mergeStockQtyMapsFromStockRows(rows);
-            return rows;
+            return finishStockRows(rows);
         }
         return fetchStock('').then(function (allRows) {
-            if (allRows.length) mergeStockQtyMapsFromStockRows(allRows);
-            return allRows;
+            return finishStockRows(allRows);
         });
-    }).then(function (apiRows) {
-        if (!apiRows || !apiRows.length) {
-            return IndentMasterService.GetItemList(0).catch(function () { return []; }).then(function (indentRows) {
-                mergeStockQtyMapsFromStockRows(indentRows);
-            });
-        }
-        return undefined;
+
     }).then(function () {
         applyClosureStockQtyFallbacks();
         page.spareStockQtyCacheKey = cacheKey;
+    });
+}
+
+let maintenanceSpareUomPromise = null;
+let plannedSparePickListPromise = null;
+
+function loadMaintenanceSpareUomLookup() {
+    if (maintenanceSpareUomPromise) return maintenanceSpareUomPromise;
+    maintenanceSpareUomPromise = UOMMasterService.GetUOMMasterList().then(function (response) {
+        page.uomByCode = buildUomMasterNameMap(response);
+    }).catch(function () {
+        page.uomByCode = page.uomByCode || {};
+    });
+    return maintenanceSpareUomPromise;
+}
+
+function rebuildSpareItemDatalist() {
+    const list = document.getElementById('mrItemList');
+    if (!list) return;
+    list.innerHTML = (page.items || []).map(function (item) {
+        const name = item.ItemName || item.itemName || item.Desp || '';
+        const code = item.ItemCode || item.itemCode || item['Item Code'] || '';
+        return (code ? '<option value="' + esc(code) + '"></option>' : '')
+            + (name ? '<option value="' + esc(name) + '"></option>' : '');
+    }).join('');
+}
+
+function absorbRowsIntoSpareItemCache(rows) {
+    const list = asList(rows);
+    if (!list.length) return Promise.resolve();
+    return loadMaintenanceSpareUomLookup().then(function () {
+        page.items = enrichSpareItemsWithItemMasterUom(page.items || [], list, page.uomByCode);
+        mergeStockQtyMapsFromStockRows(list);
+        page.itemMasterStockSource = list.concat(page.itemMasterStockSource || []);
+        rebuildSpareQtyUsedByItemKey();
+        rebuildSpareItemDatalist();
+    });
+}
+
+function buildMaintenanceItemObjectListRows(sourceRows) {
+    const rows = normalizeMaintenanceRequestItemMasterRows(sourceRows);
+    const built = rows.map(function (item) {
+        const code = spareCode(item);
+        const name = spareName(item);
+        if (!code && !name) return null;
+        const masterCode = parseIntOr0(scheduleField(item, ['Code', 'code', 'ItemMaster_Code', 'itemMaster_Code']));
+        const uomCode = spareUomMasterCode(item);
+        const unit = spareUnitLabel(item)
+            || (uomCode && page.uomByCode && (page.uomByCode[uomCode] || page.uomByCode[parseIntOr0(uomCode)]))
+            || '';
+        const stockQty = spareStockQtyForItemMaster(masterCode, code);
+        return {
+            'Item Code': code,
+            'Item Name': name,
+            Unit: unit,
+            StockOnHand: spareStockFromRecord(item) || stockQty.stockOnHand || '0',
+            QtyUsed: stockQty.qtyUsed || '0',
+            UOMMaster_Code: uomCode,
+            Code: masterCode > 0 ? masterCode : spareKey(item) || code || name
+        };
+    }).filter(function (row) {
+        return row && (row['Item Code'] || row['Item Name']);
+    });
+    page.mrItemObjectListRows = built;
+    return built;
+}
+
+function maintenanceItemObjectListRows() {
+    if (page.mrItemObjectListRows && page.mrItemObjectListRows.length) {
+        return page.mrItemObjectListRows;
+    }
+    return spareObjectRows();
+}
+
+function normalizeMaintenanceRequestItemMasterRows(response) {
+    return asList(response).map(function (row) {
+        if (!row || typeof row !== 'object') return row;
+        const copy = Object.assign({}, row);
+        const itemCode = scheduleField(row, ['ItemCode', 'itemCode', 'Item Code', 'ITEMCODE']);
+        const itemName = scheduleField(row, ['ItemName', 'itemName', 'Item Name', 'Desp', 'DESP', 'Description', 'Name']);
+        if (itemCode && !copy['Item Code']) copy['Item Code'] = itemCode;
+        if (itemName && !copy['Item Name']) copy['Item Name'] = itemName;
+        if (itemCode && !copy.ItemCode) copy.ItemCode = itemCode;
+        if (itemName && !copy.ItemName) copy.ItemName = itemName;
+        return copy;
+    });
+}
+
+/** Object-list item source: MaintenanceRequest/GetItemMasterList (loaded on demand, not on page init). */
+function loadMaintenanceRequestItemMasterPickList(forceReload) {
+    if (forceReload) {
+        plannedSparePickListPromise = null;
+        page.mrItemObjectListRows = [];
+    }
+    if (!forceReload && plannedSparePickListPromise) {
+        return plannedSparePickListPromise.then(function () { return maintenanceItemObjectListRows(); });
+    }
+    plannedSparePickListPromise = loadMaintenanceSpareUomLookup().then(function () {
+        return MaintenanceRequestService.GetItemMasterList().then(function (response) {
+            const rows = normalizeMaintenanceRequestItemMasterRows(response);
+            if (!rows.length) {
+                page.mrItemObjectListRows = [];
+                return [];
+            }
+            page.items = enrichSpareItemsWithItemMasterUom([], rows, page.uomByCode);
+            mergeStockQtyMapsFromStockRows(rows);
+            page.itemMasterStockSource = rows.slice();
+            rebuildSpareQtyUsedByItemKey();
+            rebuildSpareItemDatalist();
+            return buildMaintenanceItemObjectListRows(rows);
+        });
+    }).catch(function () {
+        plannedSparePickListPromise = null;
+        page.mrItemObjectListRows = [];
+        return [];
+    });
+    return plannedSparePickListPromise;
+}
+
+function openMaintenanceItemObjectListModal(config) {
+    const cfg = config || {};
+    const open = spareListOpen(cfg.searchText || '..');
+    const browseAll = open.searchValue === '.';
+    initializeObjectlistControl({
+        ModalId: MR_ITEM_OBJECT_LIST_MODAL_ID,
+        searchvalue: browseAll ? '.' : open.searchValue,
+        MatchType: browseAll ? 'contains' : open.matchType,
+        MultiSelect: !!cfg.multiSelect,
+        ClientOrderProjectData: cfg.list || [],
+        CallBackFunctionName_btnDone: cfg.callback || '',
+        DefaultColumnfilter: cfg.defaultColumn || 'Item Code',
+        ModalTitle: cfg.title || 'Select Item',
+        Columns: SPARE_OBJECT_LIST_COLUMNS
     });
 }
 
@@ -4829,9 +7965,26 @@ function spareStoreValuationRate(record) {
     ]);
     if (raw == null || raw === '') return '';
     const n = Number(raw);
-    if (!isFinite(n) || n < 0) return '';
+    if (!isFinite(n) || n <= 0) return '';
     const rounded = Math.round(n * 100) / 100;
     return String(rounded);
+}
+
+function costRateIsEmpty(rate) {
+    const s = String(rate ?? '').trim();
+    if (s === '') return true;
+    const n = Number(s.replace(/[^\d.]/g, ''));
+    return isFinite(n) && n === 0;
+}
+
+function costRateForInput(rate) {
+    return costRateIsEmpty(rate) ? '' : String(rate).trim();
+}
+
+function costRateFromPersisted(rate) {
+    if (rate == null || String(rate).trim() === '') return '';
+    if (costRateIsEmpty(rate)) return '';
+    return String(rate).trim();
 }
 
 function applyDefaultCostRateFromMaster(row, masterOrSource) {
@@ -4850,7 +8003,7 @@ function applyDefaultCostRateFromMaster(row, masterOrSource) {
         });
         if (hit) rate = spareStoreValuationRate(hit);
     }
-    if (rate) row.rate = rate;
+    if (rate && !costRateIsEmpty(rate)) row.rate = rate;
 }
 
 function spareUnitFromPick(picked, master) {
@@ -4883,20 +8036,11 @@ function applySpareItem(row, item) {
     row.itemCode = item['Item Code'] || spareCode(master) || row.itemName;
 }
 
-function showSpareItemList(index, value) {
-    const list = spareObjectRows();
-    if (!list.length) {
-        toastr.warning('No item data available.');
-        return;
-    }
-    if (!String(value || '').trim()) {
-        toastr.warning('Type .. and press Enter to open the item list.');
-        return;
-    }
+function openSpareItemObjectList(index, value, list) {
     page.spareLookupIndex = index;
     const open = spareListOpen(value);
     initializeObjectlistControl({
-        ModalId: 'MaintenanceSpareObjectListModal',
+        ModalId: MR_ITEM_OBJECT_LIST_MODAL_ID,
         searchvalue: open.searchValue,
         MatchType: open.matchType,
         MultiSelect: index === page.plannedSpares.length - 1,
@@ -4908,22 +8052,32 @@ function showSpareItemList(index, value) {
     });
 }
 
+function showSpareItemList(index, value) {
+    if (!String(value || '').trim()) {
+        toastr.warning('Type .. and press Enter to open the item list.');
+        return;
+    }
+    loadMaintenanceRequestItemMasterPickList().then(function (list) {
+        if (!list.length) {
+            toastr.warning('No item data available.');
+            return;
+        }
+        openSpareItemObjectList(index, value, list);
+    }).catch(function () {
+        toastr.warning('No item data available.');
+    });
+}
+
 const SPARES_TABLE_HEAD = ''
-    + '<th class="col-no">#</th>'
-    + '<th class="col-code">Item Code</th>'
-    + '<th class="col-name">Item Name <span class="req">*</span></th>'
-    + '<th class="col-qty">Qty</th>'
-    + '<th class="col-action">Action</th>'
-    + '<th class="col-del" aria-label="Remove row"></th>';
+    + '<th class="col-no" data-bizsol-col="__row_no__">Sr no</th>'
+    + '<th class="col-code" data-bizsol-col="item-code">Item Code</th>'
+    + '<th class="col-name" data-bizsol-col="item-name">Item Name</th>'
+    + '<th class="col-qty" data-bizsol-col="qty">Qty</th>'
+    + '<th class="col-action" data-bizsol-col="action">Action</th>'
+    + '<th class="col-del" data-bizsol-col="__bizsol_action__" aria-label="Remove row"></th>';
 
-const SPARES_TABLE_COLGROUP = ''
-    + '<colgroup>'
-    + '<col class="col-no"><col class="col-code"><col class="col-name"><col class="col-qty"><col class="col-action"><col class="col-del">'
-    + '</colgroup>';
-
-function ensureSparesTableColgroup(table) {
-    if (!table || table.querySelector('colgroup')) return;
-    table.insertAdjacentHTML('afterbegin', SPARES_TABLE_COLGROUP);
+function ensurePlannedSparesTableExpand(table) {
+    ensureClosureGridTableExpand(table);
 }
 
 function spareActionSelectHtml(selected) {
@@ -4975,7 +8129,7 @@ function onSpareNameEnter(input) {
     if (!spare || index < 0) return;
     const raw = input.value.trim();
     if (!raw) {
-        toastr.warning('Type .. and press Enter to open the item list.');
+        focusSpareField(index, '.mr-spare-qty');
         return;
     }
     const selectedName = spare.itemName || '';
@@ -5072,18 +8226,14 @@ function renderPlannedSpares() {
     if (!block.querySelector('#btnAddSpare')) {
         block.innerHTML = ''
             + '<div class="mr-planned-head"><div class="mr-kicker"><strong>PLANNED SPARES</strong><span>— expected items from the schedule</span></div></div>'
-            + '<div class="mr-spare-wrap mr-planned-spares-wrap"><table id="tblSpares" class="mr-planned-spares-table">'
-            + SPARES_TABLE_COLGROUP
+            + '<div class="mr-spare-wrap mr-planned-spares-wrap"><table id="tblSpares" class="mr-planned-spares-table fixed-width-table bizsol-col-expand">'
             + '<thead><tr>' + SPARES_TABLE_HEAD + '</tr></thead><tbody id="tblSparesBody"></tbody></table></div>'
-            + '<p class="mr-spare-note">Type .. and press Enter to open the item list. Reference only — actual items used are recorded at closure.</p>'
             + '<div class="mr-planned-footer"><button type="button" class="mr-add-spare" id="btnAddSpare"><i class="fa-solid fa-plus"></i> Add Item</button></div>';
     }
     const table = document.getElementById('tblSpares');
-    ensureSparesTableColgroup(table);
+    ensurePlannedSparesTableExpand(table);
     const head = document.querySelector('#tblSpares thead tr');
     if (head) head.innerHTML = SPARES_TABLE_HEAD;
-    const note = block.querySelector('.mr-spare-note');
-    if (note) note.textContent = 'Type .. and press Enter to open the item list. Reference only — actual items used are recorded at closure.';
     const body = document.getElementById('tblSparesBody');
     if (!body) return;
     body.innerHTML = page.plannedSpares.map(function (row, index) {
@@ -5093,17 +8243,20 @@ function renderPlannedSpares() {
             + '<td class="col-name"><input type="text" class="mr-spare-field mr-spare-name" value="' + esc(row.itemName) + '" placeholder="-- Select Item --" maxlength="120" autocomplete="off"></td>'
             + '<td class="col-qty"><input type="number" class="mr-spare-field mr-spare-qty" inputmode="numeric" min="0" step="1" max="9999999999" autocomplete="off" value="' + esc(row.plannedQty) + '"></td>'
             + '<td class="col-action"><select class="mr-spare-field mr-spare-action">' + spareActionSelectHtml(row.action) + '</select></td>'
-            + '<td class="col-del"><button type="button" class="mr-spare-delete" title="Delete item" aria-label="Delete item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
+            + '<td class="col-del bizsol-action-cell"><button type="button" class="mr-spare-delete" title="Delete item" aria-label="Delete item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
             + '</tr>';
     }).join('');
     document.querySelectorAll('#tblSpares .mr-spare-action').forEach(function (select) {
         select.classList.toggle('is-placeholder', !select.value);
     });
     document.querySelectorAll('#tblSpares .mr-spare-qty').forEach(bindIntegerNumericInput);
+    refreshPlannedSparesColumnResize();
 }
 
 function isBreakdownRequest() {
     const text = (selectedText('ddlRequestType') + ' ' + valueOf('ddlRequestType')).toLowerCase();
+    if (!text.trim()) return false;
+    if (text.indexOf('scheduled') !== -1 || text.indexOf('schedule') !== -1) return false;
     return text.indexOf('breakdown') !== -1;
 }
 
@@ -5147,6 +8300,13 @@ function showPlanSection() {
     }
     if (page.prefillFromSchedule && page.pendingScheduleRow) {
         resolveMaintenanceTypeForRow(page.pendingScheduleRow);
+        return;
+    }
+    if (page.masterCode > 0 && page.maintenanceType && (page.maintenanceType.value || page.maintenanceType.text)) {
+        if (page.pendingPeriodOccurrence) {
+            applyPendingPeriodOccurrence();
+        }
+        showDetailSection();
         return;
     }
     chooseMaintenanceType('', '');
@@ -5357,7 +8517,56 @@ function syncTextDateTimeToNative(text, native) {
     if (dt) native.value = toNativeDateTimeValue(dt);
 }
 
+function clearMrDateTimePair(textId, nativeId) {
+    const text = document.getElementById(textId);
+    const native = document.getElementById(nativeId);
+    if (text) text.value = '';
+    if (native) native.value = '';
+}
+
+function primeDateTimePickerFields(text, native, beforeOpen) {
+    if (typeof beforeOpen === 'function') {
+        beforeOpen(text, native);
+    } else if (native && !String(native.value || '').trim() && text && !String(text.value || '').trim()) {
+        const now = closureActualDateTimeNowRounded();
+        native.value = toNativeDateTimeValue(now);
+        syncNativeDateTimeToText(text, native);
+    }
+    if (!text || !native) return;
+    if (beforeOpen && text.id === 'txtTargetOn') return;
+    const hasText = String(text.value || '').trim();
+    const hasNative = String(native.value || '').trim();
+    if (!hasText && !hasNative) {
+        const now = closureActualDateTimeNowRounded();
+        native.value = toNativeDateTimeValue(now);
+        syncNativeDateTimeToText(text, native);
+        return;
+    }
+    if (hasText) syncTextDateTimeToNative(text, native);
+    else if (hasNative) syncNativeDateTimeToText(text, native);
+}
+
 function openNativeDateTimePicker(native) {
+    if (!native) return;
+    if (typeof native.showPicker === 'function') {
+        try { native.showPicker(); return; } catch (e) { /* fall through */ }
+    }
+    native.focus({ preventScroll: true });
+    native.click();
+}
+
+let mrDateTimePickerOpenLock = 0;
+
+function triggerMrDateTimePickerOpen(text, native, options) {
+    options = options || {};
+    const now = Date.now();
+    if (now - mrDateTimePickerOpenLock < 350) return;
+    mrDateTimePickerOpenLock = now;
+    primeDateTimePickerFields(text, native, options.onBeforeOpenPicker);
+    openNativeDateTimePicker(native);
+}
+
+function openNativeDatePicker(native) {
     if (!native) return;
     if (typeof native.showPicker === 'function') {
         try { native.showPicker(); return; } catch (e) { /* fall through */ }
@@ -5375,19 +8584,49 @@ function bindDateTimeField(textId, nativeId, options) {
     const fullPick = options.fullPick || (wrap && wrap.classList.contains('mr-date-fullpick'));
     if (wrap && !wrap.dataset.mrDateBound) {
         wrap.dataset.mrDateBound = '1';
-        wrap.addEventListener('click', function (event) {
-            if (fullPick) {
-                if (event.target === native) return;
-                event.preventDefault();
-                openNativeDateTimePicker(native);
-                return;
-            }
-            if (event.target === native || event.target === text) return;
-            openNativeDateTimePicker(native);
+        function openFromUserGesture(event) {
+            if (event && event.button != null && event.button !== 0) return;
+            if (event && event.cancelable) event.preventDefault();
+            if (event) event.stopPropagation();
+            triggerMrDateTimePickerOpen(text, native, options);
+        }
+        if (fullPick) {
+            wrap.addEventListener('pointerdown', openFromUserGesture, true);
+            wrap.addEventListener('mousedown', openFromUserGesture, true);
+            native.addEventListener('click', openFromUserGesture);
+            native.addEventListener('focus', function () {
+                triggerMrDateTimePickerOpen(text, native, options);
+            });
+        } else {
+            wrap.addEventListener('click', function (event) {
+                if (event.target === native || event.target === text) return;
+                triggerMrDateTimePickerOpen(text, native, options);
+            });
+        }
+    }
+    const dateCol = wrap && wrap.closest('.mr-datetime-col');
+    if (dateCol && fullPick && !dateCol.dataset.mrDatetimeColBound) {
+        dateCol.dataset.mrDatetimeColBound = '1';
+        dateCol.addEventListener('click', function (event) {
+            if (wrap.contains(event.target)) return;
+            if (!event.target.closest('label')) return;
+            event.preventDefault();
+            triggerMrDateTimePickerOpen(text, native, options);
         });
     }
     if (fullPick && !text.readOnly) {
         text.readOnly = true;
+    }
+    let mrDateHoverTimer = null;
+    function scheduleOpenDateTimePicker() {
+        clearTimeout(mrDateHoverTimer);
+        mrDateHoverTimer = setTimeout(function () {
+            triggerMrDateTimePickerOpen(text, native, options);
+        }, 60);
+    }
+    if (options.openOnMouseEnter && wrap) {
+        wrap.addEventListener('mouseenter', scheduleOpenDateTimePicker);
+        wrap.addEventListener('mouseleave', function () { clearTimeout(mrDateHoverTimer); });
     }
     native.addEventListener('change', function () {
         syncNativeDateTimeToText(text, native);
@@ -5409,6 +8648,7 @@ function bindDateTimeField(textId, nativeId, options) {
     });
     text.addEventListener('focus', function () {
         if (textId === 'txtTargetOn') ensureTargetCompletionDateTime();
+        if (options.openOnFocus) scheduleOpenDateTimePicker();
     });
 }
 
@@ -5616,47 +8856,18 @@ function loadLookups() {
         const people = employeeSelectOptions(list);
         fillSelect('ddlTechnician', people, '— Select technician —');
         fillSelect('ddlSupervisor', people, '— Select supervisor —');
+        if (page.tab === 'costing' && page.loadedMaster) {
+            applyCostingClosureSummaryFromMaster(page.loadedMaster);
+        }
     }).catch(function () {
         fillSelect('ddlTechnician', [], '— No technicians found —');
         fillSelect('ddlSupervisor', [], '— No supervisors found —');
     });
 
-    Promise.all([
-        MaintenanceRequestService.GetItemMasterList().catch(function () { return []; }),
-        ItemMasterService.GetItemMasterListData().catch(function () { return []; }),
-        UOMMasterService.GetUOMMasterList().catch(function () { return []; }),
-        IndentMasterService.GetItemList(0).catch(function () { return []; })
-    ]).then(function (results) {
-        const scheduleItems = asList(results[0]);
-        page.itemMasterStockSource = asList(results[1]);
-        page.items = enrichSpareItemsWithItemMasterUom(scheduleItems, results[1], results[2]);
-        mergeStockQtyMapsFromStockRows(page.itemMasterStockSource);
-        mergeStockQtyMapsFromStockRows(results[3]);
-        rebuildSpareQtyUsedByItemKey();
-        if (page.masterCode > 0) {
-            const firstStore = page.closureItems && page.closureItems[0] ? String(page.closureItems[0].store || '').trim() : '';
-            loadClosureItemStockLookup(page.masterCode, firstStore);
-        }
-        const list = document.getElementById('mrItemList');
-        if (list) {
-            list.innerHTML = page.items.map(function (item) {
-                const name = item.ItemName || item.itemName || item.Desp || '';
-                const code = item.ItemCode || item.itemCode || item['Item Code'] || '';
-                return (code ? '<option value="' + esc(code) + '"></option>' : '')
-                    + (name ? '<option value="' + esc(name) + '"></option>' : '');
-            }).join('');
-        }
-        renderPlannedSpares();
-        rerenderClosureGridsFromRequestDetails();
-        if (page.tab === 'costing') renderCostSheet();
-    }).catch(function () { });
+    loadMaintenanceSpareUomLookup().catch(function () { });
 
     MaintenanceRequestService.GetActionMasterList().then(function (response) {
-        page.actions = asList(response).map(function (item) {
-            const text = item.ActionName || item.Action || item.Desp || item.DESP || item.Name || item.Value || '';
-            const value = item.Code != null ? item.Code : (item.ActionMaster_Code != null ? item.ActionMaster_Code : text);
-            return text ? { value: String(value), text: String(text) } : null;
-        }).filter(Boolean);
+        page.actions = mapMaintenanceActionMasterResponse(response);
         renderPlannedSpares();
         rerenderClosureGridsFromRequestDetails();
     }).catch(function () { });
@@ -5694,7 +8905,71 @@ function loadLookups() {
     });
 }
 
+function resolveMaintenanceScheduleMasterCodeForSave(machineMasterCode) {
+    const machine = parseIntOr0(machineMasterCode);
+    const fromPage = parseIntOr0(page.maintenanceScheduleMasterCode);
+    if (fromPage > 0) return fromPage;
+    const fromPeriod = scheduleMasterCodeFromSelectedPeriodOption();
+    if (fromPeriod > 0) {
+        cacheScheduleMasterForMachine(machine, fromPeriod);
+        return fromPeriod;
+    }
+    const periodTxValue = parseIntOr0(valueOf('ddlPeriod'));
+    if (periodTxValue > 0) {
+        const cached = (page.periodicityOptionsCache || []).find(function (item) {
+            return parseIntOr0(item.value) === periodTxValue;
+        });
+        const fromCache = cached ? parseIntOr0(cached.scheduleMasterCode) : 0;
+        if (fromCache > 0) {
+            cacheScheduleMasterForMachine(machine, fromCache);
+            return fromCache;
+        }
+    }
+    const active = page.activeScheduleRaiseRow || page.pendingScheduleRow;
+    if (active && parseIntOr0(active.scheduleCode) > 0) {
+        return parseIntOr0(active.scheduleCode);
+    }
+    if (machine > 0 && page.scheduleMastersByMachine && page.scheduleMastersByMachine[machine]) {
+        return parseIntOr0(page.scheduleMastersByMachine[machine]);
+    }
+    const rows = (page.upcomingSource || []).concat(page.upcoming || []);
+    const typeCode = parseIntOr0(page.maintenanceType.value);
+    const period = normalizePeriodMatchText(selectedText('ddlPeriod') || valueOf('ddlPeriod'));
+    for (let index = 0; index < rows.length; index++) {
+        const row = rows[index];
+        if (machine > 0 && parseIntOr0(row.machineCode) !== machine) continue;
+        if (typeCode > 0 && parseIntOr0(row.maintenanceTypeCode) !== typeCode) continue;
+        if (period) {
+            const rowPeriod = normalizePeriodMatchText(row.periodOccurrence || row.periodicity);
+            if (rowPeriod && rowPeriod !== period) continue;
+        }
+        const scheduleCode = parseIntOr0(row.scheduleCode);
+        if (scheduleCode > 0) return scheduleCode;
+    }
+    return 0;
+}
+
 function saveRequest(mode) {
+    const isNewRecord = parseIntOr0(page.masterCode) <= 0;
+    if (isNewRecord) {
+        if (!canMrNew()) {
+            mrCheckOptionRight('New', 'Y');
+            return;
+        }
+        if (!page.rights.allowNew) {
+            toastr.warning(MR_TITLE_BRANCH_NEW);
+            return;
+        }
+    } else {
+        if (!canMrEdit()) {
+            mrCheckOptionRight('Edit', 'Y');
+            return;
+        }
+        if (!page.rights.allowEdit) {
+            toastr.warning(MR_TITLE_BRANCH_EDIT);
+            return;
+        }
+    }
     const dateText = valueOf('txtRequestDate');
     const requestType = valueOf('ddlRequestType');
     const machine = valueOf('ddlMachine');
@@ -5702,7 +8977,7 @@ function saveRequest(mode) {
 
     if (!parseRequestDate(dateText)) {
         invalidate('txtRequestDate');
-        toastr.warning('Enter the request date.');
+        toastr.warning('Enter request date and time (dd-mm-yyyy hh:mm).');
         return;
     }
     if (!requestType) {
@@ -5779,20 +9054,26 @@ function saveRequest(mode) {
     }
 
     const masterCode = page.masterCode || 0;
-    const requestDateValue = parseRequestDate(dateText);
+    const scheduleMasterCodeForSave = resolveMaintenanceScheduleMasterCodeForSave(machine);
+    const scheduleTransactionCodeForSave = parseIntOr0(valueOf('ddlPeriod'));
     const payload = {
         code: masterCode,
+        saveMode: mode,
         master: [{
             code: masterCode,
             requestNo: valueOf('txtRequestNo'),
-            requestDate: requestDateValue ? toIso(requestDateValue) : null,
+            requestDate: fieldDateTimeIso('txtRequestDate', 'txtRequestDateNative'),
             requestType: selectedText('ddlRequestType') || requestType,
             machineMaster_Code: parseIntOr0(machine),
+            maintenanceScheduleMaster_Code: scheduleMasterCodeForSave,
+            MaintenanceScheduleMaster_Code: scheduleMasterCodeForSave,
+            maintenanceScheduleTransaction_Code: scheduleTransactionCodeForSave,
+            MaintenanceScheduleTransaction_Code: scheduleTransactionCodeForSave,
             maintenanceTypeMaster_Code: breakdown ? 0 : parseIntOr0(page.maintenanceType.value),
             periodOccurrence: selectedText('ddlPeriod') || valueOf('ddlPeriod'),
             departmentMaster_Code: parseIntOr0(valueOf('ddlDetailDepartment')),
-            failureCategory: selectedText('ddlFailureCategory'),
-            breakdownOccurredDate: fieldDateTimeIso('txtBreakdownAt', 'txtBreakdownAtNative'),
+            failureCategory: breakdown ? selectedText('ddlFailureCategory') : '',
+            breakdownOccurredDate: breakdown ? fieldDateTimeIso('txtBreakdownAt', 'txtBreakdownAtNative') : null,
             productionLineStopped: selectedText('ddlLineStopped'),
             severity: selectedText('ddlSeverity'),
             immediateTemporaryAction: valueOf('txtImmediateAction').trim(),
@@ -5831,6 +9112,7 @@ function saveRequest(mode) {
     page.request = payload;
     setStatus(mode === 'Submit' ? 'SUBMITTED' : 'DRAFT');
 
+    mrShowLoader();
     MaintenanceRequestService.SaveMaintenanceRequest(payload).then(function (response) {
         const row = Array.isArray(response) ? (response[0] || {}) : (response || {});
         const status = String(row.Status || row.status || '').trim().toUpperCase();
@@ -5840,23 +9122,27 @@ function saveRequest(mode) {
             if (savedCode > 0) page.masterCode = savedCode;
             const number = readRequestNo(row) || valueOf('txtRequestNo');
             if (number) setRequestNo(number);
-            loadOpenRequests();
-            if (mode === 'Submit') {
-                setSelectFieldValue('ddlClosureStatus', 'Pending');
-                markRaisedFromSubmittedRequest();
-                applyRaisedFlagsToScheduleRows(page.upcomingSource);
-                applyRaisedFlagsToScheduleRows(page.upcoming);
-                resetMaintenanceRequestForm({ fetchNextNo: true });
-                showTab('schedule');
-                renderSchedule();
-            }
-            toastr.success(msg || (mode === 'Submit' ? 'Request submitted.' : 'Draft saved.'));
-            return;
+            purgeStaleReportCostCacheForRequest(savedCode, number);
+            invalidateMaintenanceReportClientCache();
+            const savedMachine = parseIntOr0(machine);
+            const successMsg = msg || (mode === 'Submit' ? 'Request submitted.' : 'Draft saved.');
+            toastr.success(successMsg);
+            saveMaintenancePageState();
+            return refreshMaintenanceQueuesFromServer({ silent: true }).then(function () {
+                return ensureUpcomingScheduleLoadedForSync(savedMachine);
+            }).then(function () {
+                syncUpcomingScheduleWithOpenRequest(savedCode, number);
+            }).then(function () {
+                resetMaintenanceRequestForm({ fetchNextNo: false });
+                showTab('open', { forceRefresh: true });
+            });
         }
         toastr.error(msg || 'Failed to save maintenance request.');
     }).catch(function (err) {
         toastr.error('Error saving maintenance request.');
         if (err) console.error(err);
+    }).finally(function () {
+        mrHideLoader();
     });
 }
 
@@ -5917,6 +9203,144 @@ function selectOptionByValue(selectId, value) {
     else markPlaceholder(select);
 }
 
+function hydrateRequestPanelFromDetail(detail) {
+    const normalized = normalizeMaintenanceRequestDetail(detail);
+    if (!normalized.master.length) return false;
+    const master = normalized.master[0];
+
+    page.masterCode = parseIntOr0(scheduleField(master, ['Code', 'code']));
+    page.loadedMaster = master;
+
+    const requestNo = scheduleField(master, ['RequestNo', 'requestNo']);
+    if (requestNo) setRequestNo(requestNo);
+
+    setDateTimeFieldsFromAny('txtRequestDate', 'txtRequestDateNative',
+        scheduleField(master, ['RequestDate', 'requestDate']));
+
+    setSelectFieldValue('ddlRequestType', scheduleField(master, ['RequestType', 'requestType']));
+
+    const machineCode = parseIntOr0(scheduleField(master, ['MachineMaster_Code', 'machineMaster_Code']));
+    if (machineCode) {
+        selectOptionByValue('ddlMachine', machineCode);
+    }
+    showMachineSection();
+
+    const typeCode = parseIntOr0(scheduleField(master, ['MaintenanceTypeMaster_Code', 'maintenanceTypeMaster_Code']));
+    const typeName = String(scheduleField(master, [
+        'MaintenanceTypeName', 'maintenanceTypeName', 'Plan', 'plan'
+    ]) || '').trim();
+    let typeBtn = typeCode
+        ? document.querySelector('#mrPlanTypes .mr-type-btn[data-value="' + String(typeCode) + '"]')
+        : null;
+    if (!typeBtn && typeName) {
+        typeBtn = Array.from(document.querySelectorAll('#mrPlanTypes .mr-type-btn')).find(function (button) {
+            return button.textContent.trim().toLowerCase() === typeName.toLowerCase();
+        });
+    }
+    chooseMaintenanceType(
+        typeBtn ? typeBtn.dataset.value : (typeCode ? String(typeCode) : ''),
+        typeBtn ? typeBtn.textContent.trim() : typeName
+    );
+
+    page.pendingPeriodOccurrence = String(scheduleField(master, ['PeriodOccurrence', 'periodOccurrence']) || '').trim();
+
+    applyPriorityFromSchedule(scheduleField(master, ['Priority', 'priority']));
+
+    setSelectFieldValue('ddlDetailDepartment', scheduleField(master, ['DepartmentMaster_Code', 'departmentMaster_Code']));
+    setSelectFieldValue('ddlFailureCategory', scheduleField(master, ['FailureCategory', 'failureCategory']));
+    setDateTimeFieldsFromAny('txtBreakdownAt', 'txtBreakdownAtNative',
+        scheduleField(master, ['BreakdownOccurredDate', 'breakdownOccurredDate']));
+    setSelectFieldValue('ddlLineStopped', scheduleField(master, ['ProductionLineStopped', 'productionLineStopped']));
+    setSelectFieldValue('ddlSeverity', scheduleField(master, ['Severity', 'severity']));
+
+    const immediate = document.getElementById('txtImmediateAction');
+    if (immediate) {
+        immediate.value = String(scheduleField(master, ['ImmediateTemporaryAction', 'immediateTemporaryAction']) || '');
+    }
+    const impact = document.getElementById('txtOperationalImpact');
+    if (impact) {
+        impact.value = String(scheduleField(master, ['OperationalImpact', 'operationalImpact']) || '');
+    }
+
+    setDateTimeFieldsFromAny('txtNotedOn', 'txtNotedOnNative', scheduleField(master, ['Breakdown', 'breakdown']));
+    setSelectFieldValue('ddlMachineStatus', scheduleField(master, ['MachineStatus', 'machineStatus']));
+
+    const downtime = document.getElementById('txtDowntime');
+    if (downtime) {
+        const hours = parseIntOr0(scheduleField(master, ['EsMachineStatusDowntime', 'esMachineStatusDowntime']));
+        downtime.value = hours > 0 ? String(hours) : '';
+    }
+
+    const problem = document.getElementById('txtProblem');
+    if (problem) {
+        problem.value = String(scheduleField(master, ['ProblemSymptom', 'problemSymptom']) || '');
+    }
+
+    selectOptionByValue('ddlAssignTo', scheduleField(master, ['AssignTo', 'assignTo']));
+    const team = document.getElementById('txtMaintenanceTeam');
+    if (team) {
+        team.value = String(scheduleField(master, ['MaintenanceTeam', 'maintenanceTeam']) || '');
+    }
+
+    setDateTimeFieldsFromAny('txtTargetOn', 'txtTargetOnNative',
+        scheduleField(master, ['TargetCompletion', 'targetCompletion']));
+    const assignDown = document.getElementById('txtAssignDowntime');
+    if (assignDown) {
+        const targetDown = parseIntOr0(scheduleField(master, ['EsTargetDowntime', 'esTargetDowntime']));
+        assignDown.value = targetDown > 0 ? String(targetDown) : '';
+    }
+
+    page.checklist = [];
+    (normalized.checkLists || []).forEach(function (item) {
+        const code = parseIntOr0(scheduleField(item, [
+            'MaintenanceCheckListMaster_Code', 'maintenanceCheckListMaster_Code', 'Code', 'code'
+        ]));
+        if (code) addChecklistItem(String(code), checklistLabelForCode(code));
+    });
+    renderChecklist();
+
+    const spareRows = (normalized.itemLists || []).filter(function (item) {
+        return parseIntOr0(scheduleField(item, ['QtyUsed', 'qtyUsed'])) <= 0;
+    });
+    page.plannedSpares = spareRows.map(function (item) {
+        const key = parseIntOr0(scheduleField(item, ['ItemMaster_Code', 'itemMaster_Code']));
+        return {
+            itemKey: key ? String(key) : '',
+            itemCode: scheduleField(item, ['ItemCode', 'itemCode']) || '',
+            itemName: scheduleField(item, ['ItemName', 'itemName', 'Desp']) || '',
+            plannedQty: String(parseIntOr0(scheduleField(item, ['Qty', 'qty'])) || ''),
+            action: scheduleField(item, ['Action', 'action']) || ''
+        };
+    }).filter(function (spare) { return spare.itemKey || spare.itemCode || spare.plannedQty; });
+    if (!page.plannedSpares.length) {
+        page.plannedSpares = [{ itemKey: '', itemCode: '', itemName: '', plannedQty: '', action: '' }];
+    }
+    renderPlannedSpares();
+
+    const machineSection = document.getElementById('mrSectionMachine');
+    if (machineSection && machineCode) machineSection.classList.add('is-open');
+    const planSection = document.getElementById('mrSectionPlan');
+    if (planSection && (typeCode || typeName)) planSection.classList.add('is-open');
+    if (page.pendingPeriodOccurrence) {
+        const detailsSection = document.getElementById('mrSectionDetails');
+        if (detailsSection) detailsSection.classList.add('is-open');
+    }
+    const breakdownSection = document.getElementById('mrSectionBreakdown');
+    if (breakdownSection && isBreakdownRequest()) breakdownSection.classList.add('is-open');
+
+    setStatus('SUBMITTED');
+    applyMachineLocation();
+    applyLoggedInReportedBy();
+    document.querySelectorAll('#panelRequest select.mr-control').forEach(function (select) {
+        markPlaceholder(select);
+    });
+    showPlanSection();
+    if (!valueOf('ddlPeriod') && page.pendingPeriodOccurrence) {
+        applyPendingPeriodOccurrence();
+    }
+    return true;
+}
+
 function applyClosureFieldsFromMaster(master) {
     if (!master) return;
     const closureStatusValue = scheduleField(master, ['ClosureStatus', 'closureStatus']);
@@ -5956,16 +9380,40 @@ function applyClosureFieldsFromMaster(master) {
     ]));
 }
 
+function findItemMasterByCode(itemMasterCode) {
+    const code = parseIntOr0(itemMasterCode);
+    if (!code) return null;
+    const pools = [page.items, page.itemMasterStockSource, page.mrItemObjectListRows];
+    for (let p = 0; p < pools.length; p++) {
+        const pool = pools[p] || [];
+        for (let i = 0; i < pool.length; i++) {
+            const row = pool[i];
+            if (resolveItemMasterCode(row) === code
+                || parseIntOr0(scheduleField(row, ['Code', 'code'])) === code
+                || parseIntOr0(scheduleField(row, ['ItemMaster_Code', 'itemMaster_Code'])) === code) {
+                return row;
+            }
+        }
+    }
+    return null;
+}
+
+function savedItemCodeAndName(item) {
+    const enriched = enrichSavedItemRowFromItemMaster(item);
+    const code = scheduleField(enriched, ['ItemCode', 'itemCode', 'Item_Code', 'Item Code'])
+        || spareCode(enriched) || '';
+    const name = scheduleField(enriched, ['ItemName', 'itemName', 'Desp', 'PartName', 'partName'])
+        || itemListDisplayName(enriched) || spareName(enriched) || '';
+    return {
+        code: String(code || '').trim(),
+        name: String(name || '').trim()
+    };
+}
+
 function enrichSavedItemRowFromItemMaster(item) {
     if (!item || typeof item !== 'object') return item;
     const itemMasterCode = parseIntOr0(scheduleField(item, ['ItemMaster_Code', 'itemMaster_Code']));
-    let master = null;
-    if (itemMasterCode > 0) {
-        master = (page.items || []).find(function (row) {
-            return resolveItemMasterCode(row) === itemMasterCode
-                || parseIntOr0(scheduleField(row, ['Code', 'code'])) === itemMasterCode;
-        }) || null;
-    }
+    const master = itemMasterCode > 0 ? findItemMasterByCode(itemMasterCode) : null;
     if (!master) return item;
     const out = Object.assign({}, item);
     if (!String(scheduleField(out, ['ItemCode', 'itemCode']) || '').trim()) {
@@ -5993,8 +9441,58 @@ function itemListActionRaw(item) {
     if (!item || typeof item !== 'object') return '';
     return scheduleField(item, [
         'Action', 'action', 'ActionName', 'actionName',
+        'ActionMaster_Code', 'actionMaster_Code', 'ActionMasterCode', 'actionMasterCode',
         'ActionMasterName', 'actionMasterName', 'ActionDesp', 'actionDesp'
     ]);
+}
+
+function mapMaintenanceActionMasterResponse(response) {
+    return asList(response).map(function (item) {
+        const text = item.ActionName || item.Action || item.Desp || item.DESP || item.Name || item.Value || '';
+        const value = item.Code != null ? item.Code : (item.ActionMaster_Code != null ? item.ActionMaster_Code : text);
+        return text ? { value: String(value), text: String(text) } : null;
+    }).filter(Boolean);
+}
+
+function ensureMaintenanceActionMasterLoaded() {
+    if (page.actions && page.actions.length) return Promise.resolve(page.actions);
+    return MaintenanceRequestService.GetActionMasterList().then(function (response) {
+        page.actions = mapMaintenanceActionMasterResponse(response);
+        renderPlannedSpares();
+        return page.actions;
+    }).catch(function () {
+        page.actions = page.actions || [];
+        return page.actions;
+    });
+}
+
+function enrichClosureGridRowsFromItemMaster() {
+    (page.closureItems || []).forEach(function (row) {
+        const masterCode = parseIntOr0(row.itemKey);
+        if (!masterCode) return;
+        const master = findItemMasterByCode(masterCode);
+        if (!master) return;
+        if (!String(row.itemCode || '').trim()) row.itemCode = spareCode(master) || '';
+        if (!String(row.itemName || '').trim()) row.itemName = spareName(master) || '';
+        const unitLabel = spareUnitLabel(master);
+        if (unitLabel && (!String(row.unit || '').trim() || row.unit === 'Nos')) row.unit = unitLabel;
+    });
+    (page.sentOutItems || []).forEach(enrichSentOutRowFromItemMaster);
+}
+
+function finishClosureGridsAfterItemMasterLoad() {
+    return loadMaintenanceRequestItemMasterPickList().then(function () {
+        enrichClosureGridRowsFromItemMaster();
+        renderClosureItems();
+        renderSentOutItems();
+        if (page.masterCode > 0) {
+            const store = page.closureItems && page.closureItems[0] ? String(page.closureItems[0].store || '').trim() : '';
+            loadClosureItemStockLookup(page.masterCode, store);
+        }
+    }).catch(function () {
+        renderClosureItems();
+        renderSentOutItems();
+    });
 }
 
 function actionLabelToKind(label) {
@@ -6062,9 +9560,7 @@ function enrichSentOutRowFromItemMaster(row) {
     if (!row) return row;
     const key = parseIntOr0(row.itemKey);
     if (key > 0) {
-        const master = (page.items || []).find(function (item) {
-            return resolveItemMasterCode(item) === key || parseIntOr0(scheduleField(item, ['Code', 'code'])) === key;
-        });
+        const master = findItemMasterByCode(key);
         if (master) {
             if (!String(row.itemCode || '').trim()) row.itemCode = spareCode(master) || '';
             if (!String(row.partName || '').trim()) row.partName = spareName(master) || row.itemCode || '';
@@ -6156,14 +9652,16 @@ function rerenderClosureGridsFromRequestDetails() {
 }
 
 function closureConsumedRowFromItemListItem(item, detailCode, itemMasterCode, qtyUsed, qty) {
+    const labels = savedItemCodeAndName(item);
+    const usedQty = qtyUsed > 0 ? qtyUsed : qty;
     return {
         detailCode: detailCode,
         itemKey: itemMasterCode ? String(itemMasterCode) : '',
-        itemCode: String(scheduleField(item, ['ItemCode', 'itemCode']) || ''),
-        itemName: String(scheduleField(item, ['ItemName', 'itemName']) || ''),
+        itemCode: labels.code,
+        itemName: labels.name,
         store: String(scheduleField(item, ['GodownMaster_Code', 'godownMaster_Code', 'Store']) || ''),
         stockOnHand: String(scheduleField(item, ['StockOnHand', 'stockOnHand']) || ''),
-        qtyUsed: qtyUsed > 0 ? String(qtyUsed) : '',
+        qtyUsed: usedQty > 0 ? String(usedQty) : '',
         plannedQty: qty > 0 ? String(qty) : '',
         unit: String(scheduleField(item, ['Unit', 'unit']) || 'Nos'),
         action: String(itemListActionRaw(item) || '')
@@ -6178,7 +9676,7 @@ function sentOutRowFromItemListItem(item, detailCode, itemMasterCode) {
     const serialTag = String(scheduleField(item, ['SeriaTagNo', 'seriaTagNo']) || '').trim();
     const name = itemListDisplayName(item);
     const code = String(scheduleField(item, ['ItemCode', 'itemCode']) || spareCode(item) || '');
-    return enrichSentOutRowFromItemMaster({
+    const row = enrichSentOutRowFromItemMaster({
         detailCode: detailCode,
         itemKey: itemMasterCode ? String(itemMasterCode) : '',
         itemCode: code,
@@ -6194,6 +9692,7 @@ function sentOutRowFromItemListItem(item, detailCode, itemMasterCode) {
         returnable: String(scheduleField(item, ['Returnable', 'returnable']) || 'Yes'),
         action: String(itemListActionRaw(item) || '')
     });
+    return ensureSentOutRowDefaultDates(row);
 }
 
 function mapItemListRowFromApi(item, masterCode) {
@@ -6247,29 +9746,24 @@ function hydrateClosureGridsFromItems(items) {
             return;
         }
 
-        if (qtyUsed > 0 || (itemMasterCode && String(scheduleField(item, ['GodownMaster_Code', 'godownMaster_Code']) || '').trim())) {
-            consumed.push(closureConsumedRowFromItemListItem(item, detailCode, itemMasterCode, qtyUsed, qty));
-            return;
-        }
-        if (itemMasterCode || qty > 0) {
+        if (itemMasterCode > 0 || qty > 0 || qtyUsed > 0) {
+            const kindRetry = maintenanceItemActionKind(actionRaw);
+            if (kindRetry === 'repairable') {
+                sentOut.push(sentOutRowFromItemListItem(item, detailCode, itemMasterCode));
+                return;
+            }
             persisted.push(item);
             consumed.push(closureConsumedRowFromItemListItem(item, detailCode, itemMasterCode, qtyUsed, qty));
         }
     });
     consumed = splitRepairableRowsFromConsumed(consumed, sentOut);
-    sentOut.forEach(enrichSentOutRowFromItemMaster);
     page.persistedItemLists = persisted;
     page.closureItems = consumed.length ? consumed : [blankClosureItem()];
     page.sentOutItems = sentOut.length ? sentOut : [blankSentOutItem()];
     page.costItemsMasterCode = 0;
     page.costItems = [];
-    renderClosureItems();
-    renderSentOutItems();
     if (page.tab === 'costing') renderCostSheet();
-    if (page.masterCode > 0) {
-        const store = page.closureItems && page.closureItems[0] ? String(page.closureItems[0].store || '').trim() : '';
-        loadClosureItemStockLookup(page.masterCode, store);
-    }
+    return finishClosureGridsAfterItemMasterLoad();
 }
 
 function applyMaintenanceRequestDetail(detail) {
@@ -6287,7 +9781,12 @@ function applyMaintenanceRequestDetail(detail) {
     applyClosureFieldsFromMaster(master);
     page.closureCheckLists = normalized.checkLists;
     page.loadedCosting = normalized.costing && normalized.costing.length ? normalized.costing[0] : null;
-    if (normalized.itemLists.length) hydrateClosureGridsFromItems(normalized.itemLists);
+    if (normalized.itemLists.length) {
+        return hydrateClosureGridsFromItems(normalized.itemLists);
+    }
+    if (page.tab === 'closure' && page.masterCode > 0) {
+        return finishClosureGridsAfterItemMasterLoad();
+    }
     if (page.tab === 'costing' && page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
 }
 
@@ -6467,6 +9966,18 @@ function buildClosureSavePayload(mode) {
 }
 
 function saveClosure(mode) {
+    if (!canMrAccessWorkflowTabs()) {
+        mrGuardWorkflowTabAccess('closure');
+        return;
+    }
+    if (!canMrEdit()) {
+        mrCheckOptionRight('Edit', 'Y');
+        return;
+    }
+    if (!page.rights.allowEdit) {
+        toastr.warning(MR_TITLE_BRANCH_EDIT);
+        return;
+    }
     if (page.closureViewOnly) {
         toastr.info('This closure is read-only. Open from Open Requests \u2192 Close \u2192 to edit.');
         return;
@@ -6493,25 +10004,54 @@ function saveClosure(mode) {
     page.request = payload;
     if (mode === 'Close') setStatus('CLOSED');
 
+    mrShowLoader();
     MaintenanceRequestService.SaveMaintenanceClosure(payload).then(function (response) {
         const row = Array.isArray(response) ? (response[0] || {}) : (response || {});
         const status = String(row.Status || row.status || '').trim().toUpperCase();
         const msg = serverMessage(row, '');
         if (status === 'Y') {
             const savedCode = parseIntOr0(row.Code != null ? row.Code : (row.code != null ? row.code : row.CodeOutput));
+            const closedCode = savedCode
+                || parseIntOr0(page.masterCode)
+                || parseIntOr0(payload.master && payload.master[0] && payload.master[0].code);
+            const returnTab = String(page.closureReturnTab || '').trim();
+            if (returnTab) {
+                markOpenRequestCompletedInQueue(closedCode, requestNo);
+                resetClosureLocatePage();
+                copyRequestLink();
+                toastr.success(msg || (mode === 'Close' ? 'Closure updated.' : 'Closure saved.'));
+                returnToMaintenanceTabAfterCostingSave(returnTab, closedCode);
+                return;
+            }
             if (mode === 'Close') {
                 copyRequestLink();
                 resetClosureLocatePage();
-                showTab('open');
-                loadOpenRequests();
-                toastr.success(msg || 'Closure recorded.');
-                const openPanel = document.getElementById('panelOpen');
-                if (openPanel) {
-                    window.requestAnimationFrame(function () {
-                        openPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (page.loadedMaster && payload.master && payload.master[0]) {
+                    page.loadedMaster = Object.assign({}, page.loadedMaster, payload.master[0], {
+                        ClosureStatus: 'Completed',
+                        closureStatus: 'Completed'
                     });
                 }
-                return;
+                markOpenRequestCompletedInQueue(closedCode, requestNo);
+                toastr.success(msg || 'Closure recorded.');
+                page.tab = 'open';
+                showTab('open', { skipScheduleLocate: true });
+                return refreshMaintenanceQueuesFromServer({ silent: true }).then(function () {
+                    markOpenRequestCompletedInQueue(closedCode, requestNo);
+                    page.scheduleFilterCount = -1;
+                    return locateUpcomingSchedule(undefined, { force: true, silent: true, tabSwitch: true });
+                }).then(function () {
+                    syncUpcomingScheduleAfterClosureSave(closedCode, requestNo);
+                    renderSchedule();
+                    renderOpenRequests();
+                    saveMaintenancePageState();
+                    const openPanel = document.getElementById('panelOpen');
+                    if (openPanel) {
+                        window.requestAnimationFrame(function () {
+                            openPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        });
+                    }
+                });
             }
             if (savedCode > 0) page.masterCode = savedCode;
             if (payload.master && payload.master[0]) page.loadedMaster = payload.master[0];
@@ -6524,7 +10064,54 @@ function saveClosure(mode) {
     }).catch(function (err) {
         toastr.error('Error saving closure.');
         if (err) console.error(err);
+    }).finally(function () {
+        mrHideLoader();
     });
+}
+
+function returnToMaintenanceTabAfterCostingSave(returnTab, highlightCode) {
+    const tab = String(returnTab || page.costingReturnTab || page.closureReturnTab || 'closedClosure').trim() || 'closedClosure';
+    const code = parseIntOr0(highlightCode);
+    page.costingReturnTab = '';
+    page.closureReturnTab = '';
+    page.costing = null;
+    page.loadedCosting = null;
+    page.masterCode = 0;
+    page.loadedMaster = null;
+    page.costItems = [];
+    page.costItemsMasterCode = 0;
+    page.closureAccessGranted = false;
+    page.closureReferenceLocked = false;
+    page.tab = tab;
+    showTab(tab, { skipScheduleLocate: true, forceRefresh: true });
+    const panelId = tab === 'closedCosting' ? 'panelClosedCosting' : 'panelClosedClosure';
+    if (document.getElementById(panelId)) {
+        scrollMaintenancePanelIntoView(panelId);
+    }
+    if (typeof scrollMaintenanceActiveTabIntoView === 'function') {
+        window.requestAnimationFrame(scrollMaintenanceActiveTabIntoView);
+    }
+    if (code > 0 && tab === 'closedClosure') page.pendingClosedHighlightCode = code;
+    if (code > 0 && tab === 'closedCosting') page.pendingClosedCostHighlightCode = code;
+    loadOpenRequests(true, { silent: true });
+    const finishHighlight = function () {
+        if (tab === 'closedClosure' && page.pendingClosedHighlightCode > 0) {
+            const highlight = page.pendingClosedHighlightCode;
+            page.pendingClosedHighlightCode = 0;
+            window.setTimeout(function () { highlightClosedClosureRow(highlight); }, 250);
+        }
+        if (tab === 'closedCosting' && page.pendingClosedCostHighlightCode > 0) {
+            const highlight = page.pendingClosedCostHighlightCode;
+            page.pendingClosedCostHighlightCode = 0;
+            window.setTimeout(function () { highlightClosedCostingRow(highlight); }, 250);
+        }
+        saveMaintenancePageState();
+    };
+    if (tab === 'closedClosure' || tab === 'closedCosting') {
+        refreshClosedClosureQueuesFromServer({ silent: false }).then(finishHighlight);
+    } else {
+        finishHighlight();
+    }
 }
 
 function refreshMaintenancePageAfterCostPost(successMessage, totals, masterCode, requestNo) {
@@ -6533,26 +10120,35 @@ function refreshMaintenancePageAfterCostPost(successMessage, totals, masterCode,
     const reqNo = String(requestNo || '').trim()
         || valueOf('txtCostRequestNo').trim()
         || valueOf('txtClosureRequestNo').trim();
+    const returnTab = String(page.costingReturnTab || 'closedClosure').trim() || 'closedClosure';
     rememberPostedCostForReport(code, reqNo, totals || paintTotal());
-    page.costing = null;
-    page.closureAccessGranted = false;
-    page.closureReferenceLocked = false;
-    try {
-        sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify({
-            tab: 'report',
-            masterCode: code,
-            requestNo: reqNo,
-            afterCostPost: true,
-            closureReferenceLocked: false,
-            closureAccessGranted: false
-        }));
-    } catch (error) { /* ignore quota / privacy */ }
-    toastr.success(successMessage || 'Cost posted to ledger. Opening Reports.');
-    showTab('report');
-    loadReport();
-    loadOpenRequests(true);
-    loadClosedClosureRequests(true);
-    loadClosedCostingRequests(true);
+    if (mrIsFinancePage()) {
+        const backToMain = returnTab === 'closedClosure' || returnTab === 'closedCosting';
+        try {
+            sessionStorage.setItem(MR_PAGE_STATE_STORAGE, JSON.stringify(backToMain ? {
+                tab: returnTab,
+                masterCode: 0,
+                requestNo: reqNo,
+                afterCostPost: true,
+                highlightClosedCode: code,
+                costingReturnTab: ''
+            } : {
+                tab: 'report',
+                masterCode: 0,
+                requestNo: reqNo,
+                afterCostPost: true
+            }));
+        } catch (error) { /* ignore */ }
+        toastr.success(successMessage || 'Cost posted to ledger.');
+        window.setTimeout(function () {
+            window.location.href = backToMain ? mrMainMaintenancePagePath() : mrFinanceReportPagePath();
+        }, 400);
+        return;
+    }
+    toastr.success(successMessage || 'Cost posted to ledger.');
+    page.pendingClosedHighlightCode = 0;
+    page.pendingClosedCostHighlightCode = 0;
+    returnToMaintenanceTabAfterCostingSave(returnTab, 0);
 }
 
 function buildCostingItemListRows(masterCode) {
@@ -6757,7 +10353,7 @@ function buildCostingSavePayload(mode, totals) {
         saveMode: mode,
         itemLists: buildCostingItemListRows(masterCode),
         costing: [{
-            code: 0,
+            code: parseIntOr0(scheduleField(page.loadedCosting || {}, ['Code', 'code'])),
             maintenanceRequestMaster_Code: masterCode,
             costCentre: valueOf('ddlCostCentre') || selectedText('ddlCostCentre'),
             manHours: parseIntOr0(valueOf('txtCostManHours')),
@@ -6777,6 +10373,12 @@ function buildCostingSavePayload(mode, totals) {
 }
 
 function saveCosting(mode) {
+    if (!mrCanSaveCosting()) {
+        if (!canMrEdit()) mrCheckOptionRight('Edit', 'Y');
+        else if (!page.rights.allowEdit) toastr.warning(MR_TITLE_BRANCH_EDIT);
+        else mrGuardWorkflowTabAccess('costing');
+        return;
+    }
     copyRequestLink();
     const totals = paintTotal();
     const approvedBy = costingApprovedByValue();
@@ -6804,6 +10406,7 @@ function saveCosting(mode) {
     }
     const payload = buildCostingSavePayload(mode, totals);
     page.costing = Object.assign({
+        MasterCode: page.masterCode,
         RequestNo: requestNo,
         MachineName: valueOf('txtCostMachine'),
         ClosedBy: valueOf('txtCostClosedBy'),
@@ -6824,12 +10427,22 @@ function saveCosting(mode) {
     }, payload);
     if (mode === 'Post') setStatus('COSTED');
 
+    const btnPostCost = document.getElementById('btnPostCost');
+    const btnCostDraft = document.getElementById('btnCostDraft');
+    if (page.costingSaveBusy) return;
+    page.costingSaveBusy = true;
+    if (mode === 'Post' && btnPostCost) btnPostCost.disabled = true;
+    if (btnCostDraft) btnCostDraft.disabled = true;
+    mrShowLoader();
+
     MaintenanceRequestService.SaveMaintenanceCosting(payload).then(function (response) {
         const list = listFromApiResponse(response);
         const row = list.length ? list[0] : (Array.isArray(response) ? (response[0] || {}) : (response || {}));
         const status = String(row.Status || row.status || '').trim().toUpperCase();
         const msg = serverMessage(row, mode === 'Post' ? 'Cost posted to ledger.' : 'Costing draft saved.');
-        if (status && status !== 'Y') {
+        const postedMasterCode = page.masterCode || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
+        const savedCode = parseIntOr0(row.Code != null ? row.Code : (row.code != null ? row.code : postedMasterCode));
+        if (status && status !== 'Y' && status !== 'SUCCESS' && status !== 'COSTED' && status !== 'DRAFT') {
             const hint = /MaintenanceRequestCosting/i.test(msg)
                 ? ' Run USP_WebAPI_MaintenanceRequest.sql (full file) and restart API. Check TVP_Contract.sql.'
                 : '';
@@ -6838,13 +10451,48 @@ function saveCosting(mode) {
         }
         if (mode === 'Post') {
             const postedTotals = paintTotal();
-            const postedMasterCode = page.masterCode || parseIntOr0(scheduleField(page.loadedMaster || {}, ['Code', 'code']));
             const postedRequestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
-            refreshMaintenancePageAfterCostPost(msg, postedTotals, postedMasterCode, postedRequestNo);
+            refreshMaintenancePageAfterCostPost(msg, postedTotals, savedCode || postedMasterCode, postedRequestNo);
             return;
         }
-        saveMaintenancePageState();
+        const draftCode = savedCode || postedMasterCode;
+        const draftRequestNo = valueOf('txtCostRequestNo').trim() || valueOf('txtClosureRequestNo').trim();
+        rememberCostingFormCache(draftCode, draftRequestNo, totals, {
+            costingStatus: 'DRAFT',
+            costingCode: parseIntOr0(scheduleField(page.loadedCosting || {}, ['Code', 'code']))
+        });
+        page.loadedCosting = Object.assign({}, page.loadedCosting || {}, payload.costing[0] || {});
+        page.costing = Object.assign({}, page.costing || {}, {
+            RequestNo: draftRequestNo,
+            LabourRate: valueOf('txtLabourRate'),
+            ManHours: valueOf('txtCostManHours'),
+            ApprovedBy: approvedBy,
+            EmployeeMaster_Code: approvedByCode,
+            CostCentre: payload.costing[0].costCentre,
+            GlAccount: payload.costing[0].glAccount,
+            VendorCost: totals.vendor,
+            OtherCost: totals.other,
+            PartsCost: totals.parts,
+            LabourCost: totals.labour,
+            TotalCost: totals.total,
+            Items: readCostItems(),
+            Status: 'DRAFT',
+            SaveMode: 'Draft'
+        });
         toastr.success(msg);
+        if (page.costingReturnTab) {
+            returnToMaintenanceTabAfterCostingSave(page.costingReturnTab, draftCode || postedMasterCode);
+            return;
+        }
+        page.pendingClosedHighlightCode = draftCode > 0 ? draftCode : 0;
+        refreshClosedClosureQueuesFromServer({ silent: true }).then(function () {
+            if (page.pendingClosedHighlightCode > 0) {
+                const highlight = page.pendingClosedHighlightCode;
+                page.pendingClosedHighlightCode = 0;
+                window.setTimeout(function () { highlightClosedClosureRow(highlight); }, 200);
+            }
+        });
+        saveMaintenancePageState();
     }).catch(function (err) {
         let detail = '';
         if (err && err.xhr && err.xhr.responseText) {
@@ -6858,6 +10506,11 @@ function saveCosting(mode) {
         if (!detail && err && err.message) detail = String(err.message);
         toastr.error(detail || (mode === 'Post' ? 'Error posting cost to ledger.' : 'Error saving costing draft.'));
         if (err) console.error(err);
+    }).finally(function () {
+        page.costingSaveBusy = false;
+        mrHideLoader();
+        if (btnPostCost) btnPostCost.disabled = false;
+        if (btnCostDraft) btnCostDraft.disabled = false;
     });
 }
 
@@ -6891,24 +10544,176 @@ function writeReportCostCache(cache) {
     } catch (error) { /* ignore */ }
 }
 
-function rememberPostedCostForReport(masterCode, requestNo, totals) {
+function rememberCostingFormCache(masterCode, requestNo, totals, options) {
+    options = options || {};
     const cache = readReportCostCache();
     const vendor = num(totals && totals.vendor);
     const misc = num(totals && totals.other);
+    const code = parseIntOr0(masterCode);
     const entry = {
+        masterCode: code,
         parts: num(totals && totals.parts),
         labour: num(totals && totals.labour),
         vendor: vendor,
         misc: misc,
         other: vendor + misc,
         total: num(totals && totals.total),
-        costingStatus: 'COSTED'
+        manHours: valueOf('txtCostManHours'),
+        labourRate: valueOf('txtLabourRate'),
+        costCentre: valueOf('ddlCostCentre') || selectedText('ddlCostCentre'),
+        glAccount: costingGlAccountValue(),
+        approvedByCode: costingApprovedByEmployeeCode(),
+        approvedBy: costingApprovedByValue(),
+        items: readCostItems(),
+        costingStatus: String(options.costingStatus || 'DRAFT').toUpperCase(),
+        costingCode: parseIntOr0(options.costingCode)
     };
     const reqKey = String(requestNo || '').trim().toUpperCase();
-    const code = parseIntOr0(masterCode);
     if (reqKey) cache[reqKey] = entry;
     if (code > 0) cache['c:' + code] = entry;
     writeReportCostCache(cache);
+}
+
+function applyCostingItemRatesFromCacheItems(items) {
+    if (!Array.isArray(items) || !(page.costItems || []).length) return;
+    page.costItems.forEach(function (row) {
+        const saved = items.find(function (it) {
+            const c = String(it.ItemCode || '').trim().toLowerCase();
+            const n = String(it.ItemName || '').trim().toLowerCase();
+            const rc = String(row.itemCode || '').trim().toLowerCase();
+            const rn = String(row.itemName || '').trim().toLowerCase();
+            return (c && rc && c === rc) || (n && rn && n === rn);
+        });
+        if (!saved) return;
+        const cachedRate = costRateFromPersisted(saved.Rate);
+        if (!cachedRate) return;
+        if (!String(row.rate || '').trim()) row.rate = cachedRate;
+    });
+}
+
+function applyCostingFormCache(masterCode, requestNo) {
+    const code = parseIntOr0(masterCode);
+    if (!code) return false;
+    const cache = readReportCostCache();
+    const reqKey = String(requestNo || '').trim().toUpperCase();
+    const hit = cache['c:' + code] || (reqKey ? cache[reqKey] : null);
+    if (!hit || parseIntOr0(hit.masterCode) !== code) return false;
+    const cacheStatus = String(hit.costingStatus || '').trim().toUpperCase();
+    if (page.loadedCosting) {
+        applyCostingItemRatesFromCacheItems(hit.items);
+        return true;
+    }
+    if (cacheStatus !== 'DRAFT') return false;
+    const setAlways = function (id, val) {
+        if (val == null || val === '') return;
+        const el = document.getElementById(id);
+        if (el) el.value = String(val);
+    };
+    setAlways('txtLabourRate', hit.labourRate);
+    setAlways('txtCostManHours', hit.manHours);
+    setAlways('txtVendorCharge', hit.vendor);
+    setAlways('txtMiscCharge', hit.misc);
+    if (hit.costCentre) selectOptionByValue('ddlCostCentre', hit.costCentre);
+    if (hit.approvedByCode || hit.approvedBy) {
+        renderApprovedBySelect(String(hit.approvedByCode || hit.approvedBy));
+    }
+    if (hit.glAccount) renderGlAccountSelect(String(hit.glAccount));
+    applyCostingItemRatesFromCacheItems(hit.items);
+    return true;
+}
+
+function rememberPostedCostForReport(masterCode, requestNo, totals) {
+    rememberCostingFormCache(masterCode, requestNo, totals, { costingStatus: 'COSTED' });
+}
+
+/** Drop cached finance figures when request no. is reused for a different master code. */
+function purgeStaleReportCostCacheForRequest(masterCode, requestNo) {
+    const cache = readReportCostCache();
+    if (!cache || !Object.keys(cache).length) return;
+    const code = parseIntOr0(masterCode);
+    const reqKey = String(requestNo || '').trim().toUpperCase();
+    let changed = false;
+    if (reqKey && cache[reqKey]) {
+        const cachedCode = parseIntOr0(cache[reqKey].masterCode);
+        if (code <= 0 || cachedCode <= 0 || cachedCode !== code) {
+            delete cache[reqKey];
+            changed = true;
+        }
+    }
+    if (code > 0 && cache['c:' + code]) {
+        const entry = cache['c:' + code];
+        if (parseIntOr0(entry.masterCode) !== code) {
+            delete cache['c:' + code];
+            changed = true;
+        }
+    }
+    if (changed) writeReportCostCache(cache);
+}
+
+function clearReportCostCacheForRequest(masterCode, requestNo) {
+    const cache = readReportCostCache();
+    const reqKey = String(requestNo || '').trim().toUpperCase();
+    const code = parseIntOr0(masterCode);
+    let changed = false;
+    if (reqKey && cache[reqKey]) {
+        delete cache[reqKey];
+        changed = true;
+    }
+    if (code > 0 && cache['c:' + code]) {
+        delete cache['c:' + code];
+        changed = true;
+    }
+    if (changed) writeReportCostCache(cache);
+}
+
+function invalidateMaintenanceReportClientCache() {
+    page.reportListFetched = false;
+    page.reportDisplaySummary = null;
+    page.reportDisplayRows = null;
+    page.reportDisplayTotals = null;
+    page.reportLastFilteredItems = null;
+}
+
+/** Only merge posted-cost cache for requests that are in the cost / closure pipeline — not fresh raises. */
+function reportCostCacheEligibleListItem(item) {
+    if (!item) return false;
+    const costingStatus = String(scheduleField(item, ['CostingStatus', 'costingStatus']) || '').trim().toUpperCase();
+    if (costingStatus === 'COSTED') return true;
+    const closure = String(scheduleField(item, ['ClosureStatus', 'closureStatus']) || '').trim().toLowerCase();
+    if (closure === 'costed' || closure === 'casted' || closure === 'completed' || closure === 'closed') {
+        return true;
+    }
+    const queueStatus = String(scheduleField(item, ['Status', 'status']) || '').trim().toLowerCase();
+    if (queueStatus === 'costed' || queueStatus.indexOf('await') >= 0) return true;
+    return false;
+}
+
+function reportCostCacheHitForListItem(item, cache) {
+    if (!item || !cache) return null;
+    const req = String(scheduleField(item, ['RequestNo', 'requestNo']) || '').trim().toUpperCase();
+    const code = parseIntOr0(scheduleField(item, ['Code', 'code']));
+    let hit = null;
+    if (code > 0 && cache['c:' + code]) hit = cache['c:' + code];
+    else if (req && cache[req]) hit = cache[req];
+    if (!hit) return null;
+    const cachedCode = parseIntOr0(hit.masterCode);
+    if (cachedCode > 0 && code > 0 && cachedCode !== code) return null;
+    if (cachedCode > 0 && code <= 0) return null;
+    if (!reportCostCacheEligibleListItem(item)) return null;
+    return hit;
+}
+
+function reportCostCacheEligibleReportRow(row) {
+    if (!row || typeof row !== 'object') return false;
+    if (reportRowIsCosted(row)) return true;
+    const status = String(row.ReportStatus || row.Status || row.status || '').trim().toLowerCase();
+    if (status === 'costed' || status === 'casted' || status.indexOf('await') >= 0) return true;
+    const costingStatus = String(row.CostingStatus || row.costingStatus || '').trim().toUpperCase();
+    if (costingStatus === 'COSTED') return true;
+    if (status === 'open' || status === 'pending' || status === '' || status.indexOf('progress') >= 0) {
+        return false;
+    }
+    return false;
 }
 
 function maintenanceListItemHasCostFigures(item) {
@@ -6925,9 +10730,7 @@ function applyReportCostCacheToList(list) {
     if (!cache || !Object.keys(cache).length) return list || [];
     return (list || []).map(function (item) {
         if (!item || maintenanceListItemHasCostFigures(item)) return item;
-        const req = String(scheduleField(item, ['RequestNo', 'requestNo']) || '').trim().toUpperCase();
-        const code = parseIntOr0(scheduleField(item, ['Code', 'code']));
-        const hit = (req && cache[req]) || (code > 0 && cache['c:' + code]);
+        const hit = reportCostCacheHitForListItem(item, cache);
         if (!hit) return item;
         return mergeCostingRecordIntoListItem(item, {
             PartsCost: hit.parts,
@@ -7412,12 +11215,17 @@ function mergeReportPayloadWithListCosts(apiPayload) {
 
 function reportCostCacheHitForRow(row) {
     const cache = readReportCostCache();
-    if (!cache || !Object.keys(cache).length) return null;
+    if (!cache || !Object.keys(cache).length || !reportCostCacheEligibleReportRow(row)) return null;
     const req = String(row.RequestNo || row.requestNo || '').trim().toUpperCase();
-    if (req && cache[req]) return cache[req];
     const code = parseIntOr0(row.Code || row.code || row.MaintenanceRequestMaster_Code);
-    if (code > 0 && cache['c:' + code]) return cache['c:' + code];
-    return null;
+    let hit = null;
+    if (code > 0 && cache['c:' + code]) hit = cache['c:' + code];
+    else if (req && cache[req]) hit = cache[req];
+    if (!hit) return null;
+    const cachedCode = parseIntOr0(hit.masterCode);
+    if (cachedCode > 0 && code > 0 && cachedCode !== code) return null;
+    if (cachedCode > 0 && code <= 0) return null;
+    return hit;
 }
 
 function applyReportCostCacheToNormalizedReport(normalized) {
@@ -7479,8 +11287,12 @@ function applyCostStockReportPayload(payload) {
         summary.AvgDowntimeHours = computeReportAvgDowntimeHours(normalized.rows);
     }
     normalized.summary = summary;
-    paintReportKpis(normalized.summary);
     const rows = normalized.rows.map(function (item) { return mapReportRow(item); }).filter(Boolean);
+    page.reportListFetched = true;
+    page.reportDisplaySummary = summary;
+    page.reportDisplayRows = rows;
+    page.reportDisplayTotals = normalized.totals;
+    paintReportKpis(summary);
     paintReport(rows, normalized.totals);
 }
 
@@ -7678,11 +11490,15 @@ function paintReport(rows, totals) {
         totalRow.status = '';
         page.reportExportRows.push(totalRow);
         html += '<tr class="mr-report-total-row">'
-            + '<td colspan="5"><strong>' + esc(totalRow.requestNo) + '</strong></td>'
-            + '<td class="num">' + reportMoneyDisplay(totalRow.parts) + '</td>'
-            + '<td class="num">' + reportMoneyDisplay(totalRow.labour) + '</td>'
-            + '<td class="num">' + reportMoneyDisplay(totalRow.other) + '</td>'
-            + '<td class="num is-total">' + reportMoneyDisplay(totalRow.total) + '</td>'
+            + '<td class="col-report-req"><strong>' + esc(totalRow.requestNo) + '</strong></td>'
+            + '<td class="col-report-machine"></td>'
+            + '<td class="col-report-type"></td>'
+            + '<td class="col-report-priority"></td>'
+            + '<td class="col-report-status"></td>'
+            + '<td class="col-report-parts num">' + reportMoneyDisplay(totalRow.parts) + '</td>'
+            + '<td class="col-report-labour num">' + reportMoneyDisplay(totalRow.labour) + '</td>'
+            + '<td class="col-report-other num">' + reportMoneyDisplay(totalRow.other) + '</td>'
+            + '<td class="col-report-total num is-total">' + reportMoneyDisplay(totalRow.total) + '</td>'
             + '</tr>';
     }
 
@@ -7694,7 +11510,16 @@ function paintReport(rows, totals) {
     }
 }
 
-function loadReport() {
+function loadReport(forceReload, options) {
+    options = options || {};
+    if (forceReload && typeof forceReload === 'object') {
+        options = forceReload;
+        forceReload = false;
+    }
+    const silent = !!options.silent;
+    const tabSwitch = !!options.tabSwitch;
+    const filterRefresh = !!options.filterRefresh;
+    const useOverlayLoader = !silent && !tabSwitch && !filterRefresh && !mrIsSingleReportPage();
     const fromText = valueOf('txtReportFrom');
     const toText = valueOf('txtReportTo');
     const machine = valueOf('ddlReportMachine');
@@ -7703,10 +11528,14 @@ function loadReport() {
         toastr.warning('Enter report dates as dd-mm-yyyy.');
         return;
     }
+    if (page.reportBusy && !forceReload) return;
 
     page.reportBusy = true;
     const countEl = document.getElementById('mrReportCount');
-    if (countEl) countEl.textContent = 'Loading…';
+    const tableWrap = document.getElementById('mrReportTableWrap');
+    if (!silent && countEl && !tabSwitch) countEl.textContent = 'Loading…';
+    if (filterRefresh && tableWrap) tableWrap.classList.add('is-loading');
+    if (useOverlayLoader) mrShowLoader();
 
     const fromIso = toIsoText(fromText);
     const toIsoVal = toIsoText(toText);
@@ -7741,6 +11570,9 @@ function loadReport() {
         })
         .finally(function () {
             page.reportBusy = false;
+            if (tableWrap) tableWrap.classList.remove('is-loading');
+            if (useOverlayLoader) mrHideLoader();
+            if ((silent || tabSwitch) && page.tab === 'report') repaintReportFromCache();
         });
 }
 
@@ -7896,8 +11728,8 @@ function applyClosureItemFromMaster(row, item) {
     }
 }
 
-function openClosureItemObjectListModal(index, value, defaultColumn) {
-    const list = spareObjectRows();
+function openClosureItemObjectListModal(index, value, defaultColumn, listOverride) {
+    const list = (listOverride && listOverride.length) ? listOverride : maintenanceItemObjectListRows();
     if (!list.length) {
         toastr.warning('No item data available.');
         return;
@@ -7905,7 +11737,7 @@ function openClosureItemObjectListModal(index, value, defaultColumn) {
     page.closureItemLookupIndex = index;
     const open = spareListOpen(value);
     initializeObjectlistControl({
-        ModalId: 'MaintenanceClosureItemObjectListModal',
+        ModalId: MR_ITEM_OBJECT_LIST_MODAL_ID,
         searchvalue: open.searchValue,
         MatchType: open.matchType,
         MultiSelect: index === page.closureItems.length - 1,
@@ -7925,7 +11757,12 @@ function showClosureItemList(index, value, defaultColumn) {
     const closureRow = page.closureItems[index];
     const godown = closureRow ? String(closureRow.store || '').trim() : '';
     loadClosureItemStockLookup(page.masterCode || 0, godown).then(function () {
-        openClosureItemObjectListModal(index, value, defaultColumn);
+        return loadMaintenanceRequestItemMasterPickList();
+    }).then(function (list) {
+        const rows = (list && list.length) ? list : maintenanceItemObjectListRows();
+        openClosureItemObjectListModal(index, value, defaultColumn, rows);
+    }).catch(function () {
+        toastr.warning('No item data available.');
     });
 }
 
@@ -8059,12 +11896,13 @@ function renderClosureItems() {
             + '<td><input type="text" class="mr-spare-field mr-item-name' + lockClass + '" value="' + esc(row.itemName) + '" placeholder="-- Select Item --" maxlength="120" autocomplete="off"' + lockAttr + '></td>'
             + '<td><select class="mr-spare-field mr-item-store is-placeholder">' + spareSelect(closureStoreSelectOptions(), matchGridSelectValue(closureStoreSelectOptions(), row.store), closureStorePlaceholder()) + '</select></td>'
             + '<td><input type="text" class="mr-spare-field mr-item-stock' + (stockClass ? ' ' + stockClass : '') + '" inputmode="decimal" maxlength="10" value="' + esc(row.stockOnHand) + '"' + stockReadonly + '></td>'
-            + '<td><input type="text" class="mr-spare-field mr-item-qty" inputmode="decimal" maxlength="10" value="' + esc(row.qtyUsed) + '" placeholder="0"></td>'
+            + '<td class="col-qty-used"><input type="text" class="mr-spare-field mr-item-qty" inputmode="decimal" maxlength="10" value="' + esc(row.qtyUsed) + '" placeholder="0"></td>'
             + '<td><select class="mr-spare-field mr-item-uom' + lockClass + '"' + uomDisabled + '>' + spareSelect(closureUomSelectOptions(row), row.uomMaster_Code || row.unit, 'Nos') + '</select></td>'
-            + '<td class="col-del"><button type="button" class="mr-spare-delete" title="Remove item" aria-label="Remove item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
+            + '<td class="col-del bizsol-action-cell"><button type="button" class="mr-spare-delete" title="Remove item" aria-label="Remove item"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
             + '</tr>';
     }).join('');
     paintGridSelectPlaceholders('#tblItemsBody');
+    refreshClosureItemsColumnResize();
 }
 
 function mapSentOutVendorOptions(response) {
@@ -8124,7 +11962,34 @@ const SENT_OUT_RETURNABLE = [
     { value: 'No', text: 'No' }
 ];
 
+function defaultSentOutDateFields() {
+    const today = new Date();
+    const iso = toIso(today);
+    const display = formatDisplayDate(today);
+    return {
+        sentDate: display,
+        sentDateIso: iso,
+        expectedReturn: display,
+        expectedReturnIso: iso
+    };
+}
+
+function ensureSentOutRowDefaultDates(row) {
+    if (!row) return row;
+    const def = defaultSentOutDateFields();
+    if (!String(row.sentDate || '').trim() && !String(row.sentDateIso || '').trim()) {
+        row.sentDate = def.sentDate;
+        row.sentDateIso = def.sentDateIso;
+    }
+    if (!String(row.expectedReturn || '').trim() && !String(row.expectedReturnIso || '').trim()) {
+        row.expectedReturn = def.expectedReturn;
+        row.expectedReturnIso = def.expectedReturnIso;
+    }
+    return row;
+}
+
 function blankSentOutItem() {
+    const def = defaultSentOutDateFields();
     return {
         detailCode: 0,
         itemKey: '',
@@ -8134,10 +11999,10 @@ function blankSentOutItem() {
         disposition: '',
         sentToVendor: '',
         gatePassNo: '',
-        sentDate: '',
-        sentDateIso: '',
-        expectedReturn: '',
-        expectedReturnIso: '',
+        sentDate: def.sentDate,
+        sentDateIso: def.sentDateIso,
+        expectedReturn: def.expectedReturn,
+        expectedReturnIso: def.expectedReturnIso,
         returnable: 'Yes'
     };
 }
@@ -8166,38 +12031,37 @@ function applySentOutItemFromMaster(row, item) {
     row.partName = item['Item Name'] || spareName(master) || row.itemCode;
 }
 
+function findSentOutItemMasterMatch(raw) {
+    const term = String(raw || '').trim().toLowerCase();
+    if (!term) return null;
+    return maintenanceItemObjectListRows().find(function (master) {
+        const code = String(master['Item Code'] || spareCode(master) || '').trim().toLowerCase();
+        const name = String(master['Item Name'] || spareName(master) || '').trim().toLowerCase();
+        return (code && code === term) || (name && name === term);
+    }) || null;
+}
+
 function showSentOutItemList(index, value) {
-    let list = sentOutRepairablePickListRows();
-    if (!list.length) {
-        list = spareObjectRows().filter(function (row) {
-            return maintenanceItemActionKind(itemListActionRaw(row)) === 'repairable';
-        });
-    }
-    if (!list.length && page.requestItemListDetails && page.requestItemListDetails.length) {
-        toastr.warning('No Repair / Repairable action items on this request.');
-        return;
-    }
-    if (!list.length) list = spareObjectRows();
-    if (!list.length) {
-        toastr.warning('No item data available.');
-        return;
-    }
     if (!String(value || '').trim()) {
         toastr.warning('Type .. and press Enter to open the item list.');
         return;
     }
     page.sentOutItemLookupIndex = index;
-    const open = spareListOpen(value);
-    initializeObjectlistControl({
-        ModalId: 'MaintenanceSentOutObjectListModal',
-        searchvalue: open.searchValue,
-        MatchType: open.matchType,
-        MultiSelect: index === page.sentOutItems.length - 1,
-        ClientOrderProjectData: list,
-        CallBackFunctionName_btnDone: 'onMaintenanceSentOutItemSelected',
-        DefaultColumnfilter: 'Item Name',
-        ModalTitle: 'Select Item / Part (Repair action only)',
-        Columns: SENT_OUT_OBJECT_LIST_COLUMNS
+    loadMaintenanceRequestItemMasterPickList(true).then(function (list) {
+        if (!list.length) {
+            toastr.warning('No item data available.');
+            return;
+        }
+        openMaintenanceItemObjectListModal({
+            list: list,
+            searchText: value,
+            multiSelect: index === page.sentOutItems.length - 1,
+            callback: 'onMaintenanceSentOutItemSelected',
+            defaultColumn: 'Item Code',
+            title: 'Select Item'
+        });
+    }).catch(function () {
+        toastr.warning('No item data available.');
     });
 }
 
@@ -8217,19 +12081,22 @@ function onSentOutPartEnter(input) {
     }
     const browse = raw === '.' || raw === '..' || raw.indexOf('*') === 0;
     if (!browse) {
-        const match = (page.items || []).find(function (master) {
-            const code = spareCode(master);
-            const name = spareName(master);
-            return (code && code.toLowerCase() === raw.toLowerCase()) || (name && name.toLowerCase() === raw.toLowerCase());
-        });
-        if (match) {
+        const applyMatch = function (match) {
+            if (!match) return false;
             applySentOutItemFromMaster(item, match);
             renderSentOutItems();
             focusSentOutField(index, '.mr-sent-serial');
-            return;
-        }
-        item.partName = raw;
-        focusSentOutField(index, '.mr-sent-serial');
+            return true;
+        };
+        if (applyMatch(findSentOutItemMasterMatch(raw))) return;
+        loadMaintenanceRequestItemMasterPickList(true).then(function () {
+            if (applyMatch(findSentOutItemMasterMatch(raw))) return;
+            item.partName = raw;
+            item.itemCode = '';
+            item.itemKey = '';
+            renderSentOutItems();
+            focusSentOutField(index, '.mr-sent-serial');
+        });
         return;
     }
     showSentOutItemList(index, input.value);
@@ -8251,16 +12118,58 @@ window.onMaintenanceSentOutItemSelected = function (response) {
     focusSentOutField(start, '.mr-sent-serial');
 };
 
+let mrSentOutDateOpenLock = 0;
+
+function primeSentOutInlineDatePicker(text, native) {
+    if (!text || !native) return;
+    const parsed = parseDisplayDate(String(text.value || '').trim());
+    if (parsed) native.value = toIso(parsed);
+    else if (!String(native.value || '').trim()) native.value = toIso(new Date());
+}
+
+function triggerSentOutInlineDatePicker(text, native) {
+    if (!text || !native) return;
+    const now = Date.now();
+    if (now - mrSentOutDateOpenLock < 350) return;
+    mrSentOutDateOpenLock = now;
+    primeSentOutInlineDatePicker(text, native);
+    openNativeDatePicker(native);
+}
+
+function wireSentOutDatePickerCells() {
+    document.querySelectorAll('#tblSentOut .mr-date-inline-fullpick').forEach(function (wrap) {
+        if (wrap.dataset.mrPickBound) return;
+        wrap.dataset.mrPickBound = '1';
+        const text = wrap.querySelector('.mr-sent-date-text, .mr-sent-return-text');
+        const native = wrap.querySelector('.mr-sent-date-native, .mr-sent-return-native');
+        if (!text || !native) return;
+        function openFromUserGesture(event) {
+            if (event && event.button != null && event.button !== 0) return;
+            if (event && event.cancelable) event.preventDefault();
+            if (event) event.stopPropagation();
+            triggerSentOutInlineDatePicker(text, native);
+        }
+        wrap.addEventListener('pointerdown', openFromUserGesture, true);
+        wrap.addEventListener('mousedown', openFromUserGesture, true);
+        native.addEventListener('click', openFromUserGesture);
+        native.addEventListener('focus', function () {
+            triggerSentOutInlineDatePicker(text, native);
+        });
+    });
+}
+
 function sentOutDateCell(dateText, dateIso) {
-    return '<div class="mr-date-inline">'
-        + '<input type="text" class="mr-spare-field mr-sent-date-text" value="' + esc(dateText) + '" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off">'
+    return '<div class="mr-date-inline mr-date-inline-pick mr-date-inline-fullpick" title="Click to choose sent date">'
+        + '<input type="text" class="mr-spare-field mr-sent-date-text" value="' + esc(dateText) + '" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" readonly tabindex="0" aria-label="Sent date">'
+        + '<i class="fa-regular fa-calendar mr-date-inline-icon" aria-hidden="true"></i>'
         + '<input type="date" class="mr-sent-date-native" value="' + esc(dateIso || '') + '" tabindex="-1" aria-label="Pick sent date">'
         + '</div>';
 }
 
 function sentOutReturnCell(dateText, dateIso) {
-    return '<div class="mr-date-inline">'
-        + '<input type="text" class="mr-spare-field mr-sent-return-text" value="' + esc(dateText) + '" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off">'
+    return '<div class="mr-date-inline mr-date-inline-pick mr-date-inline-fullpick" title="Click to choose expected return date">'
+        + '<input type="text" class="mr-spare-field mr-sent-return-text" value="' + esc(dateText) + '" placeholder="dd-mm-yyyy" maxlength="10" autocomplete="off" readonly tabindex="0" aria-label="Expected return date">'
+        + '<i class="fa-regular fa-calendar mr-date-inline-icon" aria-hidden="true"></i>'
         + '<input type="date" class="mr-sent-return-native" value="' + esc(dateIso || '') + '" tabindex="-1" aria-label="Pick expected return">'
         + '</div>';
 }
@@ -8269,24 +12178,27 @@ function renderSentOutItems() {
     const body = document.getElementById('tblSentOutBody');
     if (!body) return;
     if (!page.sentOutItems.length) page.sentOutItems = [blankSentOutItem()];
+    page.sentOutItems = page.sentOutItems.map(function (row) { return ensureSentOutRowDefaultDates(row); });
     const dispositionOptions = sentOutDispositionSelectOptions();
     body.innerHTML = page.sentOutItems.map(function (row, index) {
         const dispositionValue = matchGridSelectValue(dispositionOptions, row.disposition);
         const vendorValue = matchGridSelectValue(sentOutVendorSelectOptions(), row.sentToVendor);
         return '<tr data-index="' + index + '">'
             + '<td class="col-no">' + (index + 1) + '</td>'
-            + '<td><input type="text" class="mr-spare-field mr-sent-part" value="' + esc(row.partName) + '" placeholder="Part name" maxlength="120" autocomplete="off"></td>'
+            + '<td><input type="text" class="mr-spare-field mr-sent-part" value="' + esc(row.partName || row.itemCode) + '" placeholder="Type .. for item list" maxlength="120" autocomplete="off"></td>'
             + '<td><input type="text" class="mr-spare-field mr-sent-serial" value="' + esc(row.serialTag) + '" placeholder="Serial / tag" maxlength="60" autocomplete="off"></td>'
             + '<td><select class="mr-spare-field mr-sent-disposition is-placeholder">' + spareSelect(dispositionOptions, dispositionValue, sentOutDispositionPlaceholder()) + '</select></td>'
             + '<td><select class="mr-spare-field mr-sent-vendor is-placeholder">' + spareSelect(sentOutVendorSelectOptions(), vendorValue, sentOutVendorPlaceholder()) + '</select></td>'
             + '<td><input type="text" class="mr-spare-field mr-sent-gate" value="' + esc(row.gatePassNo) + '" placeholder="GP / DC no" maxlength="40" autocomplete="off"></td>'
-            + '<td>' + sentOutDateCell(row.sentDate, row.sentDateIso) + '</td>'
-            + '<td>' + sentOutReturnCell(row.expectedReturn, row.expectedReturnIso) + '</td>'
+            + '<td class="mr-sent-date-cell">' + sentOutDateCell(row.sentDate, row.sentDateIso) + '</td>'
+            + '<td class="mr-sent-return-cell">' + sentOutReturnCell(row.expectedReturn, row.expectedReturnIso) + '</td>'
             + '<td><select class="mr-spare-field mr-sent-returnable">' + spareSelect(SENT_OUT_RETURNABLE, row.returnable, 'Yes') + '</select></td>'
-            + '<td class="col-del"><button type="button" class="mr-spare-delete mr-sent-delete" title="Remove row" aria-label="Remove row"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
+            + '<td class="col-del bizsol-action-cell"><button type="button" class="mr-spare-delete mr-sent-delete" title="Remove row" aria-label="Remove row"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13M10 11v6M14 11v6"/></svg></button></td>'
             + '</tr>';
     }).join('');
     paintGridSelectPlaceholders('#tblSentOutBody');
+    wireSentOutDatePickerCells();
+    refreshSentOutColumnResize();
 }
 
 function readSentOutItems() {
@@ -8396,16 +12308,21 @@ function copyRequestLink() {
     if (problemBox && problem && !page.masterCode) problemBox.value = problem;
     else if (problemBox && problem && !valueOf('txtClosureProblem').trim()) problemBox.value = problem;
     } else {
-        const costNo = document.getElementById('txtCostRequestNo');
-        if (costNo) costNo.value = valueOf('txtClosureRequestNo') || requestNo;
+        let linkedReq = valueOf('txtClosureRequestNo').trim() || requestNo;
+        if (!linkedReq && page.loadedMaster) {
+            linkedReq = String(scheduleField(page.loadedMaster, ['RequestNo', 'requestNo']) || '').trim();
+        }
+        if (linkedReq) {
+            const closureNo = document.getElementById('txtClosureRequestNo');
+            if (closureNo && !valueOf('txtClosureRequestNo').trim()) closureNo.value = linkedReq;
+            const costNo = document.getElementById('txtCostRequestNo');
+            if (costNo) costNo.value = linkedReq;
+        }
         const costMachine = document.getElementById('txtCostMachine');
         if (costMachine && !costMachine.value.trim()) costMachine.value = valueOf('txtClosureMachine') || machine;
     }
     if (technician) selectOptionByText('ddlTechnician', technician);
-    const closedBy = document.getElementById('txtCostClosedBy');
-    if (closedBy) closedBy.value = closedByText();
-    const hours = document.getElementById('txtCostManHours');
-    if (hours) hours.value = valueOf('txtManHours').trim();
+    applyCostingClosureSummaryFromMaster(page.loadedMaster);
 }
 
 function setRequestNo(number) {
@@ -8421,12 +12338,81 @@ function setStatus(status) {
     });
 }
 
+function resolveClosureTechnicianName(master) {
+    if (!master || typeof master !== 'object') return '';
+    const techCode = parseIntOr0(scheduleField(master, [
+        'Employeemaster_CodeTechnician', 'employeemaster_CodeTechnician',
+        'EmployeeMaster_CodeTechnician', 'employeeMaster_CodeTechnician'
+    ]));
+    if (techCode > 0 && page.technicianEmployeeByCode && page.technicianEmployeeByCode[techCode]) {
+        return page.technicianEmployeeByCode[techCode];
+    }
+    const named = scheduleField(master, [
+        'TechnicianName', 'technicianName', 'Technician', 'technician',
+        'ClosedByName', 'closedByName', 'ClosedBy', 'closedBy'
+    ]);
+    if (named && String(named).trim() && !/^\d+$/.test(String(named).trim())) {
+        return String(named).trim();
+    }
+    if (techCode > 0) {
+        const lookedUp = lookupAssignEmployeeName(techCode);
+        if (lookedUp) return lookedUp;
+    }
+    return '';
+}
+
+function closureActualEndDisplayFromMaster(master) {
+    if (!master) return '';
+    const endIso = scheduleField(master, ['ActualEnd', 'actualEnd']);
+    if (!endIso) return '';
+    const ended = parseAnyDateTime(endIso);
+    if (!ended) return displayDate(String(endIso).slice(0, 10)) || '';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return ended.getDate() + '-' + months[ended.getMonth()];
+}
+
+function closedByTextFromMaster(master) {
+    const name = resolveClosureTechnicianName(master);
+    const when = closureActualEndDisplayFromMaster(master);
+    if (name && when) return name + ' \u00b7 ' + when;
+    return name || when;
+}
+
+function applyCostingClosureSummaryFromMaster(master) {
+    const closedByEl = document.getElementById('txtCostClosedBy');
+    const manHoursEl = document.getElementById('txtCostManHours');
+    if (!closedByEl && !manHoursEl) return;
+    const summary = closedByTextFromMaster(master) || closedByText();
+    if (closedByEl && summary && !valueOf('txtCostClosedBy').trim()) {
+        closedByEl.value = summary;
+    } else if (closedByEl && summary) {
+        closedByEl.value = summary;
+    }
+    if (!manHoursEl) return;
+    if (valueOf('txtCostManHours').trim()) return;
+    let spentText = valueOf('txtManHours').trim();
+    if (!spentText && master) {
+        const manHours = scheduleField(master, ['ManHoursSpent', 'manHoursSpent']);
+        const spent = Math.max(0, parseIntOr0(manHours));
+        if (spent > 0) spentText = String(spent);
+        else if (manHours != null && String(manHours).trim() !== '') spentText = String(parseIntOr0(manHours));
+    }
+    if (spentText) manHoursEl.value = spentText;
+}
+
 function closedByText() {
-    const name = selectedText('ddlTechnician') || valueOf('ddlTechnician').trim() || selectedText('ddlAssignTo');
-    const ended = parseDisplayDateTime(valueOf('txtActualEnd'));
+    let name = selectedText('ddlTechnician') || valueOf('ddlTechnician').trim() || selectedText('ddlAssignTo');
+    let ended = parseDisplayDateTime(valueOf('txtActualEnd'));
+    if ((!name || !ended) && page.loadedMaster) {
+        if (!name) name = resolveClosureTechnicianName(page.loadedMaster);
+        if (!ended) {
+            const endIso = scheduleField(page.loadedMaster, ['ActualEnd', 'actualEnd']);
+            ended = parseAnyDateTime(endIso);
+        }
+    }
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const when = ended ? ended.getDate() + '-' + months[ended.getMonth()] : '';
-    if (name && when) return name + ' · ' + when;
+    if (name && when) return name + ' \u00b7 ' + when;
     return name || when;
 }
 
@@ -8520,11 +12506,12 @@ function syncCostItemsFromClosure() {
             }
         });
         const closureRows = closureSources.map(function (src) {
-            const itemCode = String(src.itemCode || '').trim();
-            const itemName = String(src.itemName || '').trim();
+            const labels = costLabelsFromClosureRow(src);
+            const itemCode = labels.itemCode;
+            const itemName = labels.itemName;
             const rateKey = (itemCode + '|' + itemName).toLowerCase();
             const row = {
-                itemKey: '',
+                itemKey: labels.itemKey || '',
                 itemCode: itemCode,
                 itemName: itemName,
                 qtyUsed: String(src.qtyUsed || '').trim() || String(src.plannedQty || '').trim(),
@@ -8559,27 +12546,30 @@ function syncCostItemsFromClosure() {
 }
 
 function showCostItemList(index, value, defaultColumn) {
-    const list = spareObjectRows();
-    if (!list.length) {
-        toastr.warning('No item data available.');
-        return;
-    }
     if (!String(value || '').trim()) {
         toastr.warning('Type .. and press Enter to open the item list.');
         return;
     }
-    page.costItemLookupIndex = index;
-    const open = spareListOpen(value);
-    initializeObjectlistControl({
-        ModalId: 'MaintenanceCostItemObjectListModal',
-        searchvalue: open.searchValue,
-        MatchType: open.matchType,
-        MultiSelect: index === page.costItems.length - 1,
-        ClientOrderProjectData: list,
-        CallBackFunctionName_btnDone: 'onMaintenanceCostItemSelected',
-        DefaultColumnfilter: defaultColumn || 'Item Code',
-        ModalTitle: 'Select Item',
-        Columns: SPARE_OBJECT_LIST_COLUMNS
+    loadMaintenanceRequestItemMasterPickList().then(function (list) {
+        if (!list.length) {
+            toastr.warning('No item data available.');
+            return;
+        }
+        page.costItemLookupIndex = index;
+        const open = spareListOpen(value);
+        initializeObjectlistControl({
+            ModalId: MR_ITEM_OBJECT_LIST_MODAL_ID,
+            searchvalue: open.searchValue,
+            MatchType: open.matchType,
+            MultiSelect: index === page.costItems.length - 1,
+            ClientOrderProjectData: list,
+            CallBackFunctionName_btnDone: 'onMaintenanceCostItemSelected',
+            DefaultColumnfilter: defaultColumn || 'Item Code',
+            ModalTitle: 'Select Item',
+            Columns: SPARE_OBJECT_LIST_COLUMNS
+        });
+    }).catch(function () {
+        toastr.warning('No item data available.');
     });
 }
 
@@ -8715,7 +12705,10 @@ function renderCostSheet() {
     syncCostItemsFromClosure();
     const closureLines = (page.costItems || []).filter(function (row) { return isCostItemClosureLocked(row); });
     if (closureLines.length) page.costItems = closureLines;
-    (page.costItems || []).forEach(ensureCostItemUomDisplay);
+    (page.costItems || []).forEach(function (row) {
+        ensureCostItemUomDisplay(row);
+        if (costRateIsEmpty(row.rate)) row.rate = '';
+    });
     const body = document.getElementById('tblCostBody');
     if (!body) return;
     if (!page.costItems.length) page.costItems = [blankCostItem()];
@@ -8736,7 +12729,7 @@ function renderCostSheet() {
             + '<td><input type="text" class="mr-spare-field mr-cost-name' + lockClass + '" value="' + esc(row.itemName) + '" placeholder="-- Select Item --" maxlength="120" autocomplete="off"' + lockAttr + '></td>'
             + qtyCell
             + costItemUnitCellHtml(row, locked)
-            + '<td class="num"><input type="text" class="mr-spare-field mr-cost-rate" inputmode="decimal" maxlength="12" value="' + esc(row.rate) + '" placeholder="0"></td>'
+            + '<td class="num"><input type="text" class="mr-spare-field mr-cost-rate" inputmode="decimal" maxlength="12" value="' + esc(costRateForInput(row.rate)) + '" placeholder="" autocomplete="off"></td>'
             + '<td class="mr-cost-amount num"></td>'
             + delBtn
             + '</tr>';
@@ -8813,14 +12806,22 @@ function paintTotal() {
     return { parts: parts, labour: labour, vendor: vendor, other: other, total: total };
 }
 
+function writeRequestDateTime(textId, nativeId, date) {
+    const text = document.getElementById(textId);
+    const native = document.getElementById(nativeId);
+    if (!text || !native || !date) return;
+    native.value = toNativeDateTimeValue(date);
+    text.value = formatDisplayDateTime(date);
+}
+
 function setDefaultDates() {
     const today = new Date();
     const first = new Date(today.getFullYear(), today.getMonth(), 1);
     const lastOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-    const requestDate = document.getElementById('txtRequestDate');
-    if (requestDate) requestDate.value = toIso(today);
+    writeRequestDateTime('txtRequestDate', 'txtRequestDateNative', today);
     writeDate('txtReportFrom', 'txtReportFromNative', first);
     writeDate('txtReportTo', 'txtReportToNative', lastOfMonth);
+    ensureTargetCompletionDateTime(true);
 }
 
 function reportPeriodLabelFromFilters() {
@@ -8832,15 +12833,31 @@ function reportPeriodLabelFromFilters() {
 }
 
 function scheduleReportReload() {
-    if (page.tab !== 'report' || page.reportBusy) return;
+    if (page.tab !== 'report' && !mrIsSingleReportPage()) return;
+    if (page.reportBusy) return;
     clearTimeout(page.reportReloadTimer);
-    page.reportReloadTimer = setTimeout(loadReport, 350);
+    page.reportReloadTimer = setTimeout(loadReportFromFilters, 350);
+}
+
+function bindReportFilterEnterKey() {
+    const panel = document.getElementById('panelReport');
+    if (!panel || panel.dataset.mrReportEnterBound === '1') return;
+    panel.dataset.mrReportEnterBound = '1';
+    panel.querySelectorAll('.mr-report-filters input.mr-control').forEach(function (input) {
+        input.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            if (parseDisplayDate(input.value)) loadReportFromFilters();
+        });
+    });
 }
 
 function bindReportDateReload(textId, nativeId) {
     const text = document.getElementById(textId);
     const native = document.getElementById(nativeId);
     if (!text || !native) return;
+    if (text.dataset.mrReportReloadBound === '1') return;
+    text.dataset.mrReportReloadBound = '1';
     text.addEventListener('change', function () {
         if (parseDisplayDate(text.value)) scheduleReportReload();
     });
@@ -8850,13 +12867,19 @@ function bindReportDateReload(textId, nativeId) {
 }
 
 function writeDate(textId, nativeId, date) {
-    document.getElementById(textId).value = formatDisplayDate(date);
-    document.getElementById(nativeId).value = toIso(date);
+    const text = document.getElementById(textId);
+    const native = document.getElementById(nativeId);
+    if (!text || !native || !date) return;
+    text.value = formatDisplayDate(date);
+    native.value = toIso(date);
 }
 
 function bindDateField(textId, nativeId) {
     const text = document.getElementById(textId);
     const native = document.getElementById(nativeId);
+    if (!text || !native) return;
+    if (text.dataset.mrDateBound === '1') return;
+    text.dataset.mrDateBound = '1';
     native.addEventListener('change', function () {
         if (!native.value) return;
         const parts = native.value.split('-');
@@ -8919,7 +12942,10 @@ function fillSelect(id, items, placeholder) {
         ? '<option value="">' + esc(placeholder) + '</option>'
         : '';
     select.innerHTML = head + rows.map(function (item) {
-        return '<option value="' + esc(item.value) + '">' + esc(item.text) + '</option>';
+        const scheduleAttr = parseIntOr0(item.scheduleMasterCode) > 0
+            ? ' data-schedule-master-code="' + esc(String(item.scheduleMasterCode)) + '"'
+            : '';
+        return '<option value="' + esc(item.value) + '"' + scheduleAttr + '>' + esc(item.text) + '</option>';
     }).join('');
     if (current && Array.from(select.options).some(function (option) { return option.value === current; })) {
         select.value = current;
@@ -8943,6 +12969,19 @@ function asList(response) {
     if (Array.isArray(response.table)) return response.table;
     if (Array.isArray(response.Table1)) return response.Table1;
     if (Array.isArray(response.table1)) return response.table1;
+    if (Array.isArray(response.value)) return response.value;
+    if (Array.isArray(response.Value)) return response.Value;
+    if (Array.isArray(response.items)) return response.items;
+    if (Array.isArray(response.Items)) return response.Items;
+    const objectRows = Object.keys(response).map(function (key) { return response[key]; }).filter(function (row) {
+        return row && typeof row === 'object' && !Array.isArray(row);
+    });
+    if (objectRows.length && objectRows.some(function (row) {
+        return row.ItemCode != null || row.itemCode != null || row['Item Code'] != null
+            || row.ItemName != null || row.itemName != null || row.Desp != null || row.Code != null;
+    })) {
+        return objectRows;
+    }
     return [];
 }
 
@@ -9036,12 +13075,17 @@ function parseIntOr0(value) {
 }
 
 function parseRequestDate(text) {
+    const native = document.getElementById('txtRequestDateNative');
+    if (native && native.value) {
+        const fromNative = new Date(native.value);
+        if (!isNaN(fromNative.getTime())) return fromNative;
+    }
     const raw = String(text || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
         const parts = raw.split('-');
         return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     }
-    return parseDisplayDate(raw);
+    return parseAnyDateTime(raw) || parseDisplayDate(raw);
 }
 
 function fieldDateTimeIso(textId, nativeId) {

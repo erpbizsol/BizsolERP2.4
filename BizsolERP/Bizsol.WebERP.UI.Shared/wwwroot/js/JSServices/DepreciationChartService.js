@@ -50,6 +50,19 @@ const DepreciationChartService = {
         });
     },
 
+    /** POST api/DepreciationChart/VerifyAssetsDepreciation { fromDate, toDate, assetGroupMaster_Code } */
+    VerifyAssetsDepreciation: function VerifyAssetsDepreciation(fromDate, toDate, assetGroupMasterCode) {
+        var URL = UrlService.API_ENDPOINT_DEPRECIATION_CHART + '/VerifyAssetsDepreciation';
+        var data = JSON.stringify({
+            fromDate: fromDate || '',
+            toDate: toDate || '',
+            assetGroupMaster_Code: parseInt(assetGroupMasterCode, 10) || 0
+        });
+        return promiseAjaxCallApi.CallAPI('POST', URL, data, { suppressErrorToast: true }).then(function (value) {
+            return value;
+        });
+    },
+
     /** POST api/DepreciationChart/UnFreezeAssetsDepreciation { fromDate, toDate } */
     UnFreezeAssetsDepreciation: function UnFreezeAssetsDepreciation(fromDate, toDate) {
         var URL = UrlService.API_ENDPOINT_DEPRECIATION_CHART + '/UnFreezeAssetsDepreciation';

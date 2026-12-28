@@ -156,7 +156,7 @@ const MaintenanceRequestService = {
     },
 
     GetEmployeeTechnicianList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetEmployeeTechnicianList';
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetEmployeeTechnicianList';                    
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -169,11 +169,6 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetItemMasterList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + '/GetItemMasterList';
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
-
     GetClosureItemStock: function (maintenanceRequestCode, godownMaster_Code) {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest
             + '/GetClosureItemStock?code=' + encodeURIComponent(maintenanceRequestCode || 0)
@@ -183,6 +178,11 @@ const MaintenanceRequestService = {
 
     GetActionMasterList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceScheduleMaster + '/GetActionMasterList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
+    GetItemMasterList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetItemMasterList';
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 

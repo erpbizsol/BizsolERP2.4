@@ -34,6 +34,17 @@ var LEDGER_NATURE_DR = 'Depreciation';
 var LEDGER_NATURE_CR = 'Fixed Asset';
 var G_DebitAccountOptionsHtml = '<option value="">-- Select --</option>';
 var G_CreditAccountOptionsHtml = '<option value="">-- Select --</option>';
+var G_LoaderDepth = 0;
+
+function showPageLoader() {
+    G_LoaderDepth += 1;
+    if (typeof window.Showloader === 'function') window.Showloader();
+}
+
+function hidePageLoader() {
+    G_LoaderDepth = Math.max(0, G_LoaderDepth - 1);
+    if (G_LoaderDepth === 0 && typeof window.HideLoader === 'function') window.HideLoader();
+}
 
 function getModuleName() {
     try {
@@ -259,9 +270,12 @@ function showAssetTypeEntry(code, mode) {
     $('#atListPanel').hide();
     $('#atEntryPanel').hide();
     applyEntrySaveRightsToUI();
+    showPageLoader();
     return loadAssetTypeEntryForm().then(function () {
         applyEntryFormMode();
         $('#atEntryPanel').show();
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
@@ -726,7 +740,8 @@ function validateHeader() {
         $('#txtITDepriciation').addClass('at-input-error');
         ok = false;
     }
-    if (!isPercentWithin100($('#txtResidualValue').val())) {
+    var residualText = String($('#txtResidualValue').val() == null ? '' : $('#txtResidualValue').val()).trim();
+    if (residualText !== '' && !isPercentWithin100(residualText)) {
         $('#err_ResidualValue').show();
         $('#txtResidualValue').addClass('at-input-error');
         ok = false;
@@ -855,19 +870,15 @@ function saveAssetTypeEntry() {
     if (G_SaveInProgress) return;
     var isEdit = G_EditCode > 0;
     G_SaveInProgress = true;
+    showPageLoader();
     checkRight(isEdit ? 'Edit' : 'New').then(function (ok) {
-        if (!ok) {
-            G_SaveInProgress = false;
-            return;
-        }
+        if (!ok) return;
         if (isEdit && !G_AllowEdit) {
             toastr.warning(TITLE_BRANCH_EDIT);
-            G_SaveInProgress = false;
             return;
         }
         if (!isEdit && !G_AllowNew) {
             toastr.warning(TITLE_BRANCH_NEW);
-            G_SaveInProgress = false;
             return;
         }
         var payload = {
@@ -887,20 +898,20 @@ function saveAssetTypeEntry() {
             Details: collectDetails()
         };
         $('#btnSaveEntry').prop('disabled', true);
-        AssetTypeMasterService.SaveAssetTypeMaster(payload).then(function (response) {
+        return AssetTypeMasterService.SaveAssetTypeMaster(payload).then(function (response) {
             if (isApiStatusYes(response)) {
                 toastr.success(getApiMessage(response, 'Saved successfully.'));
                 showAssetTypeList();
-                loadAssetTypeList();
-            } else {
-                toastr.warning(getApiMessage(response, 'Save failed.'));
+                return loadAssetTypeList();
             }
+            toastr.warning(getApiMessage(response, 'Save failed.'));
         }).catch(function (err) {
             toastr.error(formatAjaxError(err, 'Error while saving.'));
-        }).finally(function () {
-            G_SaveInProgress = false;
-            applyEntrySaveRightsToUI();
         });
+    }).finally(function () {
+        G_SaveInProgress = false;
+        applyEntrySaveRightsToUI();
+        hidePageLoader();
     });
 }
 
@@ -975,6 +986,7 @@ function formatDepreciationForGrid(item) {
 }
 
 function loadAssetTypeList() {
+    showPageLoader();
     return AssetTypeMasterService.GetAssetTypeMasterList().then(function (response) {
         var rows = normalizeList(response);
         G_List = rows;
@@ -1025,17 +1037,22 @@ function loadAssetTypeList() {
         });
     }).catch(function (err) {
         toastr.error(formatAjaxError(err, 'Failed to load Asset Type list.'));
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
 function openNewAssetType() {
-    checkRight('New').then(function (ok) {
+    showPageLoader();
+    return checkRight('New').then(function (ok) {
         if (!ok) return;
         if (!G_AllowNew) {
             toastr.warning(TITLE_BRANCH_NEW);
             return;
         }
-        showAssetTypeEntry(0);
+        return showAssetTypeEntry(0);
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
@@ -1045,9 +1062,12 @@ function ViewAssetType(code) {
         toastr.error('Invalid record. Refresh the list and try again.');
         return;
     }
-    checkRight('View').then(function (ok) {
+    showPageLoader();
+    return checkRight('View').then(function (ok) {
         if (!ok) return;
-        showAssetTypeEntry(viewCode, 'view');
+        return showAssetTypeEntry(viewCode, 'view');
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
@@ -1057,13 +1077,16 @@ function EditAssetType(code) {
         toastr.error('Invalid record. Refresh the list and try again.');
         return;
     }
-    checkRight('Edit').then(function (ok) {
+    showPageLoader();
+    return checkRight('Edit').then(function (ok) {
         if (!ok) return;
         if (!G_AllowEdit) {
             toastr.warning(TITLE_BRANCH_EDIT);
             return;
         }
-        showAssetTypeEntry(editCode);
+        return showAssetTypeEntry(editCode);
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
@@ -1102,21 +1125,23 @@ function VerifyAssetType(code) {
         toastr.info('This Asset Type is already verified.');
         return;
     }
+    showPageLoader();
     checkVerifyRight().then(function (ok) {
         if (!ok) return;
         G_VerifyInProgress = true;
-        AssetTypeMasterService.VerifyAssetTypeMaster(recordCode).then(function (response) {
+        return AssetTypeMasterService.VerifyAssetTypeMaster(recordCode).then(function (response) {
             if (isApiStatusYes(response)) {
                 toastr.success(getApiMessage(response, 'Verified and transferred to all branch companies successfully.'));
-                loadAssetTypeList();
-            } else {
-                toastr.warning(getApiMessage(response, 'Verification failed.'));
+                return loadAssetTypeList();
             }
+            toastr.warning(getApiMessage(response, 'Verification failed.'));
         }).catch(function (err) {
             toastr.error(formatAjaxError(err, 'Error during verification.'));
         }).finally(function () {
             G_VerifyInProgress = false;
         });
+    }).finally(function () {
+        hidePageLoader();
     });
 }
 
@@ -1133,18 +1158,20 @@ function DoDeleteAssetType() {
             toastr.error('Invalid Asset Type code. Please close and try again.');
             return;
         }
-        AssetTypeMasterService.DeleteAssetTypeMaster(G_DeleteCode, reasonForDelete).then(function (response) {
+        showPageLoader();
+        return AssetTypeMasterService.DeleteAssetTypeMaster(G_DeleteCode, reasonForDelete).then(function (response) {
             $('#deleteConfirmBackdrop').removeClass('show');
             if (response && (response.Status === 'Y' || response.Status === 'SUCCESS')) {
                 G_DeleteCode = 0;
-                loadAssetTypeList();
                 toastr.success(response.Msg || 'The asset type has been removed.');
-            } else {
-                toastr.error((response && response.Msg) || 'Failed to delete Asset Type.');
+                return loadAssetTypeList();
             }
+            toastr.error((response && response.Msg) || 'Failed to delete Asset Type.');
         }).catch(function (err) {
             toastr.error(formatAjaxError(err, 'Failed to delete Asset Type.'));
             $('#deleteConfirmBackdrop').removeClass('show');
+        }).finally(function () {
+            hidePageLoader();
         });
     });
 }
@@ -1166,12 +1193,15 @@ $(document).ready(function () {
     $('#ddlDebitAccount').on('change', function () { $('#err_DebitAccount').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#ddlCreditAccount').on('change', function () { $('#err_CreditAccount').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#btnBackToList, #btnCancelEntry').on('click', showAssetTypeList);
+    showPageLoader();
     Promise.all([loadMainCompanyFlag(), loadBranchPermissions()]).then(function () {
         applyActionRightsToUI();
         return loadAssetTypeList();
     }).then(function () {
         var deepCode = parseInt(new URLSearchParams(window.location.search).get('Code'), 10) || 0;
-        if (deepCode > 0) EditAssetType(deepCode);
+        if (deepCode > 0) return EditAssetType(deepCode);
+    }).finally(function () {
+        hidePageLoader();
     });
 });
 

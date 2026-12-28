@@ -61,6 +61,14 @@ const AssetsMasterService = {
         });
     },
 
+    /** FixedParameterFinance.FinanceMaintainInDecimalDigit — digits allowed after decimal for amounts. */
+    GetFinanceMaintainInDecimalDigit: function GetFinanceMaintainInDecimalDigit() {
+        var URL = UrlService.API_ENDPOINT_AssetsMaster + `/GetFinanceMaintainInDecimalDigit`;
+        return promiseAjaxCallApi.CallAPI('GET', URL, '').then(function (value) {
+            return value;
+        });
+    },
+
     GetDepartmentList: function GetDepartmentList() {
         var URL = UrlService.API_ENDPOINT_AssetsMaster + `/GetDepartmentList`;
         return promiseAjaxCallApi.CallAPI('GET', URL, '').then(function (value) {
