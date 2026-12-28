@@ -11,8 +11,8 @@ var dbListLoaded = false;
 var importPrefilterInstalled = false;
 var importConnModal = null;
 var importModuleLoaded = false;
-/** Import connection modal: show errors in #impConnMessage only (not duplicate global toastr). */
-var IMPORT_CONN_API_OPTS = { suppressErrorToast: true };
+/** Import connection modal: errors in #impConnMessage; client timeout slightly above SQL connect timeout on API. */
+var IMPORT_CONN_API_OPTS = { suppressErrorToast: true, timeout: 45000 };
 
 function normalizeAuthKeyHeaderValue(key) {
     if (key == null || key === '') return '';
@@ -124,6 +124,8 @@ function friendlyLoadError(message) {
         text = text.replace(/^error:\s*/i, '').trim();
     if (/^parsererror:/i.test(text))
         return 'Server did not return a valid response. Check Web API URL and that Import Export API is running.';
+    if (/^timeout:/i.test(text) || /timeout/i.test(text))
+        return 'Connection timed out. Check Server Name/IP, SQL port (1433), firewall, and that Web API can reach SQL Server.';
     return text;
 }
 
@@ -209,11 +211,12 @@ function onConnectSuccess(authKey, server, database, companyCode) {
 }
 
 function onLoadDatabases() {
-    setConnMessage('', false);
     var payload = validateForLoadDb();
     if (!payload) return;
 
+    setConnMessage('Connecting to SQL Server…', false);
     $('#impConnLoadDb').prop('disabled', true);
+    if (typeof Showloader === 'function') Showloader();
     ImportExportService.GetImportDatabaseList(payload, IMPORT_CONN_API_OPTS).then(function (res) {
         if (apiStatus(res) !== 'Y') {
             setConnMessage(friendlyLoadError(apiMsg(res) || 'Unable to load databases.'), true);
@@ -240,6 +243,7 @@ function onLoadDatabases() {
         resetDatabaseList();
     }).finally(function () {
         $('#impConnLoadDb').prop('disabled', false);
+        if (typeof HideLoader === 'function') HideLoader();
     });
 }
 
@@ -260,6 +264,8 @@ function onConnect() {
 
     var validatePayload = Object.assign({}, base, { DatabaseName: database });
     $('#impConnConnect').prop('disabled', true);
+    setConnMessage('Validating connection…', false);
+    if (typeof Showloader === 'function') Showloader();
 
     ImportExportService.ValidateImportConnection(validatePayload, IMPORT_CONN_API_OPTS).then(function (res) {
         if (apiStatus(res) !== 'Y') {
@@ -306,6 +312,7 @@ function onConnect() {
         setConnMessage(friendlyLoadError(extractApiErrorMessage(err) || 'Connection failed.'), true);
     }).finally(function () {
         $('#impConnConnect').prop('disabled', !($('#impConnDatabase').val()));
+        if (typeof HideLoader === 'function') HideLoader();
     });
 }
 
