@@ -12,8 +12,10 @@
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow-x: clip;
         overflow-y: visible;
+        position: relative;
+        isolation: isolate;
     }
 
     /* Long forms (closure, request) scroll with the ERP page — not trapped in the module root */
@@ -40,8 +42,27 @@
     }
 
     .mr-shell {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         padding: 2px max(2px, env(safe-area-inset-right)) 20px max(2px, env(safe-area-inset-left));
         padding-bottom: max(20px, env(safe-area-inset-bottom));
+    }
+
+    #mrModule .mr-panel.is-hidden {
+        display: none !important;
+        height: 0 !important;
+        overflow: hidden !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    #mrModule .mr-panel.is-hidden .paginator,
+    #mrModule .mr-panel.is-hidden .mr-pager-btn {
+        display: none !important;
     }
 
     .mr-hero {
@@ -84,6 +105,43 @@
         gap: 6px;
         margin: 10px 0 0;
         width: 100%;
+        max-width: 100%;
+    }
+
+    #mrModule[data-mr-page="main"] .mr-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 6px;
+        width: 100%;
+        max-width: 100%;
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        padding: 4px 0 6px;
+        margin-bottom: 2px;
+        background: #f4f6fb;
+        box-shadow: 0 6px 12px -8px rgba(15, 23, 42, 0.35);
+    }
+
+    #mrModule[data-mr-page="main"] .mr-tab {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: 100%;
+        overflow: visible;
+    }
+
+    #mrModule[data-mr-page="main"] .mr-tab-label {
+        flex: 0 1 auto;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+    }
+
+    /* Finance report / posted-costing panels live on MaintenanceRequestReport only — never on main module */
+    #mrModule[data-mr-page="main"] #panelReport,
+    #mrModule[data-mr-page="main"] #panelClosedCosting {
+        display: none !important;
     }
 
     #mrModule[data-mr-page="finance"] .mr-tabs {
@@ -99,6 +157,50 @@
     #mrModule[data-mr-single-report="1"] #panelCosting,
     #mrModule[data-mr-single-report="1"] #panelClosedCosting {
         display: none !important;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-shell {
+        max-width: 1280px;
+        margin: 0 auto;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-panel {
+        padding-top: 0;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-kpis {
+        margin-top: 6px;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-filters {
+        grid-template-columns: minmax(148px, 1fr) minmax(148px, 1fr) minmax(160px, 1.15fr) minmax(140px, 1fr);
+        align-items: end;
+        gap: 12px 16px;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-filters label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #6b7280;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-filters .mr-control {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #mrModule[data-mr-single-report="1"] .mr-report-card {
+        margin-top: 4px;
+    }
+
+    #mrModule[data-mr-page="finance"] #panelReport .mr-report-actions .mr-btn-primary {
+        box-shadow: 0 2px 8px rgba(124, 77, 255, 0.22);
+    }
+
+    #mrModule[data-mr-page="finance"] #panelReport .mr-report-actions .mr-btn {
+        min-width: 148px;
     }
 
     #btnFinanceBackMain {
@@ -1120,7 +1222,6 @@
     }
 
     #tblSpares .col-no { text-align: center; }
-    #tblSpares .col-qty { text-align: center; }
     #tblSpares .col-del { text-align: center; }
 
     #tblSpares.bizsol-col-expand thead th {
@@ -1143,9 +1244,12 @@
     }
 
     #tblSpares thead th.col-no,
-    #tblSpares thead th.col-qty,
     #tblSpares thead th.col-del {
         text-align: center;
+    }
+
+    #tblSpares thead th.col-qty {
+        text-align: left;
     }
 
     #tblSpares thead th.col-action {
@@ -1220,8 +1324,13 @@
         color: #111827;
     }
 
+    #tblSpares tbody td.col-qty {
+        text-align: right;
+        padding-right: 10px;
+    }
+
     #tblSpares .mr-spare-qty {
-        text-align: center;
+        text-align: right;
         font-weight: 600;
         -moz-appearance: textfield;
     }
@@ -1586,6 +1695,22 @@
         scrollbar-gutter: stable;
         border: 1px solid var(--mr-border-shell);
         border-radius: 12px;
+        background: #fff;
+    }
+
+    .mr-report-table-wrap #tblReport thead th:first-child {
+        border-top-left-radius: 11px;
+    }
+
+    .mr-report-table-wrap #tblReport thead th:last-child {
+        border-top-right-radius: 11px;
+    }
+
+    #tblReport tbody tr.mr-report-total-row td.col-report-machine,
+    #tblReport tbody tr.mr-report-total-row td.col-report-type,
+    #tblReport tbody tr.mr-report-total-row td.col-report-priority,
+    #tblReport tbody tr.mr-report-total-row td.col-report-status {
+        border-top: 2px solid var(--mr-border-row-strong);
     }
 
     .mr-report-table-wrap.is-loading {
@@ -1833,8 +1958,22 @@
         color: #1f2937;
     }
 
-    #tblItems .col-no { width: 42px; text-align: center; }
-    #tblItems .col-del { width: 52px; text-align: center; }
+    #tblItems .col-no,
+    #tblItems .col-del { text-align: center; }
+
+    #tblItems thead th[data-bizsol-col="qty-used"] {
+        text-align: left;
+    }
+
+    #tblItems tbody td.col-qty-used {
+        text-align: right;
+        padding-right: 10px;
+    }
+
+    #tblItems .mr-item-qty {
+        text-align: right;
+        font-weight: 600;
+    }
 
     #tblItems .mr-item-no { color: #6b7280; font-weight: 700; text-align: center; }
 
@@ -1979,6 +2118,8 @@
     #tblSentOut.bizsol-manual-cols,
     #tblSpares.bizsol-manual-cols {
         min-width: 100%;
+        width: 100%;
+        box-sizing: border-box;
     }
 
     #tblItems td.col-del.bizsol-action-cell,
@@ -2046,8 +2187,8 @@
         font-size: 12px;
     }
 
-    #tblSentOut .col-no { width: 3%; min-width: 28px; text-align: center; }
-    #tblSentOut .col-del { width: 4%; min-width: 40px; text-align: center; }
+    #tblSentOut .col-no,
+    #tblSentOut .col-del { text-align: center; }
 
     #tblSentOut .mr-spare-field {
         width: 100%;
@@ -2117,18 +2258,46 @@
     }
 
     #tblSentOut .mr-date-inline.mr-date-inline-fullpick {
-        display: block;
+        display: flex;
+        align-items: center;
+        gap: 0;
         position: relative;
         width: 100%;
         height: 32px;
         min-height: 32px;
+        box-sizing: border-box;
+        border: 1px solid var(--mr-border-field);
+        border-radius: 8px;
+        background: #fff;
         cursor: pointer;
+        overflow: visible;
+        min-width: 108px;
+    }
+
+    #tblSentOut .mr-date-inline-fullpick:focus-within {
+        border-color: #7c4dff;
+        box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14);
     }
 
     #tblSentOut .mr-date-inline-fullpick .mr-sent-date-text,
     #tblSentOut .mr-date-inline-fullpick .mr-sent-return-text {
-        width: 100%;
-        padding-right: 30px;
+        flex: 1 1 auto;
+        min-width: 74px;
+        width: auto;
+        height: 30px;
+        min-height: 30px;
+        margin: 0;
+        padding: 0 4px 0 7px;
+        border: 0;
+        box-shadow: none;
+        background: transparent;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 30px;
+        white-space: nowrap;
+        overflow: visible;
+        text-overflow: clip;
+        letter-spacing: 0;
         cursor: pointer;
         caret-color: transparent;
         pointer-events: none;
@@ -2136,13 +2305,18 @@
     }
 
     #tblSentOut .mr-date-inline-icon {
-        position: absolute;
-        top: 50%;
-        right: 9px;
+        position: static;
+        flex: 0 0 22px;
+        width: 22px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 3px;
         color: #9ca3af;
-        font-size: 13px;
+        font-size: 11px;
         line-height: 1;
-        transform: translateY(-50%);
+        transform: none;
         pointer-events: none;
         z-index: 2;
     }
@@ -2164,6 +2338,14 @@
 
     #tblSentOut td:has(.mr-date-inline-fullpick) {
         overflow: visible;
+        min-width: 116px;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    #tblSentOut thead th[data-bizsol-col="sent-date"],
+    #tblSentOut thead th[data-bizsol-col="expected-return"] {
+        min-width: 118px;
     }
 
     #panelClosure .mr-sent-out-shell {
@@ -2313,6 +2495,14 @@
 
     #tblCostParts tbody td { padding: 8px 12px; font-size: 13px; line-height: 1.35; }
     #tblCostParts .num, #tblCostParts th.num { text-align: right; }
+
+    #panelCosting #tblCostParts .mr-cost-rate,
+    #tblCostParts input.mr-cost-rate {
+        text-align: right;
+        font-weight: 600;
+        padding-right: 10px;
+    }
+
     #tblCostParts .mr-cost-amount { font-weight: 700; color: #111827; }
     #tblCostParts .col-del { width: 52px; text-align: center; }
     #tblCostParts .mr-item-no { color: #6b7280; font-weight: 700; text-align: center; }
@@ -2495,6 +2685,19 @@
 
     #panelCosting .mr-cost-panel-card--parts .mr-spare-note {
         margin: 10px 0 0;
+    }
+
+    #panelCosting #tblCostParts thead th.col-no,
+    #panelCosting #tblCostParts td.mr-item-no {
+        text-align: center;
+    }
+
+    #panelCosting #txtCostManHours,
+    #panelCosting #txtLabourRate,
+    #panelCosting #txtVendorCharge,
+    #panelCosting #txtMiscCharge {
+        text-align: right;
+        font-weight: 600;
     }
 
     #panelCosting .mr-cost-panel-card--signoff .mr-cost-sign {
@@ -3609,32 +3812,104 @@
         max-width: 100%;
     }
 
-    .mr-open-closure-edit {
-        height: 32px;
-        padding: 0 12px;
-        border: 1px solid #2563eb;
+    .mr-open-closure-edit.is-icon-only {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        padding: 0;
+        border: 1px solid #bfdbfe;
         border-radius: 8px;
         background: #fff;
         color: #2563eb;
-        font-size: 12px;
-        font-weight: 800;
         cursor: pointer;
-        white-space: nowrap;
+        box-sizing: border-box;
     }
 
-    .mr-open-closure-edit:hover {
+    .mr-open-closure-edit.is-icon-only svg {
+        width: 15px;
+        height: 15px;
+        display: block;
+    }
+
+    .mr-open-closure-edit.is-icon-only:hover {
         background: #eff6ff;
-        border-color: #1d4ed8;
+        border-color: #60a5fa;
         color: #1d4ed8;
     }
 
-    .mr-open-closure-edit.is-disabled,
-    .mr-open-closure-edit:disabled {
+    .mr-open-closure-edit.is-icon-only:focus {
+        outline: 2px solid #93c5fd;
+        outline-offset: 1px;
+    }
+
+    .mr-open-closure-edit.is-icon-only.is-disabled,
+    .mr-open-closure-edit.is-icon-only:disabled {
         border-color: #e5e7eb;
         background: #f3f4f6;
         color: #9ca3af;
         cursor: not-allowed;
         opacity: 0.85;
+    }
+
+    .mr-open-closure-edit.is-icon-only.is-disabled:hover,
+    .mr-open-closure-edit.is-icon-only:disabled:hover {
+        background: #f3f4f6;
+        border-color: #e5e7eb;
+        color: #9ca3af;
+    }
+
+    .mr-open-request-delete.is-icon-only {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        padding: 0;
+        border: 1px solid #fecaca;
+        border-radius: 8px;
+        background: #fff;
+        color: #dc2626;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+
+    .mr-open-request-delete.is-icon-only svg {
+        width: 15px;
+        height: 15px;
+        display: block;
+    }
+
+    .mr-open-request-delete.is-icon-only:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+        color: #b91c1c;
+    }
+
+    .mr-open-request-delete.is-icon-only:focus {
+        outline: 2px solid #fca5a5;
+        outline-offset: 1px;
+    }
+
+    .mr-open-request-delete.is-icon-only.is-disabled,
+    .mr-open-request-delete.is-icon-only:disabled {
+        border-color: #e5e7eb;
+        background: #f3f4f6;
+        color: #9ca3af;
+        cursor: not-allowed;
+        opacity: 0.85;
+    }
+
+    .mr-open-request-delete.is-icon-only.is-disabled:hover,
+    .mr-open-request-delete.is-icon-only:disabled:hover {
+        background: #f3f4f6;
+        border-color: #e5e7eb;
+        color: #9ca3af;
     }
 
     .mr-closed-view {
@@ -3647,7 +3922,7 @@
         border-radius: 7px;
         background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
         color: #fff;
-        font-size: 11px;
+        font-size: 8px;
         font-weight: 800;
         cursor: pointer;
     }
@@ -3663,30 +3938,66 @@
         max-width: 100%;
     }
 
-    .mr-closed-closure-edit {
+    .mr-closed-action-icons {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        height: 30px;
-        padding: 0 11px;
-        border: 1px solid #2563eb;
-        border-radius: 7px;
-        background: #fff;
-        color: #2563eb;
-        font-size: 11px;
-        font-weight: 800;
-        cursor: pointer;
-        white-space: nowrap;
+        gap: 5px;
+        flex-wrap: nowrap;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
-    .mr-closed-closure-edit:hover {
+    .mr-closed-closure-edit.is-icon-only,
+    .mr-closed-request-delete.is-icon-only {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        width: 30px;
+        height: 30px;
+        min-width: 30px;
+        padding: 0;
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+        box-sizing: border-box;
+    }
+
+    .mr-closed-closure-edit.is-icon-only {
+        border: 1px solid #bfdbfe;
+        color: #2563eb;
+    }
+
+    .mr-closed-request-delete.is-icon-only {
+        border: 1px solid #fecaca;
+        color: #dc2626;
+    }
+
+    .mr-closed-closure-edit.is-icon-only svg,
+    .mr-closed-request-delete.is-icon-only svg {
+        width: 15px;
+        height: 15px;
+        display: block;
+    }
+
+    .mr-closed-closure-edit.is-icon-only:hover {
         background: #eff6ff;
-        border-color: #1d4ed8;
+        border-color: #60a5fa;
         color: #1d4ed8;
     }
 
-    .mr-closed-closure-edit.is-disabled,
-    .mr-closed-closure-edit:disabled {
+    .mr-closed-request-delete.is-icon-only:hover {
+        background: #fef2f2;
+        border-color: #f87171;
+        color: #b91c1c;
+    }
+
+    .mr-closed-closure-edit.is-icon-only.is-disabled,
+    .mr-closed-closure-edit.is-icon-only:disabled,
+    .mr-closed-request-delete.is-icon-only.is-disabled,
+    .mr-closed-request-delete.is-icon-only:disabled {
         border-color: #e5e7eb;
         background: #f3f4f6;
         color: #9ca3af;
@@ -3707,12 +4018,20 @@
     }
 
     #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap .mr-closed-view,
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap .mr-closed-closure-edit,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-view,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-closure-edit {
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-view {
         width: 100%;
         max-width: 100%;
         box-sizing: border-box;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.has-edit-icons .mr-closed-action-icons,
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap.has-edit-icons .mr-closed-action-icons {
+        justify-content: center;
+    }
+
+    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-action-icons,
+    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-action-icons {
+        justify-content: center;
     }
 
     #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only {
@@ -4005,10 +4324,10 @@
     #panelOpen #tblOpenRequests .col-open-status { width: 11%; }
     #panelOpen #tblOpenRequests .col-open-target { width: 7%; white-space: nowrap; font-weight: 600; }
     #panelOpen #tblOpenRequests th.col-open-action,
-    #panelOpen #tblOpenRequests td.col-open-action { width: 13%; white-space: normal; overflow: hidden; text-align: left; }
+    #panelOpen #tblOpenRequests td.col-open-action { width: 13%; min-width: 120px; white-space: normal; text-align: right; }
 
     #panelOpen #tblOpenRequests td.col-open-action.bizsol-action-cell {
-        overflow: hidden;
+        overflow: visible;
         text-overflow: clip;
     }
 
@@ -4200,12 +4519,22 @@
         line-height: 1.3;
     }
 
-    #panelOpen #tblOpenRequests .mr-open-close,
-    #panelOpen #tblOpenRequests .mr-open-closure-edit {
-        height: 30px;
-        padding: 0 11px;
-        font-size: 11px;
-        border-radius: 7px;
+    #panelOpen #tblOpenRequests .mr-open-close {
+        height: 26px;
+        min-height: 26px;
+        padding: 0 7px;
+        font-size: 9.5px;
+        font-weight: 700;
+        line-height: 1;
+        border-radius: 6px;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-closure-edit.is-icon-only {
+        height: 26px;
+        width: 26px;
+        min-width: 26px;
+        padding: 0;
+        border-radius: 6px;
     }
 
     #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap {
@@ -4219,11 +4548,65 @@
         box-sizing: border-box;
     }
 
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-close,
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-closure-edit {
-        width: 100%;
-        max-width: 100%;
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.has-action-icons {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        flex-wrap: nowrap;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-close {
         box-sizing: border-box;
+        flex: 0 0 auto;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.has-action-icons:not(.is-closure-completed) .mr-open-close {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 62px;
+        max-width: 78px;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.is-closure-completed .mr-open-close {
+        flex: 0 0 auto;
+        height: 26px;
+        min-height: 26px;
+        min-width: 38px;
+        max-width: 44px;
+        padding: 0 5px;
+        font-size: 9px;
+        letter-spacing: 0.01em;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-icons {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 5px;
+        flex: 0 0 auto;
+    }
+
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-closure-edit.is-icon-only,
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-request-delete.is-icon-only {
+        width: 26px;
+        max-width: 26px;
+        flex: 0 0 26px;
+        height: 26px;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-request-delete.is-icon-only {
+        height: 26px;
+        width: 26px;
+        min-width: 26px;
+        padding: 0;
+        border-radius: 6px;
+    }
+
+    #panelOpen #tblOpenRequests .mr-open-closure-edit.is-icon-only svg,
+    #panelOpen #tblOpenRequests .mr-open-request-delete.is-icon-only svg {
+        width: 13px;
+        height: 13px;
     }
 
     #panelOpen #tblOpenRequests .mr-open-type-cell {
@@ -4362,20 +4745,24 @@
 
     .is-hidden { display: none !important; }
 
+    /* Shared filter.css forces .paginator { display:flex !important } — scope to visible panels only */
+    #mrModule .mr-panel:not(.is-hidden) .paginator {
+        display: flex !important;
+    }
+
     @@media (max-width: 1280px) {
-        #mrModule[data-mr-page="main"] .mr-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
         #mrModule[data-mr-page="main"] .mr-tab {
             height: 36px;
             font-size: 11.5px;
             padding: 0 8px 0 5px;
         }
         #mrModule[data-mr-page="finance"] .mr-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .mr-tab-label { text-overflow: ellipsis; }
+        #mrModule[data-mr-page="finance"] .mr-tab-label,
+        #mrModule[data-mr-page="main"] .mr-tab-label { text-overflow: clip; overflow: visible; }
     }
 
     @@media (max-width: 1100px) {
         #mrModule[data-mr-page="main"] .mr-tabs {
-            grid-template-columns: repeat(5, minmax(64px, 1fr));
             gap: 4px;
         }
 
@@ -4409,7 +4796,6 @@
         }
         .mr-span-2 { grid-column: auto; }
         .mr-hero h1 { font-size: 17px; }
-        #mrModule[data-mr-page="main"] .mr-tabs { grid-template-columns: repeat(5, minmax(60px, 1fr)); }
         #mrModule[data-mr-page="finance"] .mr-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         #panelRequest .mr-assign-grid .mr-assign-downtime { max-width: 100%; justify-self: stretch; }
         .mr-finance-role, .mr-finance-steps { flex-wrap: wrap; }
@@ -4420,7 +4806,7 @@
         .mr-head-actions { flex-wrap: wrap; }
     }
 
-    /* Narrow tablet: horizontal tab strip (main module has 5 tabs) */
+    /* Narrow tablet: horizontal tab strip (main module has 4 nav tabs) */
     @@media (max-width: 900px) {
         #mrModule[data-mr-page="main"] .mr-tabs {
             display: flex;
@@ -4445,7 +4831,7 @@
             min-width: min(68vw, 200px);
             max-width: 85vw;
             height: 40px;
-            font-size: 12px;
+            font-size: 8px;
             scroll-snap-align: start;
         }
 
