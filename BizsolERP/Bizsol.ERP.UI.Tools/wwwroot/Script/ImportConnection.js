@@ -11,6 +11,8 @@ var dbListLoaded = false;
 var importPrefilterInstalled = false;
 var importConnModal = null;
 var importModuleLoaded = false;
+/** Import connection modal: errors in #impConnMessage; client timeout slightly above SQL connect timeout on API. */
+var IMPORT_CONN_API_OPTS = { suppressErrorToast: true, timeout: 45000 };
 
 function normalizeAuthKeyHeaderValue(key) {
     if (key == null || key === '') return '';
@@ -108,13 +110,44 @@ function validateForLoadDb() {
     return p;
 }
 
+function connTrim(v) {
+    return String(v == null ? '' : v).trim();
+}
+
 function friendlyLoadError(message) {
-    var text = message || 'Unable to load databases.';
+    var text = connTrim(message) || 'Unable to load databases.';
     if (/login failed/i.test(text))
         return 'Login failed. Check Server Name, User Name, and Password.';
-    if (/network-related|timeout|host/i.test(text))
+    if (/network-related|timeout|host|named pipes|actively refused/i.test(text))
         return 'Cannot reach the server. Check Server Name / IP and network.';
+    if (/^error:\s*/i.test(text))
+        text = text.replace(/^error:\s*/i, '').trim();
+    if (/^parsererror:/i.test(text))
+        return 'Server did not return a valid response. Check Web API URL and that Import Export API is running.';
+    if (/^timeout:/i.test(text) || /timeout/i.test(text))
+        return 'Connection timed out. Check Server Name/IP, SQL port (1433), firewall, and that Web API can reach SQL Server.';
     return text;
+}
+
+function extractApiErrorMessage(err) {
+    if (!err) return '';
+    var xhr = err.xhr;
+    if (xhr && xhr.responseJSON) {
+        var fromJson = apiMsg(xhr.responseJSON);
+        if (fromJson) return fromJson;
+    }
+    if (xhr && xhr.responseText) {
+        var raw = String(xhr.responseText).trim();
+        if (raw) {
+            try {
+                var parsed = JSON.parse(raw);
+                var msg = apiMsg(parsed);
+                if (msg) return msg;
+            } catch (e) { /* plain text or HTML */ }
+            if (raw.indexOf('<') < 0 && raw.length <= 600) return raw;
+        }
+    }
+    return err.message || '';
 }
 
 function installImportAuthPrefilter() {
@@ -178,12 +211,13 @@ function onConnectSuccess(authKey, server, database, companyCode) {
 }
 
 function onLoadDatabases() {
-    setConnMessage('', false);
     var payload = validateForLoadDb();
     if (!payload) return;
 
+    setConnMessage('Connecting to SQL Server…', false);
     $('#impConnLoadDb').prop('disabled', true);
-    ImportExportService.GetImportDatabaseList(payload).then(function (res) {
+    if (typeof Showloader === 'function') Showloader();
+    ImportExportService.GetImportDatabaseList(payload, IMPORT_CONN_API_OPTS).then(function (res) {
         if (apiStatus(res) !== 'Y') {
             setConnMessage(friendlyLoadError(apiMsg(res) || 'Unable to load databases.'), true);
             resetDatabaseList();
@@ -205,11 +239,11 @@ function onLoadDatabases() {
             if (typeof $select[0].showPicker === 'function') $select[0].showPicker();
         } catch (e) { /* ignore */ }
     }).catch(function (err) {
-        var msg = (err && err.xhr && err.xhr.responseText) ? err.xhr.responseText : (err && err.message) || '';
-        setConnMessage(friendlyLoadError(msg), true);
+        setConnMessage(friendlyLoadError(extractApiErrorMessage(err)), true);
         resetDatabaseList();
     }).finally(function () {
         $('#impConnLoadDb').prop('disabled', false);
+        if (typeof HideLoader === 'function') HideLoader();
     });
 }
 
@@ -230,8 +264,10 @@ function onConnect() {
 
     var validatePayload = Object.assign({}, base, { DatabaseName: database });
     $('#impConnConnect').prop('disabled', true);
+    setConnMessage('Validating connection…', false);
+    if (typeof Showloader === 'function') Showloader();
 
-    ImportExportService.ValidateImportConnection(validatePayload).then(function (res) {
+    ImportExportService.ValidateImportConnection(validatePayload, IMPORT_CONN_API_OPTS).then(function (res) {
         if (apiStatus(res) !== 'Y') {
             setConnMessage(apiMsg(res) || 'Connection failed.', true);
             return;
@@ -262,7 +298,7 @@ function onConnect() {
             MainDatabaseName: mainDb,
             DmsDatabaseName: dmsDb,
             CompanyCode: apiVal(res, 'CompanyCode')
-        }).then(function (keyRes) {
+        }, IMPORT_CONN_API_OPTS).then(function (keyRes) {
             var newKey = apiAuthKey(keyRes);
             if (apiStatus(keyRes) !== 'Y' || !newKey) {
                 setConnMessage(apiMsg(keyRes) || 'Could not build connection key.', true);
@@ -270,12 +306,13 @@ function onConnect() {
             }
             onConnectSuccess(newKey, base.ServerName, erpDb, apiVal(res, 'CompanyCode'));
         }).catch(function (err) {
-            setConnMessage((err && err.message) || 'Could not build connection key.', true);
+            setConnMessage(friendlyLoadError(extractApiErrorMessage(err) || 'Could not build connection key.'), true);
         });
     }).catch(function (err) {
-        setConnMessage((err && err.message) || 'Connection failed.', true);
+        setConnMessage(friendlyLoadError(extractApiErrorMessage(err) || 'Connection failed.'), true);
     }).finally(function () {
         $('#impConnConnect').prop('disabled', !($('#impConnDatabase').val()));
+        if (typeof HideLoader === 'function') HideLoader();
     });
 }
 
@@ -296,6 +333,7 @@ function ensureImportConnModal() {
 
 function showImportConnModal() {
     if (!ensureImportConnModal()) return;
+    $('#impConnServer, #impConnUser, #impConnPassword').val('');
     resetDatabaseList();
     applyAuthFieldsState();
     setConnMessage('', false);
