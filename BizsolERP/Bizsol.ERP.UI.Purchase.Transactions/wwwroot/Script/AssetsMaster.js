@@ -37,6 +37,65 @@ let G_DepYearLoad = Promise.resolve();
 const TITLE_BRANCH_NEW = 'Adding a new Asset is not allowed for this branch.';
 const TITLE_BRANCH_EDIT = 'Editing is not allowed for this branch.';
 
+function ensureAssetMasterMobileCss() {
+    let style = document.getElementById('amm-mobile-css');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'amm-mobile-css';
+        document.head.appendChild(style);
+    }
+    style.textContent = `
+@media (max-width: 768px) {
+    #AssetsMasterPage.amm-page { padding-left: 8px; padding-right: 8px; }
+    #ammDetailPanel .amm-ci-po-list-header { padding: 12px 14px; }
+    #ammDetailPanel .amm-ci-po-step-card { padding: 14px 12px 18px; overflow-x: hidden; }
+    .amm-ci-po-header-top { align-items: flex-start; }
+    .amm-ci-po-footer-actions { width: 100%; justify-content: flex-end; }
+    #ammDetailPanel .amm-ci-po-back-btn,
+    #ammDetailPanel .btn-amm-master-attach,
+    #ammDetailPanel .btn-amm-save { padding: 8px 12px; font-size: 0.8rem; }
+    #ammDepYearSection .amm-table-wrap { width: 100% !important; max-width: 100% !important; overflow-x: hidden !important; }
+    #ammDepYearSection .amm-dep-table { width: 100% !important; table-layout: fixed !important; }
+    #ammDepYearSection .amm-dep-table th,
+    #ammDepYearSection .amm-dep-table td { white-space: normal !important; padding: 8px 6px !important; vertical-align: middle; }
+    #ammDepYearSection .amm-dep-table th:first-child,
+    #ammDepYearSection .amm-dep-table td:first-child { width: 48% !important; }
+    #ammDepYearSection .amm-dep-table th:nth-child(2),
+    #ammDepYearSection .amm-dep-table td:nth-child(2) { width: 52% !important; min-width: 0 !important; max-width: none !important; }
+    #ammDepYearSection .amm-dep-table thead th { padding: 10px 8px !important; font-size: 11px !important; letter-spacing: 0.03em !important; white-space: nowrap !important; }
+    #ammDepYearSection .amm-dep-table tfoot td,
+    #ammDepYearSection .amm-dep-table tfoot td:first-child { padding: 8px 6px !important; line-height: 1.3; }
+    #ammDepYearSection .js-dep-amt,
+    #ammDepYearSection .amm-available-value { min-width: 0 !important; width: 100% !important; padding: 8px 8px !important; font-size: 13px !important; }
+}
+#ammListPanel .amm-table-wrap { overflow: auto; }
+#AssetsMasterPage #tblAssetList.amm-table { width: max-content; min-width: 100%; }
+#ammDetailPanel .amm-fg .select2-container .select2-selection--single {
+    height: var(--amm-field-height, 30px) !important;
+    min-height: var(--amm-field-height, 30px) !important;
+    max-height: var(--amm-field-height, 30px) !important;
+    border: 1.5px solid #e2e8f0 !important;
+    border-radius: 10px !important;
+    box-sizing: border-box !important;
+}
+#ammDetailPanel .amm-fg .select2-container .select2-selection--single .select2-selection__rendered {
+    padding-left: 13px !important;
+    padding-right: 28px !important;
+    font-size: 13.5px !important;
+    line-height: calc(var(--amm-field-height, 30px) - 2px) !important;
+    color: #1e293b !important;
+}
+#ammDetailPanel .amm-fg .select2-container .select2-selection--single .select2-selection__arrow {
+    height: calc(var(--amm-field-height, 30px) - 2px) !important;
+}
+#ammDetailPanel.amm-readonly .amm-fg .select2-container .select2-selection--single,
+#ammDetailPanel #ddlAssetType:disabled + .select2-container .select2-selection--single {
+    background-color: #f1f5f9 !important;
+}`;
+}
+
+ensureAssetMasterMobileCss();
+
 function ammShowLoader() {
     if (typeof Showloader === 'function') Showloader();
 }
@@ -349,8 +408,8 @@ function setAssetDetailFormMode(mode) {
             $save.attr('title', isEdit ? TITLE_BRANCH_EDIT : TITLE_BRANCH_NEW);
         }
     }
-    syncCreateMachineFieldsVisibility();
     applyDepYearLocks();
+    $('#ddlAssetType, #ddlMachineNo').trigger('change.select2');
 }
 
 function ammClearBranchFormState() {
@@ -366,7 +425,7 @@ function isAmmRecordVerified(item) {
 function findAssetListRowByCode(code) {
     const pk = parseInt(code, 10) || 0;
     return (G_AssetListRows || []).find(function (x) {
-        return parseInt(x.Code || x.AssetsMaster_Code, 10) === pk;
+        return parseInt(x.Code || x.code || x.AssetsMaster_Code || x.assetsMaster_Code, 10) === pk;
     });
 }
 
@@ -522,7 +581,7 @@ function ResetAssetForm() {
     ammClearBranchFormState();
     $('#hdnAssetCode').val('0');
     $('#txtRefNo').val('');
-    $('#ddlAssetType').val('');
+    $('#ddlAssetType').val('').trigger('change');
     $('#txtAssetTagNo').val('');
     $('#txtAssetLife').val('');
     $('#txtLocation').val('');
@@ -533,13 +592,14 @@ function ResetAssetForm() {
     $('#txtPurchaseDate').val('');
     $('#txtApplicableDateOfDep').val(getTodayIsoLocal());
     $('#txtStartOfUsingDate').val('');
+    $('#ddlMachineNo').val('').trigger('change');
     $('#ddlDepartment').val('');
     $('#tblAssetDepYearsBody').empty();
     G_DepSavedRows = [];
     rebuildDepYearGrid();
     if (G_ShowDebitAccount) bindAccountDropdown('#ddlDebitAccount', 0);
     if (G_ShowCreditAccount) bindAccountDropdown('#ddlCreditAccount', 0);
-    resetCreateMachineUi();
+    $('#hdnMachineMasterCode').val('0');
     syncAssetsMasterAttachButton(false);
 }
 
@@ -632,7 +692,9 @@ function formatDisplayDatePlain(val) {
 }
 
 function assetEntryDateIsoFromRow(item) {
-    return parsePurchaseDateToIso(item.DateOfPurchase || item.PurchaseDate || '');
+    return parsePurchaseDateToIso(
+        assetListFieldValue(item, 'DateOfPurchase') || assetListFieldValue(item, 'PurchaseDate') || ''
+    );
 }
 
 function ammListHasAttachmentYes(item) {
@@ -671,52 +733,245 @@ function buildAssetListActionHtml(code, entryDateIso, hasAttach, item) {
     );
 }
 
-function mapAssetRowForGrid(item, rowIndex) {
-    const code = parseInt(item.Code || item.AssetsMaster_Code || 0, 10) || 0;
+const AMM_LIST_VISIBLE_KEYS = {
+    refno: 1,
+    assettagno: 1,
+    assettype: 1,
+    location: 1,
+    dateofpurchase: 1,
+    purchasedate: 1,
+    assetvalue: 1,
+    department: 1,
+    machineno: 1
+};
+
+function isVisibleAssetListKey(norm) {
+    return !!AMM_LIST_VISIBLE_KEYS[norm];
+}
+
+const AMM_LIST_LABELS = {
+    refno: 'Ref No',
+    assettagno: 'Tag No',
+    assettype: 'Asset Type',
+    assetgroupname: 'Asset Group',
+    location: 'Location',
+    currency: 'Currency',
+    assetvalue: 'Asset Value',
+    dateofpurchase: 'Date of Purchase',
+    purchasedate: 'Date of Purchase',
+    department: 'Department',
+    machineno: 'Machine No',
+    assetlife: 'Asset Life',
+    accumulateddep: 'Accumulated Dep',
+    assetsdays: 'Assets Days',
+    deppercentage: 'Dep %',
+    itdespvalue: 'IT Desp Value'
+};
+
+const AMM_LIST_ORDER = [
+    'refno', 'assettagno', 'assettype', 'location',
+    'dateofpurchase', 'purchasedate', 'assetvalue', 'department', 'machineno',
+    'assetgroupname', 'currency', 'assetlife', 'accumulateddep',
+    'assetsdays', 'deppercentage', 'itdespvalue'
+];
+
+const AMM_LIST_AMOUNT_KEYS = {
+    assetvalue: 1,
+    accumulateddep: 1,
+    itdespvalue: 1
+};
+
+const AMM_LIST_NUMERIC_KEYS = {
+    assetvalue: 1,
+    accumulateddep: 1,
+    itdespvalue: 1,
+    assetlife: 1,
+    assetsdays: 1,
+    deppercentage: 1
+};
+
+function assetListKeyNorm(key) {
+    return String(key || '').replace(/[\s_]/g, '').toLowerCase();
+}
+
+function assetListDisplayLabel(key) {
+    const norm = assetListKeyNorm(key);
+    if (AMM_LIST_LABELS[norm]) return AMM_LIST_LABELS[norm];
+    return String(key || '')
+        .replace(/_/g, ' ')
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function assetListFieldValue(item, key) {
+    if (!item || key == null) return '';
+    if (item[key] != null && item[key] !== '') return item[key];
+    const want = assetListKeyNorm(key);
+    const found = Object.keys(item).find(function (k) {
+        return assetListKeyNorm(k) === want;
+    });
+    return found != null && item[found] != null ? item[found] : '';
+}
+
+function discoverAssetListColumns(rows) {
+    const seen = {};
+    const keys = [];
+    let hasRefNo = false;
+    (rows || []).forEach(function (row) {
+        Object.keys(row || {}).forEach(function (key) {
+            if (assetListKeyNorm(key) === 'refno') hasRefNo = true;
+        });
+    });
+    (rows || []).forEach(function (row) {
+        Object.keys(row || {}).forEach(function (key) {
+            let sourceKey = key;
+            let norm = assetListKeyNorm(key);
+            if (norm === 'purchasedate') norm = 'dateofpurchase';
+            if (norm === 'assetname') {
+                if (hasRefNo) return;
+                norm = 'refno';
+                sourceKey = 'RefNo';
+            }
+            if (!norm || seen[norm]) return;
+            seen[norm] = true;
+            keys.push(sourceKey);
+        });
+    });
+    if (!seen.machineno) keys.push('MachineNo');
+    keys.sort(function (a, b) {
+        const ia = AMM_LIST_ORDER.indexOf(assetListKeyNorm(a));
+        const ib = AMM_LIST_ORDER.indexOf(assetListKeyNorm(b));
+        const sa = ia < 0 ? 1000 : ia;
+        const sb = ib < 0 ? 1000 : ib;
+        if (sa !== sb) return sa - sb;
+        return String(a).localeCompare(String(b));
+    });
+    return keys;
+}
+
+function formatAssetListCell(key, value) {
+    if (value == null || value === '') return '';
+    const norm = assetListKeyNorm(key);
+    if (norm.indexOf('date') >= 0) return formatDisplayDatePlain(value);
+    if (AMM_LIST_AMOUNT_KEYS[norm]) return formatAssetValuePlain(value);
+    return value;
+}
+
+function classifyAssetListColumn(key, sample) {
+    const norm = assetListKeyNorm(key);
+    if (norm.indexOf('date') >= 0) return 'date';
+    if (AMM_LIST_NUMERIC_KEYS[norm] || typeof sample === 'number') return 'numeric';
+    return 'string';
+}
+
+function mapAssetRowForGrid(item, rowIndex, columns) {
+    const code = parseInt(assetListFieldValue(item, 'Code') || assetListFieldValue(item, 'AssetsMaster_Code') || 0, 10) || 0;
     const entryDateIso = assetEntryDateIsoFromRow(item);
     const hasAttach = ammListHasAttachmentYes(item);
-    return {
+    const mapped = {
         Code: code,
-        'S.No.': rowIndex + 1,
-        'Ref No': item.RefNo || item.AssetName || '',
-        'Tag No': item.AssetTagNo || '',
-        'Asset Type': item.AssetType || '',
-        Location: item.Location || '',
-        'Date of Purchase': formatDisplayDatePlain(item.DateOfPurchase || item.PurchaseDate || ''),
-        'Asset Value': formatAssetValuePlain(item.AssetValue),
-        Department: item.Department || '',
-        Verify: item.Verify != null ? item.Verify : (item.verify != null ? item.verify : 'N'),
-        Action: buildAssetListActionHtml(code, entryDateIso, hasAttach, item)
+        'S.No.': rowIndex + 1
     };
+    (columns || []).forEach(function (key) {
+        let value = assetListFieldValue(item, key);
+        const norm = assetListKeyNorm(key);
+        if (norm === 'refno' && (value == null || value === '')) {
+            value = assetListFieldValue(item, 'AssetName');
+        }
+        if ((norm === 'dateofpurchase' || norm === 'purchasedate') && (value == null || value === '')) {
+            value = assetListFieldValue(item, 'PurchaseDate') || assetListFieldValue(item, 'DateOfPurchase');
+        }
+        if (norm === 'machineno' && (value == null || value === '')) {
+            value = assetListFieldValue(item, 'MachineNo') || assetListFieldValue(item, 'Machine Number');
+        }
+        mapped[assetListDisplayLabel(key)] = formatAssetListCell(key, value);
+    });
+    mapped.Verify = assetListFieldValue(item, 'Verify') || 'N';
+    mapped.Action = buildAssetListActionHtml(code, entryDateIso, hasAttach, item);
+    return mapped;
+}
+
+const AMM_LIST_DEFAULT_WIDTHS = {
+    'S.No.': 52,
+    'Ref No': 118,
+    'Tag No': 128,
+    'Asset Type': 132,
+    Location: 120,
+    'Date of Purchase': 168,
+    'Asset Value': 128,
+    Department: 132,
+    'Machine No': 128,
+    Action: 248,
+    '__bizsol_action__': 248
+};
+
+function fitAssetListColumns() {
+    const tableId = 'tblAssetList';
+    const table = document.getElementById(tableId);
+    if (!table || typeof window.bizsolApplyManualColumnWidths !== 'function') {
+        return;
+    }
+    const widths = {};
+    $(table).find('thead tr:first th').each(function () {
+        if (this.style.display === 'none') return;
+        const col = $(this).attr('data-bizsol-col');
+        if (!col) return;
+        widths[col] = AMM_LIST_DEFAULT_WIDTHS[col] || 100;
+    });
+    window['columnWidths_' + tableId] = widths;
+    window['columnWidthsReady_' + tableId] = true;
+    window.bizsolApplyManualColumnWidths(tableId);
 }
 
 function bindAssetsMasterGridData(filteredRows) {
     const rows = filteredRows || [];
     if (!rows.length) {
         $('#table-header-AssetsMaster').empty();
-        $('#table-body-AssetsMaster').html('<tr><td colspan="10" class="text-center text-muted py-4">No records found.</td></tr>');
+        $('#table-body-AssetsMaster').html('<tr><td colspan="20" class="text-center text-muted py-4">No records found.</td></tr>');
         $('#paginator-tblAssetList').empty();
         return;
     }
 
+    const sourceColumns = discoverAssetListColumns(rows);
     const mapped = rows.map(function (item, idx) {
-        return mapAssetRowForGrid(item, idx);
+        return mapAssetRowForGrid(item, idx, sourceColumns);
     });
-    const StringFilterColumn = ['Ref No', 'Tag No', 'Asset Type', 'Location', 'Department'];
-    const NumericFilterColumn = ['Asset Value'];
-    const DateFilterColumn = ['Date of Purchase'];
-    const StringdoubleFilterColumn = [];
-    const hiddenColumns = ['Code', 'Verify'];
+    const StringFilterColumn = [];
+    const NumericFilterColumn = [];
+    const DateFilterColumn = [];
     const ColumnAlignment = {
-        'S.No.': 'center;min-width:52px;white-space:nowrap;',
-        'Date of Purchase': 'center;white-space:nowrap;',
-        'Asset Value': 'right;white-space:nowrap;min-width:100px;',
-        Action: 'center;min-width:260px;white-space:nowrap;'
+        'S.No.': 'center;white-space:nowrap;',
+        Action: 'center;white-space:nowrap;'
     };
+
+    const hiddenColumns = ['Code', 'Verify'];
+    sourceColumns.forEach(function (key) {
+        const label = assetListDisplayLabel(key);
+        const norm = assetListKeyNorm(key);
+        if (!isVisibleAssetListKey(norm)) {
+            hiddenColumns.push(label);
+            return;
+        }
+        const sample = assetListFieldValue(rows[0], key);
+        const kind = classifyAssetListColumn(key, sample);
+        if (kind === 'date') {
+            DateFilterColumn.push(label);
+            ColumnAlignment[label] = 'center;white-space:nowrap;';
+        } else if (kind === 'numeric') {
+            NumericFilterColumn.push(label);
+            ColumnAlignment[label] = 'right;white-space:nowrap;';
+        } else {
+            StringFilterColumn.push(label);
+            ColumnAlignment[label] = 'left;white-space:nowrap;';
+        }
+    });
 
     if (typeof window.columnFilters === 'object' && window.columnFilters !== null) {
         window.columnFilters = {};
     }
+    delete window.columnWidths_tblAssetList;
+    delete window.columnWidthsReady_tblAssetList;
 
     BizsolCustomFilterGrid.CreateDataTable(
         'table-header-AssetsMaster',
@@ -727,13 +982,14 @@ function bindAssetsMasterGridData(filteredRows) {
         StringFilterColumn,
         NumericFilterColumn,
         DateFilterColumn,
-        StringdoubleFilterColumn,
+        [],
         hiddenColumns,
         ColumnAlignment,
         true,
         null,
         null
     );
+    fitAssetListColumns();
 }
 
 function applyAssetListSearch(rows) {
@@ -741,11 +997,9 @@ function applyAssetListSearch(rows) {
     const src = rows || G_AssetListRows || [];
     if (!q) return src.slice();
     return src.filter(function (row) {
-        const hay = [
-            row.RefNo, row.AssetName, row.AssetTagNo, row.AssetType,
-            row.Location, row.Department, row.AssetValue, row.AccumulatedDep,
-            row.DateOfPurchase, row.PurchaseDate
-        ].join(' ').toLowerCase();
+        const hay = Object.keys(row || {}).map(function (key) {
+            return row[key];
+        }).join(' ').toLowerCase();
         return hay.indexOf(q) >= 0;
     });
 }
@@ -776,17 +1030,42 @@ function formatDisplayDate(val) {
     return esc(formatDisplayDatePlain(val));
 }
 
+function matchAmmSelect2Height() {
+    const ref = document.getElementById('txtRefNo');
+    const height = ref ? Math.round(ref.getBoundingClientRect().height) : 30;
+    document.documentElement.style.setProperty('--amm-field-height', height + 'px');
+}
+
+function initAmmSearchSelect($ddl, placeholder, allowClear) {
+    if (!$ddl || !$ddl.length || !$.fn.select2) return;
+    if ($ddl.hasClass('select2-hidden-accessible')) $ddl.select2('destroy');
+    $ddl.select2({
+        width: '100%',
+        placeholder: placeholder,
+        allowClear: !!allowClear,
+        dropdownParent: $(document.body)
+    });
+    matchAmmSelect2Height();
+}
+
+function initAssetTypeSelect2() {
+    initAmmSearchSelect($('#ddlAssetType'), '-- Select Asset Type --', false);
+}
+
 function LoadAssetTypeDropdown(selected) {
     return AssetsMasterService.GetAssetTypeList().then(function (res) {
         const data = firstPayloadArray(res);
         const $ddl = $('#ddlAssetType');
-        $ddl.empty().append('<option value="">-- Select Asset Type --</option>');
+        if ($ddl.hasClass('select2-hidden-accessible')) $ddl.select2('destroy');
+        $ddl.empty().append('<option value=""></option>');
         data.forEach(function (item) {
             const val = item.Code || 0;
             const text = item.Desp || item.AssetTypeDesp || item.TypeDesp || '';
             $ddl.append(`<option value="${val}">${esc(text)}</option>`);
         });
         if (selected) $ddl.val(String(selected));
+        else $ddl.val('');
+        initAssetTypeSelect2();
     });
 }
 
@@ -819,56 +1098,29 @@ function LoadDepartmentDropdown(selected) {
     });
 }
 
-function LoadProcessTypeDropdown(selected) {
-    return AssetsMasterService.GetProcessTypeMasterList().then(function (res) {
+function initMachineNoSelect2() {
+    initAmmSearchSelect($('#ddlMachineNo'), '-- Select Machine No --', false);
+}
+
+function LoadMachineNoDropdown(selected) {
+    return AssetsMasterService.GetMachineNo().then(function (res) {
         const data = firstPayloadArray(res);
-        const $ddl = $('#ddlProcessTypeMaster');
-        $ddl.empty().append('<option value="">-- Select Process --</option>');
+        const $ddl = $('#ddlMachineNo');
+        if ($ddl.hasClass('select2-hidden-accessible')) $ddl.select2('destroy');
+        $ddl.empty().append('<option value="">-- Select Machine No --</option>');
         data.forEach(function (item) {
             const val = item.Code || item.code || 0;
-            const text = item.Desp || item.desp || item.ProcessName || item.processName || '';
+            const text = item.MachineNo || item.machineNo || item.Desp || '';
             if (val) $ddl.append(`<option value="${val}">${esc(text)}</option>`);
         });
         if (selected) $ddl.val(String(selected));
+        else $ddl.val('');
+        initMachineNoSelect2();
+        $('#hdnMachineMasterCode').val(parseInt($ddl.val(), 10) || 0);
     }).catch(function (err) {
-        console.error('LoadProcessTypeDropdown', err);
-        toastr.error('Could not load Process Type Master list. Redeploy USP_WebAPI_AssetsMaster and restart API.');
+        console.error('LoadMachineNoDropdown', err);
+        toastr.error('Could not load Machine No list.');
     });
-}
-
-function resetCreateMachineUi() {
-    $('#chkCreateMachine').prop('checked', false).prop('disabled', false);
-    $('#ddlProcessTypeMaster').val('');
-    $('#txtMachineShortName').val('');
-    $('#hdnMachineMasterCode').val('0');
-    $('#ammCreateMachineFields').hide();
-    $('#ammCreateMachineRow').show();
-    $('#ammMachineLinkedNote').hide();
-}
-
-function syncCreateMachineFieldsVisibility() {
-    const linked = (parseInt($('#hdnMachineMasterCode').val(), 10) || 0) > 0;
-    const isView = G_AssetDetailMode === 'view';
-
-    if (linked) {
-        $('#ammMachineLinkedNote').hide();
-        $('#ammCreateMachineRow').show();
-        $('#chkCreateMachine').prop('checked', true).prop('disabled', true);
-        $('#ammCreateMachineFields').show();
-        if ($('#ddlProcessTypeMaster option').length <= 1) {
-            LoadProcessTypeDropdown($('#ddlProcessTypeMaster').val());
-        }
-        return;
-    }
-
-    $('#ammMachineLinkedNote').hide();
-    $('#ammCreateMachineRow').show();
-    $('#chkCreateMachine').prop('disabled', isView);
-    const on = $('#chkCreateMachine').prop('checked');
-    $('#ammCreateMachineFields').toggle(on);
-    if (on && $('#ddlProcessTypeMaster option').length <= 1) {
-        LoadProcessTypeDropdown();
-    }
 }
 
 function isNewAssetForm() {
@@ -882,11 +1134,6 @@ function clearAssetTagOnTypeChange() {
 
 function validateAssetValueInput(el) {
     enforceMaxDecimalPlaces(el, getAmountDecimalPlaces());
-}
-
-function sanitizeMachineShortNameInput(el) {
-    if (!el) return;
-    el.value = (el.value || '').toString().replace(/[^A-Za-z0-9]/g, '').slice(0, 5);
 }
 
 function isValidAssetValueField() {
@@ -911,10 +1158,10 @@ function OpenNewAsset() {
             LoadAssetTypeDropdown(),
             LoadCurrencyDropdown(),
             LoadDepartmentDropdown(),
+            LoadMachineNoDropdown(),
             loadAccountFieldConfig()
         ]).then(function () {
             $('#txtAssetTagNo').val('');
-            syncCreateMachineFieldsVisibility();
         }).finally(ammHideLoader);
     });
 }
@@ -1300,26 +1547,6 @@ function validateAssetForm() {
         $('#ddlCreditAccount').focus();
         return false;
     }
-    const machineLinked = (parseInt($('#hdnMachineMasterCode').val(), 10) || 0) > 0;
-    const wantsMachine = machineLinked || $('#chkCreateMachine').prop('checked');
-    if (wantsMachine) {
-        if (!$('#ddlProcessTypeMaster').val()) {
-            toastr.warning('Please select Process Type Master.');
-            $('#ddlProcessTypeMaster').focus();
-            return false;
-        }
-        const shortName = ($('#txtMachineShortName').val() || '').trim();
-        if (!shortName) {
-            toastr.warning('Please enter Machine Short Name.');
-            $('#txtMachineShortName').focus();
-            return false;
-        }
-        if (!/^[A-Za-z0-9]{1,5}$/.test(shortName)) {
-            toastr.warning('Machine Short Name: up to 5 letters or numbers only (no special characters).');
-            $('#txtMachineShortName').focus();
-            return false;
-        }
-    }
     return true;
 }
 
@@ -1351,9 +1578,6 @@ function continueSaveAsset(code) {
     const purchaseDate = $('#txtPurchaseDate').val() || '';
     const applicableDateOfDep = $('#txtApplicableDateOfDep').val() || '';
     const startOfUsingDate = $('#txtStartOfUsingDate').val() || '';
-    const machineLinked = (parseInt($('#hdnMachineMasterCode').val(), 10) || 0) > 0;
-    const createMachine = !machineLinked && $('#chkCreateMachine').prop('checked');
-    const machineFieldsApply = createMachine || machineLinked;
     // TY_AssetsMaster — column names must match SQL user-defined table type
     const Details = [{
         Code: code,
@@ -1379,9 +1603,10 @@ function continueSaveAsset(code) {
         StartOfUsingDate: startOfUsingDate,
         DebitAccountMaster_Code: G_ShowDebitAccount ? (parseInt($('#ddlDebitAccount').val(), 10) || 0) : 0,
         CreditAccountMaster_Code: G_ShowCreditAccount ? (parseInt($('#ddlCreditAccount').val(), 10) || 0) : 0,
-        CreateMachine: createMachine ? 'Y' : 'N',
-        ProcessMaster_Code: machineFieldsApply ? (parseInt($('#ddlProcessTypeMaster').val(), 10) || 0) : 0,
-        MachineShortName: machineFieldsApply ? ($('#txtMachineShortName').val() || '').trim() : ''
+        CreateMachine: 'N',
+        ProcessMaster_Code: 0,
+        MachineShortName: '',
+        MachineMaster_Code: parseInt($('#ddlMachineNo').val(), 10) || 0
     }];
     const payload = { Code: code, Details: Details, Depreciation: readDepGridRows() };
 
@@ -1458,7 +1683,6 @@ function loadAssetRecord(code, mode) {
             data.StartOfUsingDate || data.startOfUsingDate || ''));
         const machineCode = parseInt(data.MachineMaster_Code || data.machineMaster_Code, 10) || 0;
         $('#hdnMachineMasterCode').val(machineCode);
-        $('#chkCreateMachine').prop('checked', false);
         $('#tblAssetDepYearsBody').empty();
         $('#ammDepYearSection').hide();
         G_DepSavedRows = [];
@@ -1467,7 +1691,7 @@ function loadAssetRecord(code, mode) {
             LoadAssetTypeDropdown(data.AssetTypeMaster_Code),
             LoadCurrencyDropdown(data.CurrencyMaster_Code),
             LoadDepartmentDropdown(data.DepartmentMaster_Code),
-            LoadProcessTypeDropdown(data.ProcessMaster_Code || data.processMaster_Code),
+            LoadMachineNoDropdown(machineCode),
             loadAccountFieldConfig(),
             AssetsMasterService.GetAssetsDepreciation(pk).catch(function () { return []; })
         ]).then(function (results) {
@@ -1478,12 +1702,6 @@ function loadAssetRecord(code, mode) {
             const creditCode = data.CreditAccountMaster_Code != null ? data.CreditAccountMaster_Code : data.creditAccountMaster_Code;
             if (G_ShowDebitAccount) bindAccountDropdown('#ddlDebitAccount', debitCode);
             if (G_ShowCreditAccount) bindAccountDropdown('#ddlCreditAccount', creditCode);
-            if (machineCode > 0) {
-                $('#txtMachineShortName').val(data.MachineShortName || data.machineShortName || '');
-            } else {
-                $('#txtMachineShortName').val('');
-            }
-            syncCreateMachineFieldsVisibility();
             applyCurrencyUi();
             formatAssetValueField();
             //refreshAssetsMasterAttachmentButton(pk);
@@ -1975,9 +2193,8 @@ $(document).ready(function () {
         formatDepreciationAmountInput(this);
         updateDepYearTotal();
     });
-    $('#chkCreateMachine').on('change', syncCreateMachineFieldsVisibility);
-    $('#txtMachineShortName').on('input', function () {
-        sanitizeMachineShortNameInput(this);
+    $('#ddlMachineNo').on('change', function () {
+        $('#hdnMachineMasterCode').val(parseInt($(this).val(), 10) || 0);
     });
 });
 
@@ -2374,12 +2591,12 @@ function ammLabelsFromGrid() {
     const labels = [];
     let skipped = 0;
     rows.forEach(function (row) {
-        const tag = (row['Tag No'] || '').toString().trim();
+        const tag = (row['Tag No'] || row.AssetTagNo || row.assetTagNo || '').toString().trim();
         if (!tag) {
             skipped += 1;
             return;
         }
-        const name = (row['Ref No'] || '').toString().trim();
+        const name = (row['Ref No'] || row.RefNo || row.AssetName || '').toString().trim();
         const code = parseInt(row.Code, 10) || 0;
         const groupOfAsset = resolveAssetGroupForQr(code, tag, null);
         labels.push({
