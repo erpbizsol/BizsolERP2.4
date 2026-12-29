@@ -76,6 +76,13 @@ const AssetsMasterService = {
         });
     },
 
+    GetMachineNo: function GetMachineNo() {
+        var URL = UrlService.API_ENDPOINT_AssetsMaster + `/GetMachineNo`;
+        return promiseAjaxCallApi.CallAPI('GET', URL, '').then(function (value) {
+            return value;
+        });
+    },
+
     GetProcessTypeMasterList: function GetProcessTypeMasterList() {
         var URL = UrlService.API_ENDPOINT_AssetsMaster + `/GetProcessTypeMasterList`;
         return promiseAjaxCallApi.CallAPI('GET', URL, '').then(function (value) {

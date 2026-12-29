@@ -321,6 +321,71 @@
         opacity: 0.88;
         box-shadow: 0 6px 18px rgba(13,202,240,0.40);
     }
+
+    /* Attachment Control alert / confirm modal — above the document modal */
+    #AttachmentControlAlertModal {
+        z-index: 100080 !important;
+        pointer-events: auto !important;
+    }
+    #AttachmentControlAlertModal .modal-dialog,
+    #AttachmentControlAlertModal .modal-content,
+    #AttachmentControlAlertModal .ac-dialog-btn {
+        pointer-events: auto !important;
+    }
+    body.bizsol-modal-dragging #AttachmentControlAlertModal.show {
+        z-index: 100080 !important;
+    }
+    #AttachmentControlAlertModal .modal-header {
+        cursor: move;
+    }
+    #AttachmentControlAlertModal .modal-content {
+        border: none;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+    }
+    #AttachmentControlAlertModal .ac-alert-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: #fff;
+        border: none;
+        padding: 14px 18px;
+    }
+    #AttachmentControlAlertModal .modal-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+    }
+    #AttachmentControlAlertModal .modal-body {
+        padding: 18px 18px 8px;
+        color: #334155;
+        font-size: 14px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+    #AttachmentControlAlertModal .modal-footer {
+        border: none;
+        padding: 12px 18px 16px;
+        gap: 8px;
+    }
+    #AttachmentControlAlertModal .ac-dialog-btn {
+        min-width: 78px;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 18px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+    #AttachmentControlAlertModal .ac-dialog-btn-ok {
+        background: linear-gradient(135deg, #0f766e 0%, #0d9488 100%);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
+    }
+    #AttachmentControlAlertModal .ac-dialog-btn-cancel {
+        background: #f1f5f9;
+        color: #334155;
+    }
 </style>
 
 <div class="modal fade bs-example-modal-center" id="AttachmentControlmodal" tabindex="-1" role="dialog" aria-hidden="false" aria-modal="true">
@@ -522,7 +587,21 @@
 
 </script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/FileViewer.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Shared/js/Pages/CustomControl/_AttachmentControlPage.js"></script>
+<div class="modal fade" id="AttachmentControlAlertModal" tabindex="-1" role="dialog" aria-labelledby="AttachmentControlAlertTitle" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+        <div class="modal-content">
+            <div class="modal-header ac-alert-header">
+                <h5 class="modal-title" id="AttachmentControlAlertTitle">Bizsol ERP</h5>
+            </div>
+            <div class="modal-body" id="acCustomDialogMessage"></div>
+            <div class="modal-footer">
+                <button type="button" class="ac-dialog-btn ac-dialog-btn-cancel" id="acCustomDialogCancel">Cancel</button>
+                <button type="button" class="ac-dialog-btn ac-dialog-btn-ok" id="acCustomDialogOk">OK</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Shared/js/Pages/CustomControl/_AttachmentControlPage.js?v=ac-dialog-5"></script>
 <script>
     
     $(document).ready(function () {
