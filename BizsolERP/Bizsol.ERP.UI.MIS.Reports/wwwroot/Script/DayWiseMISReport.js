@@ -873,7 +873,14 @@ function makeTotalChecker(numericCols) {
     };
 }
 
-function buildTotalRowCells(displayCols, totals, isTotalable, isRightAligned, labelText, bgColor, formatTotalFn) {
+function productionTotalYieldPct(totals, displayCols) {
+    const slit = displayCols.find(function (h) { return normalizeColName(h) === 'slitweightmt'; });
+    const qty = displayCols.find(function (h) { return normalizeColName(h) === 'qtymt'; });
+    if (!slit || !qty || !(totals[slit] > 0)) return null;
+    return (totals[qty] * 100) / totals[slit];
+}
+
+function buildTotalRowCells(displayCols, totals, isTotalable, isRightAligned, labelText, bgColor, formatTotalFn, yieldPct) {
     let labelPlaced = false;
     const formatTotal = formatTotalFn || formatTotalValue;
 
@@ -883,7 +890,13 @@ function buildTotalRowCells(displayCols, totals, isTotalable, isRightAligned, la
         td.style.backgroundColor = bgColor || '#f1f3f5';
 
         if (isYieldColumn(key)) {
-            td.textContent = '';
+            if (yieldPct != null && !isNaN(yieldPct)) {
+                td.textContent = formatYieldPct(yieldPct);
+                td.style.textAlign = 'right';
+                applyYieldCellColour(td, yieldPct);
+            } else {
+                td.textContent = '';
+            }
         } else if (isTotalable(key)) {
             td.textContent = formatTotal(key, totals[key] || 0);
             if (isRightAligned(key)) td.style.textAlign = 'right';
@@ -1063,6 +1076,8 @@ function RenderGroupedSection(headerId, bodyId, noDataId, data, groupKeyName) {
     const colCount = displayCols.length;
     const grandTotals = {};
     displayCols.forEach(function (key) { if (isTotalable(key)) grandTotals[key] = 0; });
+    const prodShiftYield = headerId === 'tblProduction-header';
+    const shiftKey = prodShiftYield ? findDataColumn(data, ['Shift', 'ShiftName']) : null;
 
     sortedOrder.forEach(function (machine, machineIndex) {
         const rows = groups[machine];
@@ -1094,13 +1109,57 @@ function RenderGroupedSection(headerId, bodyId, noDataId, data, groupKeyName) {
         const totals = {};
         displayCols.forEach(function (key) { if (isTotalable(key)) totals[key] = 0; });
 
-        rows.forEach(function (item) {
+        function shiftTotals(shift, list) {
+            const t = {};
+            displayCols.forEach(function (k) { if (isTotalable(k)) t[k] = 0; });
+            (list || rows).forEach(function (item) {
+                if (!list && String(item[shiftKey] || '').trim().toUpperCase() !== shift) return;
+                displayCols.forEach(function (k) {
+                    if (!isTotalable(k)) return;
+                    const num = parseFloat(item[k]);
+                    if (!isNaN(num)) t[k] += num;
+                });
+            });
+            return t;
+        }
+
+        const prodMerge = (prodShiftYield && shiftKey) ? {} : null;
+        if (prodMerge) {
+            let i = 0;
+            while (i < rows.length) {
+                const s = String(rows[i][shiftKey] || '').trim().toUpperCase();
+                let j = i + 1;
+                while (j < rows.length && String(rows[j][shiftKey] || '').trim().toUpperCase() === s) j++;
+                const block = rows.slice(i, j);
+                prodMerge[i] = {
+                    n: block.length,
+                    y: productionTotalYieldPct(shiftTotals(s, block), displayCols)
+                };
+                i = j;
+            }
+        }
+
+        rows.forEach(function (item, ri) {
             const tr = document.createElement('tr');
+            const merge = prodMerge ? prodMerge[ri] : null;
             displayCols.forEach(function (key) {
+                if (prodMerge && !merge && isYieldColumn(key)) return;
                 const td = document.createElement('td');
-                td.textContent = formatCellValue(item[key], key);
+                if (merge && isYieldColumn(key)) {
+                    td.rowSpan = merge.n;
+                    td.style.verticalAlign = 'middle';
+                    td.style.textAlign = 'right';
+                    if (merge.y != null && !isNaN(merge.y)) {
+                        td.textContent = formatYieldPct(merge.y);
+                        applyYieldCellColour(td, merge.y);
+                    }
+                } else if (prodShiftYield && isYieldColumn(key)) {
+                    td.textContent = '';
+                } else {
+                    td.textContent = formatCellValue(item[key], key);
+                }
                 if (isRightAligned(key) || isYieldColumn(key)) td.style.textAlign = 'right';
-                if (isYieldColumn(key)) applyYieldCellColour(td, item[key]);
+                if (!prodShiftYield && isYieldColumn(key)) applyYieldCellColour(td, item[key]);
                 tr.appendChild(td);
                 if (isTotalable(key)) {
                     const num = parseFloat(item[key]);
@@ -1110,7 +1169,6 @@ function RenderGroupedSection(headerId, bodyId, noDataId, data, groupKeyName) {
                     }
                 }
             });
-
             $body[0].appendChild(tr);
         });
 
@@ -1121,8 +1179,10 @@ function RenderGroupedSection(headerId, bodyId, noDataId, data, groupKeyName) {
 
         if (isLastMill && Object.keys(grandTotals).length > 0) {
             const grandTr = document.createElement('tr');
-            buildTotalRowCells(displayCols, grandTotals, isTotalable, isRightAligned, 'Grand Total', '#dde5f0')
-                .forEach(function (td) { grandTr.appendChild(td); });
+            buildTotalRowCells(
+                displayCols, grandTotals, isTotalable, isRightAligned, 'Grand Total', '#dde5f0',
+                null, prodShiftYield ? productionTotalYieldPct(grandTotals, displayCols) : undefined
+            ).forEach(function (td) { grandTr.appendChild(td); });
             $body[0].appendChild(grandTr);
         }
     });
