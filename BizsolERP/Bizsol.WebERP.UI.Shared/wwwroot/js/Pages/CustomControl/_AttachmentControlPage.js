@@ -246,6 +246,31 @@ function _acEscHtml(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Escape a value for a single-quoted JS string inside an HTML onclick attribute. */
+function _acOnclickArg(s) {
+    return String(s ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r?\n/g, ' ');
+}
+
+/** Prefer Document Particulars for preview/download, keeping the original file extension. */
+function _acNameFromParticulars(documentParticulars, fileName) {
+    var original = String(fileName || '').trim();
+    var particulars = String(documentParticulars || '').trim();
+    if (!particulars) return original;
+    var ext = '';
+    var dot = original.lastIndexOf('.');
+    if (dot >= 0 && dot < original.length - 1) {
+        ext = original.substring(dot);
+    }
+    if (ext && particulars.toLowerCase().slice(-ext.length) !== ext.toLowerCase()) {
+        return particulars + ext;
+    }
+    return particulars;
+}
+
 function _acFileToByteArray(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -409,8 +434,8 @@ function GatAllAttachment() {
         const raw = Array.isArray(response) ? response : [];
         // view & addview: no delete column; all: include delete column
         const mapped = (_acMode === "view" || _acMode === "addview")
-            ? raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'N\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'Y\')"></i></a>' }))
-            : raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'N\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'Y\')"></i></a>', Action: '<a class="btn btn-danger icon-height" onclick="Delete_AttachmentControl(' + item.Code + ')"> <i class="fa fa-trash"></i></a>' }));
+            ? raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'N\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'Y\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')"></i></a>' }))
+            : raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'N\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'Y\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')"></i></a>', Action: '<a class="btn btn-danger icon-height" onclick="Delete_AttachmentControl(' + item.Code + ')"> <i class="fa fa-trash"></i></a>' }));
         if (mapped.length === 0) {
             _acSetExistingAttachmentsBlockVisible(false);
             _acClearAttachmentTable();
@@ -568,7 +593,7 @@ function _acShowDownloadError(err, fallback) {
     }
 }
 
-function Download_AttachmentControl(Code,fileName,IsDownload) {
+function Download_AttachmentControl(Code, fileName, IsDownload, DocumentParticulars) {
     Showloader();
     AttachmentControlService.DownloadAttachment(Code).then(function (blob) {
         return _acValidateDownloadBlob(blob).then(function (validBlob) {
@@ -591,11 +616,13 @@ function Download_AttachmentControl(Code,fileName,IsDownload) {
                     break;
             }
 
+            var displayName = _acNameFromParticulars(DocumentParticulars, fileName);
+
             if (IsOpen == true && IsDownload === 'N') {
                 const url = window.URL.createObjectURL(validBlob);
-                _acOpenPreview(url, fileName);
+                _acOpenPreview(url, displayName);
             } else {
-                return _acForceDownloadBlob(validBlob, fileName);
+                return _acForceDownloadBlob(validBlob, displayName);
             }
         });
     }).catch(function (err) {
