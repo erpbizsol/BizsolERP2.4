@@ -1,4 +1,6 @@
-﻿    #mrModule {
+﻿
+
+#mrModule {
         --mr-border-field: #64748b;
         --mr-border-shell: #64748b;
         --mr-border-row: #94a3b8;
@@ -1000,6 +1002,50 @@
         background: #f8fafc;
     }
 
+    /* Closure edit form styling to match target design */
+    #panelClosure #tblItems .mr-item-stock {
+        border: 0 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        text-align: center !important;
+        font-weight: 700 !important;
+        font-size: 13.5px !important;
+    }
+
+    #panelClosure #tblItems .mr-item-stock.is-ok {
+        color: #16a34a !important;
+    }
+
+    #panelClosure #tblItems .mr-item-stock.is-low {
+        color: #d97706 !important;
+    }
+
+    #panelClosure .mr-spare-delete {
+        background: #fee2e2 !important;
+        color: #ef4444 !important;
+        border: 1px solid #fecaca !important;
+    }
+
+    #panelClosure .mr-spare-delete:hover {
+        background: #fecaca !important;
+        color: #dc2626 !important;
+    }
+
+    #panelClosure #btnAddItem,
+    #panelClosure #btnAddSentOut {
+        background: #f5f3ff !important;
+        color: #5b4bdb !important;
+        border: 1px dashed #c4b5fd !important;
+        border-radius: 8px !important;
+        font-weight: 700 !important;
+    }
+
+    #panelClosure #btnAddItem:hover,
+    #panelClosure #btnAddSentOut:hover {
+        background: #ede9fe !important;
+        border-color: #8b5cf6 !important;
+    }
+
     #panelRequest .mr-assign-grid {
         align-items: end;
     }
@@ -1062,6 +1108,41 @@
 
     .mr-priority-btn.is-active { background: #4b5563; color: #fff; }
     .mr-priority.is-invalid .mr-priority-btn { outline: 1px solid #ef4444; }
+
+    /* Details & Reporting (selected section): compact field height */
+    #panelRequest #mrSectionDetails .mr-control:not(textarea) {
+        min-height: 32px;
+        height: 32px;
+        padding: 0 10px;
+        font-size: 13px;
+        line-height: 1.2;
+        border-radius: 8px;
+    }
+
+    #panelRequest #mrSectionDetails select.mr-control {
+        padding-right: 28px;
+    }
+
+    #panelRequest #mrSectionDetails .mr-date .mr-control {
+        padding-right: 36px;
+    }
+
+    #panelRequest #mrSectionDetails .mr-date.mr-date-fullpick,
+    #panelRequest #mrSectionDetails .mr-date-native {
+        min-height: 32px;
+        height: 32px;
+    }
+
+    #panelRequest #mrSectionDetails .mr-priority-btn {
+        min-height: 32px;
+        height: 32px;
+        font-size: 13px;
+        border-radius: 8px;
+    }
+
+    #panelRequest #mrSectionDetails #txtProblem.mr-control {
+        min-height: 42px;
+    }
 
     .mr-chips {
         display: flex;
@@ -4283,8 +4364,13 @@
         font-weight: 800;
     }
 
+    #panelOpen #tblOpenRequests {
+        min-width: 1040px;
+        max-width: none;
+    }
+
     #panelOpen #tblOpenRequests tbody td {
-        padding: 12px 12px;
+        padding: 10px 10px;
         vertical-align: middle;
     }
 
@@ -4296,10 +4382,10 @@
         background: #f5f3ff;
     }
 
-    #panelOpen #tblOpenRequests .col-open-req { width: 10%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #panelOpen #tblOpenRequests .col-open-machine { width: 12%; }
-    #panelOpen #tblOpenRequests td.col-open-machine { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
-    #panelOpen #tblOpenRequests .col-open-type { width: 10%; min-width: 92px; white-space: nowrap; }
+    #panelOpen #tblOpenRequests .col-open-req { width: 10%; min-width: 106px; white-space: nowrap; }
+    #panelOpen #tblOpenRequests .col-open-machine { width: 13%; min-width: 130px; }
+    #panelOpen #tblOpenRequests td.col-open-machine { white-space: normal; word-break: normal; vertical-align: top; padding-top: 11px; }
+    #panelOpen #tblOpenRequests .col-open-type { width: 10%; min-width: 104px; white-space: nowrap; }
 
     #panelOpen #tblOpenRequests td.col-open-type,
     #panelOpen #tblOpenRequests td.col-open-priority,
@@ -4309,22 +4395,23 @@
     #panelOpen #tblOpenRequests td.col-open-target,
     #panelOpen #tblOpenRequests td.col-open-action {
         vertical-align: top;
-        padding-top: 13px;
+        padding-top: 11px;
     }
-    #panelOpen #tblOpenRequests .col-open-problem { width: 18%; }
-    #panelOpen #tblOpenRequests td.col-open-problem { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; }
-    #panelOpen #tblOpenRequests .col-open-raised { width: 7%; white-space: nowrap; }
+    #panelOpen #tblOpenRequests .col-open-problem { width: 15%; min-width: 135px; }
+    #panelOpen #tblOpenRequests td.col-open-problem { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 11px; }
+    #panelOpen #tblOpenRequests .col-open-raised { width: 7%; min-width: 72px; white-space: nowrap; }
     #panelOpen #tblOpenRequests td.col-open-raised {
         color: #64748b;
         font-weight: 600;
     }
-    #panelOpen #tblOpenRequests .col-open-assigned { width: 14%; }
-    #panelOpen #tblOpenRequests td.col-open-assigned { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 13px; line-height: 1.35; }
-    #panelOpen #tblOpenRequests .col-open-priority { width: 10%; white-space: nowrap; }
-    #panelOpen #tblOpenRequests .col-open-status { width: 11%; }
-    #panelOpen #tblOpenRequests .col-open-target { width: 7%; white-space: nowrap; font-weight: 600; }
+    #panelOpen #tblOpenRequests .col-open-assigned { width: 13%; min-width: 125px; }
+    #panelOpen #tblOpenRequests td.col-open-assigned { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 11px; line-height: 1.35; }
+    #panelOpen #tblOpenRequests .col-open-priority { width: 9%; min-width: 92px; white-space: nowrap; }
+    #panelOpen #tblOpenRequests .col-open-status { width: 8%; min-width: 86px; white-space: nowrap; }
+    #panelOpen #tblOpenRequests .col-open-target { width: 7%; min-width: 72px; white-space: nowrap; font-weight: 600; }
     #panelOpen #tblOpenRequests th.col-open-action,
-    #panelOpen #tblOpenRequests td.col-open-action { width: 13%; min-width: 120px; white-space: normal; text-align: right; }
+    #panelOpen #tblOpenRequests td.col-open-action { width: 8%; min-width: 94px; white-space: nowrap; text-align: center; }
+    #panelOpen #tblOpenRequests td.col-open-action .mr-open-close { width: auto; min-width: 76px; padding: 6px 14px; }
 
     #panelOpen #tblOpenRequests td.col-open-action.bizsol-action-cell {
         overflow: visible;
@@ -4522,11 +4609,17 @@
     #panelOpen #tblOpenRequests .mr-open-close {
         height: 26px;
         min-height: 26px;
-        padding: 0 7px;
-        font-size: 9.5px;
+        width: auto !important;
+        min-width: 66px !important;
+        max-width: 84px !important;
+        padding: 0 10px;
+        font-size: 10.5px;
         font-weight: 700;
         line-height: 1;
         border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 
     #panelOpen #tblOpenRequests .mr-open-closure-edit.is-icon-only {
@@ -4624,7 +4717,7 @@
         padding: 4px 11px;
         border-radius: 999px;
         border: 1px solid transparent;
-        font-size: 11px;
+        font-size: 8px;
         font-weight: 800;
         line-height: 1.15;
         letter-spacing: 0.02em;
@@ -4730,7 +4823,20 @@
     #tblItems .mr-spare-field,
     #tblSentOut .mr-spare-field,
     #tblCostParts .mr-spare-field {
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        box-sizing: border-box;
         box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    #tblSpares td,
+    #tblItems td,
+    #tblSentOut td,
+    #tblCostParts td {
+        overflow: hidden;
     }
 
     .mr-spare-wrap,
