@@ -305,6 +305,53 @@
         top: 0;
         z-index: 2;
     }
+    #btnVdpCityTransporterSetting {
+        margin-left: 6px;
+    }
+    #btnVdpTransporterRegistered {
+        margin-right: 6px;
+    }
+    #Transporter .row.m-2 .col-md-4 {
+        flex: 0 0 auto;
+        width: auto;
+        max-width: none;
+        white-space: nowrap;
+    }
+    #chkVdpCityWiseTransporter {
+        width: 16px;
+        height: 16px;
+        margin-right: 6px;
+    }
+    #Transporter .vdp-city-caption {
+        font-size: 12px;
+        color: #1d4ed8;
+        margin: 0 0 6px 2px;
+    }
+    #dvVdpCityTransporterSetting {
+        z-index: 1060;
+    }
+    #dvVdpTransporterRegister {
+        z-index: 1070;
+    }
+    #dvVdpTransporterRegister .modal-dialog {
+        max-width: 96vw;
+        width: 96vw;
+        margin: 1.2vh auto;
+    }
+    #dvVdpTransporterRegister .modal-content {
+        height: 92vh;
+    }
+    #dvVdpTransporterRegister .modal-body {
+        padding: 0;
+        height: calc(92vh - 56px);
+        overflow: hidden;
+    }
+    #iframeVdpTransporterRegister {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+    }
 
     /* Card: inner table areas still scroll; page can scroll when needed */
     #dvTableDispatch {
@@ -1083,6 +1130,9 @@
                     <button type="button" id="btnExportExcel" class="btn btn-primary btn-height" onclick="ExportExcel();">
                         <i class="fas fa-download"></i> Download
                     </button>
+                    <button type="button" id="btnVdpCityTransporterSetting" class="btn btn-secondary btn-height" title="Setting" onclick="OpenCityTransporterSetting()" style="display:none;">
+                        <i class="fas fa-cog"></i> Setting
+                    </button>
                 </div>
             </div>
         </div>
@@ -1277,6 +1327,7 @@
                 <button type="button" class="close modal-close" aria-label="Close" data-bs-dismiss="modal"><span aria-hidden="true">x</span></button>
             </div>
             <div class="modal-body">
+                <div id="vdpCityCaption" class="vdp-city-caption" style="display:none;"></div>
                 <div id="transporterGridWrapper">
                     <table id="transporterGridTable" class="table table-bordered table-striped table-sm">
                         <thead>
@@ -1302,6 +1353,7 @@
                     <input type="text" id="txtDispatchRemark" class="form-control form-control-sm box_border" autocomplete="off" placeholder="Please enter remark." maxlength="500" />
                 </div>
                 <div class="col-md-4">
+                    <button type="button" id="btnVdpTransporterRegistered" class="btn btn-success icon-height" onclick="OpenTransporterRegisterModal()" style="display:none;">Transporter Registered</button>
                     <button type="button" class="btn btn-primary icon-height" onclick="SendMailToTransporter()">Verify/Send Mail</button>
                     <button type="button" class="btn btn-danger icon-height" onclick="CloseTransporter()">Close</button>
                 </div>
@@ -1507,6 +1559,40 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-success icon-height" onclick="SaveArea()">Save</button>
                 <button type="button" class="btn btn-danger icon-height" onclick="CloseUpdateAreaModal()">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade rps-detail-modal" id="dvVdpCityTransporterSetting" tabindex="-1" role="dialog" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-content-width-sm">
+            <div class="modal-header">
+                <h5 class="modal-title">Setting</h5>
+                <button type="button" class="close modal-close" aria-label="Close" onclick="CloseCityTransporterSetting()"><span aria-hidden="true">x</span></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="chkVdpCityWiseTransporter">
+                    <label class="form-check-label" for="chkVdpCityWiseTransporter">Enable city-wise transporter list and registration</label>
+                </div>
+                <div class="small text-muted mt-2">N = existing transporter list. Y = transporters by city and register unregistered transporters.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-success icon-height" onclick="SaveCityTransporterSetting()">Save</button>
+                <button type="button" class="btn btn-danger icon-height" onclick="CloseCityTransporterSetting()">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade rps-detail-modal" id="dvVdpTransporterRegister" tabindex="-1" role="dialog" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Transporter Registration</h5>
+                <button type="button" class="close modal-close" aria-label="Close" onclick="CloseTransporterRegisterModal()"><span aria-hidden="true">x</span></button>
+            </div>
+            <div class="modal-body">
+                <iframe id="iframeVdpTransporterRegister" title="Transporter Registration" src="about:blank"></iframe>
             </div>
         </div>
     </div>
