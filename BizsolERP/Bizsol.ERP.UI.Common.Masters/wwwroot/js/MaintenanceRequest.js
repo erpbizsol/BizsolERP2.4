@@ -20,39 +20,6 @@ const CLOSURE_ITEMS_TABLE_ID = 'tblItems';
 const SENT_OUT_TABLE_ID = 'tblSentOut';
 const PLANNED_SPARES_TABLE_ID = 'tblSpares';
 
-const PLANNED_SPARES_COL_RATIO = {
-    __row_no__: 5,
-    'item-code': 14,
-    'item-name': 30,
-    qty: 10,
-    action: 18,
-    __bizsol_action__: 8
-};
-
-const CLOSURE_ITEMS_COL_RATIO = {
-    __row_no__: 5,
-    'item-code': 12,
-    'item-name': 24,
-    store: 18,
-    stock: 12,
-    'qty-used': 10,
-    unit: 9,
-    __bizsol_action__: 10
-};
-
-const SENT_OUT_COL_RATIO = {
-    __row_no__: 4,
-    'item-part': 16,
-    'serial-tag': 11,
-    disposition: 12,
-    vendor: 12,
-    'gate-pass': 10,
-    'sent-date': 14,
-    'expected-return': 14,
-    returnable: 9,
-    __bizsol_action__: 6
-};
-
 const UPCOMING_PAGER_SVG = {
     first: '<path d="M18.41 16.59L13.82 12l4.59-4.59L17 6l-6 6 6 6zM6 6h2v12H6z"></path>',
     prev: '<path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"></path>',
@@ -1307,12 +1274,19 @@ function mountFieldSize() {
         '#panelRequest .mr-grid-start select.mr-control, #panelRequest .mr-field-compact select.mr-control { padding: 0 28px 0 10px !important; }',
         '#panelRequest select.mr-control.is-placeholder { color: #6b7280 !important; font-weight: 500 !important; }',
         '#panelRequest input.mr-control:disabled { color: #1e293b !important; -webkit-text-fill-color: #1e293b !important; opacity: 1 !important; font-weight: 700 !important; }',
+        '#panelRequest input.mr-control:disabled::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; font-weight: 500 !important; opacity: 1 !important; }',
         '#panelRequest .mr-date-native { width: 44px !important; height: 40px !important; min-height: 40px !important; top: 0 !important; right: 0 !important; z-index: 2 !important; }',
         '#panelRequest input.mr-int-hours, #panelClosure input.mr-int-hours { text-align: right !important; -moz-appearance: textfield; }',
         '#panelRequest .mr-assign-grid .mr-assign-downtime { justify-self: end !important; max-width: 132px !important; width: 100% !important; }',
         '#panelRequest input.mr-int-hours::-webkit-outer-spin-button, #panelRequest input.mr-int-hours::-webkit-inner-spin-button, #panelClosure input.mr-int-hours::-webkit-outer-spin-button, #panelClosure input.mr-int-hours::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }',
         '#panelRequest textarea.mr-control { height: auto !important; min-height: 88px !important; padding: 10px 14px !important; line-height: 1.45 !important; font-size: 14px !important; }',
         '#panelRequest #txtProblem.mr-control { display: block !important; width: 100% !important; height: auto !important; min-height: 54px !important; max-height: none !important; padding: 6px 10px !important; font-size: 13px !important; line-height: 1.35 !important; resize: vertical !important; overflow: auto !important; }',
+        '#panelRequest #mrSectionDetails .mr-control:not(textarea) { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; line-height: 1.2 !important; font-size: 13px !important; border-radius: 8px !important; }',
+        '#panelRequest #mrSectionDetails select.mr-control { padding-right: 28px !important; }',
+        '#panelRequest #mrSectionDetails .mr-date .mr-control { padding-right: 36px !important; }',
+        '#panelRequest #mrSectionDetails .mr-date.mr-date-fullpick, #panelRequest #mrSectionDetails .mr-date-native { height: 32px !important; min-height: 32px !important; }',
+        '#panelRequest #mrSectionDetails .mr-priority-btn { height: 32px !important; min-height: 32px !important; font-size: 13px !important; border-radius: 8px !important; }',
+        '#panelRequest #mrSectionDetails #txtProblem.mr-control { min-height: 42px !important; }',
         '#mrModule select.mr-control { padding: 0 32px 0 12px !important; }',
         '#mrModule .mr-date .mr-control { padding: 0 36px 0 12px !important; }',
         '#mrModule .mr-money .mr-control { padding: 0 12px 0 24px !important; }',
@@ -1565,7 +1539,7 @@ function seedUpcomingScheduleColumnWidths() {
     const containerW = scroll.clientWidth;
     const widths = {};
     const keys = [];
-    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+    table.querySelectorAll('thead tr:first-child th').forEach(function (th) {
         const col = th.getAttribute('data-bizsol-col');
         if (!col || th.style.display === 'none') return;
         keys.push(col);
@@ -1681,18 +1655,18 @@ function seedClosureGridColumnWidths(tableId, ratioMap) {
     const containerW = host.clientWidth;
     const widths = {};
     const keys = [];
-    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+    table.querySelectorAll('thead tr:first-child th').forEach(function (th) {
         const col = th.getAttribute('data-bizsol-col');
         if (!col || th.style.display === 'none') return;
         keys.push(col);
     });
     if (!keys.length) return false;
     const ratioSum = keys.reduce(function (sum, col) {
-        return sum + (ratioMap[col] || 8);
+        return sum + (ratioMap);
     }, 0);
     let allocated = 0;
     keys.forEach(function (col, idx) {
-        const ratio = ratioMap[col] || 8;
+        const ratio = ratioMap;
         let w = Math.max(col === '__row_no__' ? 36 : 48, Math.round(containerW * ratio / ratioSum));
         if (col === 'sent-date' || col === 'expected-return') w = Math.max(122, w);
         if (col === '__bizsol_action__') w = Math.max(44, w);
@@ -1760,15 +1734,6 @@ function ensureClosureGridColumnLayout(tableId, ratioMap) {
         run();
     }
 }
-
-function refreshClosureItemsColumnResize() {
-    ensureClosureGridColumnLayout(CLOSURE_ITEMS_TABLE_ID, CLOSURE_ITEMS_COL_RATIO);
-}
-
-function refreshSentOutColumnResize() {
-    ensureClosureGridColumnLayout(SENT_OUT_TABLE_ID, SENT_OUT_COL_RATIO);
-}
-
 function ensureSentOutDateColumnsMinWidth() {
     const tableId = SENT_OUT_TABLE_ID;
     const widths = window['columnWidths_' + tableId];
@@ -1786,12 +1751,10 @@ function ensureSentOutDateColumnsMinWidth() {
 }
 
 function refreshPlannedSparesColumnResize() {
-    ensureClosureGridColumnLayout(PLANNED_SPARES_TABLE_ID, PLANNED_SPARES_COL_RATIO);
+    ensureClosureGridColumnLayout(PLANNED_SPARES_TABLE_ID);
 }
 
 function refreshClosureGridsColumnResize() {
-    refreshClosureItemsColumnResize();
-    refreshSentOutColumnResize();
 }
 
 function bindMrModuleTableScrollStability() {
@@ -1839,7 +1802,7 @@ function seedOpenRequestsColumnWidths() {
     const containerW = scroll.clientWidth;
     const widths = {};
     const keys = [];
-    table.querySelectorAll('thead tr:first th').forEach(function (th) {
+    table.querySelectorAll('thead tr:first-child th').forEach(function (th) {
         const col = th.getAttribute('data-bizsol-col');
         if (!col || th.style.display === 'none') return;
         keys.push(col);
@@ -2172,9 +2135,6 @@ function bindPage() {
     refreshOpenRequestsColumnResize();
     refreshClosedClosureColumnResize();
     refreshClosedCostingColumnResize();
-    refreshReportColumnResize();
-    refreshClosureItemsColumnResize();
-    refreshSentOutColumnResize();
     const upcomingBody = document.getElementById('tblUpcomingBody');
     if (upcomingBody) upcomingBody.addEventListener('click', function (event) {
         const editRaisedBtn = event.target.closest('.mr-schedule-raised-edit');
@@ -4014,7 +3974,25 @@ function applyScheduleContextAfterRequestHydrate(scheduleRow) {
     if (!scheduleCode) return;
     MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
         .then(function (detail) {
-            if (detail) enrichRequestFromScheduleDetail(detail, scheduleRow);
+            if (!detail) return;
+            enrichRequestFromScheduleDetail(detail, scheduleRow);
+            const schedItems = scheduleDetailList(detail, ['items', 'Items']);
+            if (schedItems.length && page.plannedSpares && page.plannedSpares.length) {
+                let changed = false;
+                page.plannedSpares.forEach(function (spare) {
+                    const key = parseIntOr0(spare.itemKey);
+                    if (!key || (String(spare.itemCode || '').trim() && String(spare.itemName || '').trim())) return;
+                    const hit = schedItems.find(function (it) {
+                        return parseIntOr0(scheduleField(it, ['ItemMaster_Code', 'itemMaster_Code', 'Code', 'code'])) === key;
+                    });
+                    if (!hit) return;
+                    const ic = scheduleField(hit, ['ItemCode', 'itemCode', 'Item_Code', 'Item Code']);
+                    const iname = scheduleField(hit, ['ItemName', 'itemName', 'Desp', 'Description', 'Item Name']);
+                    if (ic && !String(spare.itemCode || '').trim()) { spare.itemCode = String(ic).trim(); changed = true; }
+                    if (iname && !String(spare.itemName || '').trim()) { spare.itemName = String(iname).trim(); changed = true; }
+                });
+                if (changed) renderPlannedSpares();
+            }
         })
         .catch(function () { });
 }
@@ -4911,7 +4889,8 @@ function toLocalDateTimeIsoString(date) {
         + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
 }
 
-function enrichRequestFromScheduleDetail(detail, row) {
+function enrichRequestFromScheduleDetail(detail, row, options) {
+    const opts = options || {};
     const masterScheduleCode = parseIntOr0(scheduleField(detail, [
         'code', 'Code', 'MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code'
     ])) || parseIntOr0(row && row.scheduleCode);
@@ -4919,6 +4898,9 @@ function enrichRequestFromScheduleDetail(detail, row) {
         masterScheduleCode,
         row && (row.machineCode || parseIntOr0(valueOf('ddlMachine')))
     );
+    if (!opts.prefillItemsAndChecklist) {
+        return;
+    }
     const transactions = scheduleDetailList(detail, ['transactions', 'Transactions']);
     const checkLists = scheduleDetailList(detail, ['checkLists', 'CheckLists']);
     const items = scheduleDetailList(detail, ['items', 'Items']);
@@ -5009,7 +4991,7 @@ function loadScheduleDetailForRequest(row) {
     }
     MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(scheduleCode)
         .then(function (detail) {
-            if (detail) enrichRequestFromScheduleDetail(detail, row);
+            if (detail) enrichRequestFromScheduleDetail(detail, row, { prefillItemsAndChecklist: true });
         })
         .catch(function () { })
         .finally(function () {
@@ -6207,27 +6189,7 @@ function maintenanceDetailHasCostingRows(detail) {
 }
 
 function fetchMaintenanceRequestDetailForClosure(code, requestNo) {
-    const reqNo = String(requestNo || '').trim();
-    const byCode = function () {
-        return MaintenanceRequestService.GetMaintenanceRequestByCode(code);
-    };
-    return byCode().then(function (detailByCode) {
-        const resolveItemDetail = function () {
-            if (maintenanceDetailHasItemRows(detailByCode) || !reqNo) {
-                return Promise.resolve(detailByCode);
-            }
-            return MaintenanceRequestService.LocateMaintenanceRequest(reqNo, code).then(function (located) {
-                return maintenanceDetailHasItemRows(located) ? located : detailByCode;
-            }).catch(function () {
-                return detailByCode;
-            });
-        };
-        return resolveItemDetail().then(function (detail) {
-            const merged = mergeNormalizedMaintenanceDetails(detail, detailByCode);
-            const flat = flattenNormalizedMaintenanceDetail(merged);
-            return flat.length ? flat : detail;
-        });
-    });
+    return MaintenanceRequestService.GetMaintenanceRequestByCode(code);
 }
 
 function applyClosureDefaultsFromOpenRow(queueRow) {
@@ -6458,13 +6420,12 @@ function resetMaintenanceRequestForm(options) {
     applyLoggedInReportedBy();
     setDefaultDates();
 
+    setRequestNo('');
     if (opts.fetchNextNo) {
         MaintenanceRequestService.GetNextRequestNo().then(function (response) {
             const number = readRequestNo(response);
             if (number) setRequestNo(number);
         }).catch(function () { });
-    } else {
-        setRequestNo('');
     }
 }
 
@@ -6703,12 +6664,16 @@ function openRequestForClosure(code, queueHint, options) {
     page.closureAccessGranted = true;
     resetClosureFormForEditLoad();
     if (queue) seedClosureEditFromOpenQueue(queue);
+    // Detail is loaded below; stop the tab switch from loading it a second time and rebuilding the grids.
+    page.closureReloadBusy = true;
     showTab('closure', { fromCloseButton: true, keepClosureAccess: true });
     const requestNo = queue && queue.requestNo ? String(queue.requestNo).trim() : '';
-    mrShowLoader();
-    ensureMaintenanceActionMasterLoaded().then(function () {
-        return fetchMaintenanceRequestDetailForClosure(code, requestNo);
-    }).then(function (detail) {
+    loadMaintenanceRequestItemMasterPickList();
+    Promise.all([
+        ensureMaintenanceActionMasterLoaded(),
+        fetchMaintenanceRequestDetailForClosure(code, requestNo)
+    ]).then(function (results) {
+        const detail = results[1];
         return Promise.resolve(applyMaintenanceRequestDetail(detail)).then(function () {
             if (page.loadedMaster) {
                 fillClosureReferenceFields(page.loadedMaster);
@@ -6716,10 +6681,99 @@ function openRequestForClosure(code, queueHint, options) {
             }
             applyClosureDefaultsFromOpenRow(queue);
             ensureClosureActualDateTimeDefaults();
-            if (!maintenanceDetailHasItemRows(detail)) {
-                return finishClosureGridsAfterItemMasterLoad();
+            enrichClosureGridRowsFromItemMaster();
+            renderClosureItems();
+            renderSentOutItems();
+            const hasDetailItems = maintenanceDetailHasItemRows(detail);
+            function closureRowsNeedLabels() {
+                return (page.closureItems || []).some(function (r) {
+                    return parseIntOr0(r.itemKey) > 0 && (!String(r.itemCode || '').trim() || !String(r.itemName || '').trim());
+                }) || (page.sentOutItems || []).some(function (r) {
+                    return parseIntOr0(r.itemKey) > 0 && (!String(r.itemCode || '').trim() || !String(r.partName || '').trim());
+                });
             }
-            return rerenderClosureGridsFromRequestDetails();
+            const loadScheduleFallback = function () {
+                const master = page.loadedMaster || {};
+                const machineCode = parseIntOr0(scheduleField(master, [
+                    'MachineMaster_Code', 'machineMaster_Code'
+                ])) || parseIntOr0(queue && queue.machineCode);
+                const directSchedCode = parseIntOr0(scheduleField(master, [
+                    'MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code'
+                ])) || scheduleCodeForMachine(machineCode);
+                const resolveSchedCode = directSchedCode > 0
+                    ? Promise.resolve(directSchedCode)
+                    : (machineCode > 0
+                        ? MaintenanceRequestService.GetUpcomingScheduleLocate(machineCode).then(function (resp) {
+                            const rows = asList(resp);
+                            const found = rows.find(function (r) {
+                                return parseIntOr0(scheduleField(r, ['MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code', 'Code', 'code'])) > 0;
+                            });
+                            return found ? parseIntOr0(scheduleField(found, ['MaintenanceScheduleMaster_Code', 'maintenanceScheduleMaster_Code', 'Code', 'code'])) : 0;
+                        }).catch(function () { return 0; })
+                        : Promise.resolve(0));
+                resolveSchedCode.then(function (schedCode) {
+                    if (schedCode <= 0) {
+                        finishClosureGridsAfterItemMasterLoad();
+                        return;
+                    }
+                    return MaintenanceScheduleMasterService.GetMaintenanceScheduleMasterByCode(schedCode).then(function (schedDetail) {
+                        const schedItems = scheduleDetailList(schedDetail, ['items', 'Items']);
+                        if (!schedItems.length) {
+                            finishClosureGridsAfterItemMasterLoad();
+                            return;
+                        }
+                        if (!hasDetailItems) {
+                            const txs = scheduleDetailList(schedDetail, ['transactions', 'Transactions']);
+                            const rowNo = transactionRowNoForScheduleRow(txs, {
+                                maintenanceTypeCode: parseIntOr0(scheduleField(master, ['MaintenanceTypeMaster_Code', 'maintenanceTypeMaster_Code'])),
+                                periodOccurrence: scheduleField(master, ['PeriodOccurrence', 'periodOccurrence']) || ''
+                            });
+                            const matched = rowNo
+                                ? schedItems.filter(function (it) { return parseIntOr0(scheduleField(it, ['rowNo', 'RowNo'])) === rowNo; })
+                                : schedItems;
+                            hydrateClosureGridsFromItems(matched.length ? matched : schedItems);
+                            return;
+                        }
+                        (page.closureItems || []).forEach(function (row) {
+                            const key = parseIntOr0(row.itemKey);
+                            if (!key) return;
+                            const hit = schedItems.find(function (it) {
+                                return parseIntOr0(scheduleField(it, ['ItemMaster_Code', 'itemMaster_Code', 'Code', 'code'])) === key;
+                            });
+                            if (!hit) return;
+                            const ic = scheduleField(hit, ['ItemCode', 'itemCode', 'Item_Code', 'Item Code']);
+                            const iname = scheduleField(hit, ['ItemName', 'itemName', 'Desp', 'Description', 'Item Name']);
+                            if (ic && !String(row.itemCode || '').trim()) row.itemCode = String(ic).trim();
+                            if (iname && !String(row.itemName || '').trim()) row.itemName = String(iname).trim();
+                        });
+                        (page.sentOutItems || []).forEach(function (row) {
+                            const key = parseIntOr0(row.itemKey);
+                            if (!key) return;
+                            const hit = schedItems.find(function (it) {
+                                return parseIntOr0(scheduleField(it, ['ItemMaster_Code', 'itemMaster_Code', 'Code', 'code'])) === key;
+                            });
+                            if (!hit) return;
+                            const ic = scheduleField(hit, ['ItemCode', 'itemCode', 'Item_Code', 'Item Code']);
+                            const iname = scheduleField(hit, ['ItemName', 'itemName', 'Desp', 'Description', 'Item Name']);
+                            if (ic && !String(row.itemCode || '').trim()) row.itemCode = String(ic).trim();
+                            if (iname && !String(row.partName || '').trim()) row.partName = String(iname).trim();
+                        });
+                        renderClosureItems();
+                        renderSentOutItems();
+                    });
+                }).catch(function () {
+                    finishClosureGridsAfterItemMasterLoad();
+                });
+            };
+            if (!hasDetailItems) {
+                loadScheduleFallback();
+            } else if (closureRowsNeedLabels()) {
+                finishClosureGridsAfterItemMasterLoad().then(function () {
+                    if (closureRowsNeedLabels()) loadScheduleFallback();
+                });
+            } else {
+                finishClosureGridsAfterItemMasterLoad();
+            }
         });
     }).catch(function () {
         toastr.warning('Could not load full request detail; showing values from the open queue.');
@@ -6729,8 +6783,8 @@ function openRequestForClosure(code, queueHint, options) {
         }
         ensureClosureActualDateTimeDefaults();
     }).finally(function () {
+        page.closureReloadBusy = false;
         page.closureDetailLoaded = true;
-        mrHideLoader();
     });
 }
 
@@ -7546,18 +7600,6 @@ function mergeUomOntoItem(item, snap) {
 
 /** Maintenance schedule item list often omits UOM; merge from ItemMaster + UOMMaster tables. */
 function enrichSpareItemsWithItemMasterUom(baseItems, itemMasterRows, uomList) {
-    const byMasterCode = {};
-    const byItemCode = {};
-    asList(itemMasterRows).forEach(function (row) {
-        const snap = itemMasterUomSnapshot(row);
-        const masterCode = parseIntOr0(scheduleField(row, ['Code', 'code', 'ItemMaster_Code', 'itemMaster_Code']));
-        const itemCode = spareCode(row);
-        if (masterCode > 0) {
-            byMasterCode[masterCode] = snap;
-            byMasterCode[String(masterCode)] = snap;
-        }
-        if (itemCode) byItemCode[itemCode.toLowerCase()] = snap;
-    });
     page.uomByCode = buildUomMasterNameMap(uomList);
     function resolveSnapText(snap) {
         if (!snap) return snap;
@@ -7572,6 +7614,18 @@ function enrichSpareItemsWithItemMasterUom(baseItems, itemMasterRows, uomList) {
             return mergeUomOntoItem(row, resolveSnapText(itemMasterUomSnapshot(row)));
         });
     }
+    const byMasterCode = {};
+    const byItemCode = {};
+    asList(itemMasterRows).forEach(function (row) {
+        const snap = itemMasterUomSnapshot(row);
+        const masterCode = parseIntOr0(scheduleField(row, ['Code', 'code', 'ItemMaster_Code', 'itemMaster_Code']));
+        const itemCode = spareCode(row);
+        if (masterCode > 0) {
+            byMasterCode[masterCode] = snap;
+            byMasterCode[String(masterCode)] = snap;
+        }
+        if (itemCode) byItemCode[itemCode.toLowerCase()] = snap;
+    });
     return list.map(function (item) {
         let snap = itemMasterUomSnapshot(item);
         const masterCode = parseIntOr0(scheduleField(item, ['Code', 'code', 'ItemMaster_Code', 'itemMaster_Code']));
@@ -7592,9 +7646,9 @@ const SPARE_OBJECT_LIST_COLUMNS = [
     { field: 'Item Code', header: 'Item Code', visible: true },
     { field: 'Item Name', header: 'Item Name', visible: true },
     { field: 'Unit', header: 'Unit', visible: true },
+    { field: 'StockOnHand', header: 'Stock Qty', visible: true },
     { field: 'Code', visible: false },
     { field: 'UOMMaster_Code', visible: false },
-    { field: 'StockOnHand', visible: false },
     { field: 'QtyUsed', visible: false }
 ];
 
@@ -7693,8 +7747,12 @@ function mergeStockQtyMapsFromStockRows(rows) {
         const im = parseIntOr0(scheduleField(row, ['ItemMaster_Code', 'itemMaster_Code', 'Code', 'code']));
         const itemCode = spareCode(row) || spareText(row, ['Item Code', 'ItemCode', 'itemCode']);
         const stock = scheduleField(row, [
+            'StockQty', 'stockQty', 'Stock Qty', 'STOCKQTY',
             'StockOnHand', 'stockOnHand', 'StockInStore', 'stockInStore', 'Stock In Store',
-            'StockQty', 'stockQty', 'BalanceQty', 'balanceQty', 'Stock', 'stock'
+            'ClosingStock', 'closingStock', 'CurrentStock', 'currentStock',
+            'AvailableQty', 'availableQty', 'AvailableStock', 'availableStock',
+            'BalanceQty', 'balanceQty', 'BalQty', 'balQty', 'QtyInStock', 'qtyInStock',
+            'Stock', 'stock'
         ]);
         const qty = scheduleField(row, ['QtyUsed', 'qtyUsed']);
         if (im > 0 && stock != null && stock !== '') stockMap[String(im)] = String(stock);
@@ -7793,7 +7851,12 @@ function loadMaintenanceSpareUomLookup() {
 function rebuildSpareItemDatalist() {
     const list = document.getElementById('mrItemList');
     if (!list) return;
-    list.innerHTML = (page.items || []).map(function (item) {
+    const items = page.items || [];
+    if (items.length > 200) {
+        list.innerHTML = '';
+        return;
+    }
+    list.innerHTML = items.map(function (item) {
         const name = item.ItemName || item.itemName || item.Desp || '';
         const code = item.ItemCode || item.itemCode || item['Item Code'] || '';
         return (code ? '<option value="' + esc(code) + '"></option>' : '')
@@ -7845,6 +7908,9 @@ function maintenanceItemObjectListRows() {
     if (page.mrItemObjectListRows && page.mrItemObjectListRows.length) {
         return page.mrItemObjectListRows;
     }
+    if (page.itemMasterStockSource && page.itemMasterStockSource.length) {
+        return buildMaintenanceItemObjectListRows(page.itemMasterStockSource);
+    }
     return spareObjectRows();
 }
 
@@ -7852,7 +7918,7 @@ function normalizeMaintenanceRequestItemMasterRows(response) {
     return asList(response).map(function (row) {
         if (!row || typeof row !== 'object') return row;
         const copy = Object.assign({}, row);
-        const itemCode = scheduleField(row, ['ItemCode', 'itemCode', 'Item Code', 'ITEMCODE']);
+        const itemCode = scheduleField(row, ['ItemCode', 'itemCode', 'Item Code', 'ITEMCODE', 'Item_Code', 'item_Code']);
         const itemName = scheduleField(row, ['ItemName', 'itemName', 'Item Name', 'Desp', 'DESP', 'Description', 'Name']);
         if (itemCode && !copy['Item Code']) copy['Item Code'] = itemCode;
         if (itemName && !copy['Item Name']) copy['Item Name'] = itemName;
@@ -7871,20 +7937,30 @@ function loadMaintenanceRequestItemMasterPickList(forceReload) {
     if (!forceReload && plannedSparePickListPromise) {
         return plannedSparePickListPromise.then(function () { return maintenanceItemObjectListRows(); });
     }
-    plannedSparePickListPromise = loadMaintenanceSpareUomLookup().then(function () {
-        return MaintenanceRequestService.GetItemMasterList().then(function (response) {
-            const rows = normalizeMaintenanceRequestItemMasterRows(response);
-            if (!rows.length) {
-                page.mrItemObjectListRows = [];
-                return [];
-            }
-            page.items = enrichSpareItemsWithItemMasterUom([], rows, page.uomByCode);
-            mergeStockQtyMapsFromStockRows(rows);
-            page.itemMasterStockSource = rows.slice();
-            rebuildSpareQtyUsedByItemKey();
-            rebuildSpareItemDatalist();
-            return buildMaintenanceItemObjectListRows(rows);
-        });
+    plannedSparePickListPromise = Promise.all([
+        loadMaintenanceSpareUomLookup(),
+        MaintenanceRequestService.GetItemMasterList()
+    ]).then(function (results) {
+        const response = results[1];
+        const rows = normalizeMaintenanceRequestItemMasterRows(response);
+        if (!rows.length) {
+            page.mrItemObjectListRows = [];
+            return [];
+        }
+        page.items = enrichSpareItemsWithItemMasterUom([], rows, page.uomByCode);
+        page.itemMasterByCode = {};
+        for (let i = 0; i < page.items.length; i++) {
+            const it = page.items[i];
+            if (!it || typeof it !== 'object') continue;
+            const mc = parseIntOr0(it.ItemMaster_Code != null ? it.ItemMaster_Code : (it.itemMaster_Code != null ? it.itemMaster_Code : (it.Code != null ? it.Code : it.code)));
+            if (mc > 0 && !page.itemMasterByCode[mc]) page.itemMasterByCode[mc] = it;
+        }
+        mergeStockQtyMapsFromStockRows(rows);
+        page.itemMasterStockSource = rows.slice();
+        page.mrItemObjectListRows = [];
+        rebuildSpareQtyUsedByItemKey();
+        rebuildSpareItemDatalist();
+        return page.items;
     }).catch(function () {
         plannedSparePickListPromise = null;
         page.mrItemObjectListRows = [];
@@ -7948,8 +8024,12 @@ function spareObjectRows() {
 function spareStockFromRecord(record) {
     if (!record) return '';
     const v = scheduleField(record, [
-        'StockOnHand', 'stockOnHand', 'StockInStore', 'stockInStore',
-        'Stock', 'stock', 'BalanceQty', 'balanceQty'
+        'StockQty', 'stockQty', 'Stock Qty', 'STOCKQTY',
+        'StockOnHand', 'stockOnHand', 'StockInStore', 'stockInStore', 'Stock In Store',
+        'ClosingStock', 'closingStock', 'CurrentStock', 'currentStock',
+        'AvailableQty', 'availableQty', 'AvailableStock', 'availableStock',
+        'BalanceQty', 'balanceQty', 'BalQty', 'balQty', 'QtyInStock', 'qtyInStock',
+        'Stock', 'stock'
     ]);
     return v != null && v !== '' ? String(v) : '';
 }
@@ -8949,6 +9029,64 @@ function resolveMaintenanceScheduleMasterCodeForSave(machineMasterCode) {
     return 0;
 }
 
+/** Numeric ItemMaster code held by an item-master row; 0 when the row does not carry one. */
+function explicitItemMasterCode(item) {
+    if (!item || typeof item !== 'object') return 0;
+    const raw = String(scheduleField(item, ['ItemMaster_Code', 'Item Master Code', 'ItemMasterCode', 'Code'])).trim();
+    return /^\d+$/.test(raw) ? parseIntOr0(raw) : 0;
+}
+
+/** Item codes can repeat (e.g. HARDWARE), so match code + name and accept only a single result. */
+function plannedSpareMasterCode(row, pool) {
+    const key = String(row.itemKey || '').trim();
+    const code = String(row.itemCode || '').trim().toLowerCase();
+    const name = String(row.itemName || '').trim().toLowerCase();
+    // A key equal to the item code may be the text code, not the ItemMaster code.
+    if (/^\d+$/.test(key) && parseIntOr0(key) > 0 && key.toLowerCase() !== code) return parseIntOr0(key);
+    if (!code && !name) return 0;
+    const found = {};
+    (pool || []).forEach(function (item) {
+        const masterCode = explicitItemMasterCode(item);
+        if (!masterCode) return;
+        if (code && spareCode(item).toLowerCase() !== code) return;
+        if (name && spareName(item).toLowerCase() !== name) return;
+        found[masterCode] = true;
+    });
+    const codes = Object.keys(found);
+    return codes.length === 1 ? parseIntOr0(codes[0]) : 0;
+}
+
+/** Resolves every filled Planned Spares row; unresolved rows are reported instead of being dropped. */
+function resolvePlannedSparesForSave() {
+    const entries = (page.plannedSpares || []).map(function (row, index) {
+        return { row: row, rowNo: index + 1, itemMasterCode: 0 };
+    }).filter(function (entry) {
+        const row = entry.row;
+        return String(row.itemKey || '').trim() || String(row.itemCode || '').trim()
+            || String(row.itemName || '').trim() || parseIntOr0(row.plannedQty) > 0;
+    });
+    function resolveFrom(pool) {
+        entries.forEach(function (entry) {
+            if (!entry.itemMasterCode) entry.itemMasterCode = plannedSpareMasterCode(entry.row, pool);
+        });
+        return entries.every(function (entry) { return entry.itemMasterCode > 0; });
+    }
+    function result() {
+        return {
+            rows: entries,
+            missing: entries.filter(function (entry) { return !entry.itemMasterCode; })
+                .map(function (entry) { return entry.rowNo; })
+        };
+    }
+    if (resolveFrom([].concat(page.itemMasterStockSource || [], page.items || []))) return Promise.resolve(result());
+    return MaintenanceScheduleMasterService.GetItemMasterList().then(function (response) {
+        resolveFrom(asList(response));
+        return result();
+    }).catch(function () {
+        return result();
+    });
+}
+
 function saveRequest(mode) {
     const isNewRecord = parseIntOr0(page.masterCode) <= 0;
     if (isNewRecord) {
@@ -9074,12 +9212,12 @@ function saveRequest(mode) {
             departmentMaster_Code: parseIntOr0(valueOf('ddlDetailDepartment')),
             failureCategory: breakdown ? selectedText('ddlFailureCategory') : '',
             breakdownOccurredDate: breakdown ? fieldDateTimeIso('txtBreakdownAt', 'txtBreakdownAtNative') : null,
-            productionLineStopped: selectedText('ddlLineStopped'),
-            severity: selectedText('ddlSeverity'),
-            immediateTemporaryAction: valueOf('txtImmediateAction').trim(),
-            operationalImpact: valueOf('txtOperationalImpact').trim(),
+            productionLineStopped: breakdown ? selectedText('ddlLineStopped') : '',
+            severity: breakdown ? selectedText('ddlSeverity') : '',
+            immediateTemporaryAction: breakdown ? valueOf('txtImmediateAction').trim() : '',
+            operationalImpact: breakdown ? valueOf('txtOperationalImpact').trim() : '',
             reportedBy: loggedInUserMasterCode() || parseIntOr0(valueOf('txtReportedBy').trim()),
-            breakdown: fieldDateTimeIso('txtNotedOn', 'txtNotedOnNative'),
+            breakdown: breakdown ? fieldDateTimeIso('txtNotedOn', 'txtNotedOnNative') : null,
             priority: page.priority || '',
             machineStatus: selectedText('ddlMachineStatus'),
             esMachineStatusDowntime: parseIntOr0(valueOf('txtDowntime')),
@@ -9097,23 +9235,31 @@ function saveRequest(mode) {
                 maintenanceCheckListMaster_Code: parseIntOr0(item.value)
             };
         }).filter(function (row) { return row.maintenanceCheckListMaster_Code > 0; }),
-        itemLists: page.plannedSpares.filter(function (row) {
-            return parseIntOr0(row.itemKey) > 0;
-        }).map(function (row) {
+        itemLists: []
+    };
+
+    mrShowLoader();
+    resolvePlannedSparesForSave().then(function (resolved) {
+        if (resolved.missing.length) {
+            return {
+                Status: 'N',
+                Msg: 'Planned Spares row ' + resolved.missing.join(', ')
+                    + ': item not found in Item Master. Please select the item again from the list.'
+            };
+        }
+        payload.itemLists = resolved.rows.map(function (entry) {
             return {
                 code: 0,
                 maintenanceRequestMaster_Code: masterCode,
-                itemMaster_Code: parseIntOr0(row.itemKey),
-                qty: parseIntOr0(row.plannedQty),
-                action: row.action || ''
+                itemMaster_Code: entry.itemMasterCode,
+                qty: parseIntOr0(entry.row.plannedQty),
+                action: entry.row.action || ''
             };
-        })
-    };
-    page.request = payload;
-    setStatus(mode === 'Submit' ? 'SUBMITTED' : 'DRAFT');
-
-    mrShowLoader();
-    MaintenanceRequestService.SaveMaintenanceRequest(payload).then(function (response) {
+        });
+        page.request = payload;
+        setStatus(mode === 'Submit' ? 'SUBMITTED' : 'DRAFT');
+        return MaintenanceRequestService.SaveMaintenanceRequest(payload);
+    }).then(function (response) {
         const row = Array.isArray(response) ? (response[0] || {}) : (response || {});
         const status = String(row.Status || row.status || '').trim().toUpperCase();
         const msg = serverMessage(row, '');
@@ -9383,14 +9529,23 @@ function applyClosureFieldsFromMaster(master) {
 function findItemMasterByCode(itemMasterCode) {
     const code = parseIntOr0(itemMasterCode);
     if (!code) return null;
+    if (page.itemMasterByCode && page.itemMasterByCode[code]) {
+        return page.itemMasterByCode[code];
+    }
     const pools = [page.items, page.itemMasterStockSource, page.mrItemObjectListRows];
     for (let p = 0; p < pools.length; p++) {
         const pool = pools[p] || [];
         for (let i = 0; i < pool.length; i++) {
             const row = pool[i];
-            if (resolveItemMasterCode(row) === code
-                || parseIntOr0(scheduleField(row, ['Code', 'code'])) === code
-                || parseIntOr0(scheduleField(row, ['ItemMaster_Code', 'itemMaster_Code'])) === code) {
+            if (!row || typeof row !== 'object') continue;
+            const direct = parseIntOr0(
+                row.ItemMaster_Code != null ? row.ItemMaster_Code
+                    : (row.itemMaster_Code != null ? row.itemMaster_Code
+                        : (row.Code != null ? row.Code : row.code))
+            );
+            if (direct === code) {
+                if (!page.itemMasterByCode) page.itemMasterByCode = {};
+                page.itemMasterByCode[code] = row;
                 return row;
             }
         }
@@ -9476,6 +9631,12 @@ function enrichClosureGridRowsFromItemMaster() {
         if (!String(row.itemName || '').trim()) row.itemName = spareName(master) || '';
         const unitLabel = spareUnitLabel(master);
         if (unitLabel && (!String(row.unit || '').trim() || row.unit === 'Nos')) row.unit = unitLabel;
+        const uomCode = spareUomMasterCode(master);
+        if (uomCode && !String(row.uomMaster_Code || '').trim()) row.uomMaster_Code = uomCode;
+        if (!String(row.stockOnHand || '').trim()) {
+            const stock = spareStockFromRecord(master);
+            if (stock !== '') row.stockOnHand = stock;
+        }
     });
     (page.sentOutItems || []).forEach(enrichSentOutRowFromItemMaster);
 }
@@ -9763,7 +9924,9 @@ function hydrateClosureGridsFromItems(items) {
     page.costItemsMasterCode = 0;
     page.costItems = [];
     if (page.tab === 'costing') renderCostSheet();
-    return finishClosureGridsAfterItemMasterLoad();
+    renderClosureItems();
+    renderSentOutItems();
+    finishClosureGridsAfterItemMasterLoad();
 }
 
 function applyMaintenanceRequestDetail(detail) {
@@ -9782,10 +9945,13 @@ function applyMaintenanceRequestDetail(detail) {
     page.closureCheckLists = normalized.checkLists;
     page.loadedCosting = normalized.costing && normalized.costing.length ? normalized.costing[0] : null;
     if (normalized.itemLists.length) {
-        return hydrateClosureGridsFromItems(normalized.itemLists);
+        hydrateClosureGridsFromItems(normalized.itemLists);
+        return;
     }
     if (page.tab === 'closure' && page.masterCode > 0) {
-        return finishClosureGridsAfterItemMasterLoad();
+        renderClosureItems();
+        renderSentOutItems();
+        finishClosureGridsAfterItemMasterLoad();
     }
     if (page.tab === 'costing' && page.loadedCosting) applyLoadedCostingRow(page.loadedCosting);
 }
@@ -11885,7 +12051,7 @@ function renderClosureItems() {
             if (!isFinite(stock) || row.stockOnHand === '') return '';
             return (stock - qty) <= 3 ? 'is-low' : 'is-ok';
         })();
-        const masterLocked = closureItemFromMasterLocked(row);
+        const masterLocked = !!page.closureViewOnly;
         const lockClass = masterLocked ? ' is-locked' : '';
         const lockAttr = masterLocked ? ' readonly' : '';
         const stockReadonly = masterLocked ? ' readonly' : '';
@@ -11902,7 +12068,6 @@ function renderClosureItems() {
             + '</tr>';
     }).join('');
     paintGridSelectPlaceholders('#tblItemsBody');
-    refreshClosureItemsColumnResize();
 }
 
 function mapSentOutVendorOptions(response) {
@@ -12198,7 +12363,6 @@ function renderSentOutItems() {
     }).join('');
     paintGridSelectPlaceholders('#tblSentOutBody');
     wireSentOutDatePickerCells();
-    refreshSentOutColumnResize();
 }
 
 function readSentOutItems() {
@@ -12705,10 +12869,27 @@ function renderCostSheet() {
     syncCostItemsFromClosure();
     const closureLines = (page.costItems || []).filter(function (row) { return isCostItemClosureLocked(row); });
     if (closureLines.length) page.costItems = closureLines;
+    let needsMasterLookup = false;
     (page.costItems || []).forEach(function (row) {
+        const masterCode = parseIntOr0(row.itemKey);
+        if (masterCode > 0 && (!String(row.itemCode || '').trim() || !String(row.itemName || '').trim())) {
+            const master = findItemMasterByCode(masterCode);
+            if (master) {
+                if (!String(row.itemCode || '').trim()) row.itemCode = spareCode(master) || '';
+                if (!String(row.itemName || '').trim()) row.itemName = spareName(master) || '';
+            } else {
+                needsMasterLookup = true;
+            }
+        }
         ensureCostItemUomDisplay(row);
         if (costRateIsEmpty(row.rate)) row.rate = '';
     });
+    if (needsMasterLookup && !plannedSparePickListPromise && !page.costItemsEnrichAttempted) {
+        page.costItemsEnrichAttempted = true;
+        loadMaintenanceRequestItemMasterPickList().then(function () {
+            if (page.tab === 'costing') renderCostSheet();
+        }).catch(function () {});
+    }
     const body = document.getElementById('tblCostBody');
     if (!body) return;
     if (!page.costItems.length) page.costItems = [blankCostItem()];
