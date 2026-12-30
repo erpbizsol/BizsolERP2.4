@@ -3248,9 +3248,18 @@
             })();
         </script>
 
+        <form id="beyoraPostForm" method="post" action="https://192.168.1.26:8798/Beyora/Login" target="_blank" style="display:none;">
+            <input type="hidden" name="Code" id="beyoraCode" value="" />
+            <input type="hidden" name="UserID" id="beyoraUserID" value="" />
+            <input type="hidden" name="UserName" id="beyoraUserName" value="" />
+            <input type="hidden" name="Password" id="beyoraPasswordField" value="" />
+            <input type="hidden" name="DateTime" id="beyoraDateTime" value="" />
+            <input type="hidden" name="MainDB_Name" id="beyoraMainDBName" value="" />
+        </form>
+
         <div id="beyoraFab" class="beyora-fab">
             <span class="beyora-tip" role="tooltip">Open Beyora AI+ Beyond ERP.</span>
-            <a class="beyora-fab-link" href="https://beyora.bizsol.in" target="_blank" rel="noopener noreferrer" aria-label="Open Beyora AI+ Beyond ERP.">
+            <a class="beyora-fab-link" href="https://192.168.1.26:8798/Beyora" target="_blank" rel="noopener noreferrer" aria-label="Open Beyora AI+ Beyond ERP.">
                 <span class="beyora-fab-icon">
                     <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="34" height="34">
                 </span>
@@ -3270,7 +3279,7 @@
                 </div>
                 <div class="beyora-copyright-wrap">
                     <span class="beyora-dock" hidden>
-                        <a class="beyora-dock-link" href="https://web.bizsol.in/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                        <a class="beyora-dock-link" href="https://192.168.1.26:8798/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
                             <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="14" height="14">
                         </a>
                         <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
@@ -3288,7 +3297,7 @@
                         <span class="fw-bold" id="mobileERPUserName" style="color: var(--accent-primary);"></span>
                         <span class="text-muted" id="mobileERPCompanyCode" style="margin: 0 0.25rem;"></span>
                         <span class="beyora-dock" hidden>
-                            <a class="beyora-dock-link" href="https://web.bizsol.in/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                            <a class="beyora-dock-link" href="https://192.168.1.26:8798/Beyora" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
                                 <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="12" height="12">
                             </a>
                             <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
@@ -3330,6 +3339,59 @@
                     setInterval(showTip, 14000);
                 }
 
+                function getBeyoraApiUrl() {
+                    var appBaseUrl = sessionStorage.getItem('AppBaseURL') || '';
+                    var baseUrl = appBaseUrl ? appBaseUrl + 'api' : 'http://localhost:5088';
+                    if (baseUrl.toLowerCase().indexOf('localhost') >= 0) {
+                        baseUrl = baseUrl.replace(/localhost(:\d+)?/, 'localhost:5088');
+                        baseUrl = baseUrl.replace(/api/, '');
+                    }
+                    return baseUrl.replace(/\/$/, '') + '/api/UserMaster/GetUserDetailsForBeyora';
+                }
+
+                function pickBeyoraRow(data) {
+                    if (!data) return null;
+                    if (Array.isArray(data)) return data[0] || null;
+                    if (Array.isArray(data.Table)) return data.Table[0] || null;
+                    if (Array.isArray(data.table)) return data.table[0] || null;
+                    return data;
+                }
+
+                function setBeyoraFormValue(id, value) {
+                    var input = document.getElementById(id);
+                    if (input) input.value = value == null ? '' : String(value);
+                }
+
+                function postBeyoraData() {
+                    var form = document.getElementById('beyoraPostForm');
+                    if (!form) return;
+
+                    fetch(getBeyoraApiUrl(), {
+                        method: 'GET',
+                        headers: {
+                            'accept': 'text/plain',
+                            'auth-key': sessionStorage.getItem('authKey') || ''
+                        }
+                    }).then(function (response) {
+                        if (!response.ok) throw new Error('Beyora user data not found');
+                        return response.json();
+                    }).then(function (data) {
+                        var row = pickBeyoraRow(data);
+                        if (!row) return;
+                        var userId = row.UserID || row.userID || row.UserId || '';
+                        var password = row.Password || row.password || '';
+                        setBeyoraFormValue('beyoraCode', row.Code || row.code || '');
+                        setBeyoraFormValue('beyoraUserID', userId);
+                        setBeyoraFormValue('beyoraUserName', row.UserName || row.userName || '');
+                        setBeyoraFormValue('beyoraPasswordField', password);
+                        setBeyoraFormValue('beyoraDateTime', row.DateTime || row.dateTime || '');
+                        setBeyoraFormValue('beyoraMainDBName', row.MainDB_Name || row.mainDB_Name || row.MainDb_Name || row.mainDb_Name || '');
+                        form.submit();
+                    }).catch(function () { });
+                }
+
+                window.postBeyoraData = postBeyoraData;
+
                 document.addEventListener('click', function (e) {
                     if (e.target.closest('.beyora-fab-min')) {
                         e.preventDefault();
@@ -3339,6 +3401,9 @@
                         e.preventDefault();
                         try { localStorage.removeItem(KEY); } catch (err) { }
                         applyMinimized(false);
+                    } else if (e.target.closest('.beyora-fab-link, .beyora-dock-link')) {
+                        e.preventDefault();
+                        postBeyoraData();
                     }
                 });
             })();

@@ -65,6 +65,7 @@ let UrlService = {
     API_ENDPOINT_FixedParameter: `${environment.BASE_URL}/FixedParameter`,
     API_ENDPOINT_GateEntryMaster: `${environment.BASE_URL}/GateEntryMaster`,
     API_ENDPOINT_VehicleMaster: `${environment.BASE_URL}/VehicleMaster`,
+    API_ENDPOINT_TransporterRegistration: `${environment.BASE_URL}/TransporterRegistration`,
     API_ENDPOINT_GatependingOrderforDO: `${environment.BASE_URL}/PendingOrderDO`,
     API_ENDPOINT_GetListOfRateUnit: `${environment.BASE_URL}/RateUnit`,
     API_ENDPOINT_StockTransferReceive: `${environment.BASE_URL}/StockTransferReceive`,
@@ -198,7 +199,6 @@ let UrlService = {
     API_ENDPOINT_SalesPersonDashboard: `${environment.BASE_URL}/SalesPersonDashboard`,
     API_ENDPOINT_ExpenseDashboard: `${environment.BASE_URL}/ExpenseDashboard`,
     API_ENDPOINT_IndentMaster: `${environment.BASE_URL}/IndentMaster`,
-    API_ENDPOINT_RMOrderBooking: `${environment.BASE_URL}/RMOrderBooking`,
     API_ENDPOINT_IndentMasterApprovalConfig: `${environment.BASE_URL}/IndentMasterApprovalConfig`,
     API_ENDPOINT_IndentMasterLevelsApproval: `${environment.BASE_URL}/IndentMasterLevelsApproval`,
     API_ENDPOINT_TEMPLETE_REPORT: `${environment.BASE_URL}/OrderLoadReport`,
@@ -219,6 +219,8 @@ let UrlService = {
     API_ENDPOINT_AssetDisposalMaster: `${environment.BASE_URL}/AssetDisposalMaster`,
     API_ENDPOINT_ASSETSUBGROUP: `${environment.BASE_URL}/AssetSubGroup`,
     API_ENDPOINT_MaintenanceRequest: `${environment.BASE_URL}/MaintenanceRequest`,
+    API_ENDPOINT_RMOrderBooking: `${environment.BASE_URL}/RMOrderBooking`,
+    API_ENDPOINT_StockYardPurchase: `${environment.BASE_URL}/StockYardPurchase`,
 }
 
 export { UrlService }

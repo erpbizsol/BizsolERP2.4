@@ -681,11 +681,11 @@ function collectDetails() {
 
 function fillHeader(row) {
     $('#txtAssetTypeName').val(row.AssetTypeName || row.assetTypeName || '');
-    $('#txtDepreciationPercentage').val(row.DepreciationPercentage != null && row.DepreciationPercentage !== '' ? String(parseInt(row.DepreciationPercentage, 10) || 0) : '');
+    $('#txtDepreciationPercentage').val(row.DepreciationPercentage != null && row.DepreciationPercentage !== '' ? formatPercentTwoDecimals(row.DepreciationPercentage) : '');
     G_PreservedMaxValue = row.MaxValue != null ? (parseInt(row.MaxValue, 10) || 0) : 0;
     bindDepreciationMethodDropdown(row.DepreciationMethod || row.depreciationMethod || '');
     $('#txtPrefix').val(row.Prefix || row.prefix || '');
-    $('#txtITDepriciation').val(intField(row, 'ITDepriciation', 'itDepriciation'));
+    $('#txtITDepriciation').val(formatPercentTwoDecimals(decimalField(row, 'ITDepriciation', 'itDepriciation')));
     $('#txtResidualValue').val(intField(row, 'ResidualValue', 'residualValue'));
     var sgCode = row.AssetSubGroupMaster_Code != null ? row.AssetSubGroupMaster_Code : row.assetSubGroupMaster_Code;
     bindAssetSubGroupDropdown(sgCode);
@@ -703,7 +703,7 @@ function validateHeader() {
         $('#txtAssetTypeName').addClass('at-input-error');
         ok = false;
     }
-    if (!isPercentWithin100($('#txtDepreciationPercentage').val())) {
+    if (!isPercentTwoDecimalsWithin100($('#txtDepreciationPercentage').val())) {
         $('#err_DepPercentage').show();
         $('#txtDepreciationPercentage').addClass('at-input-error');
         ok = false;
@@ -735,7 +735,7 @@ function validateHeader() {
         $('#ddlCreditAccount').next('.select2-container').addClass('at-input-error');
         ok = false;
     }
-    if (!isPercentWithin100($('#txtITDepriciation').val())) {
+    if (!isPercentTwoDecimalsWithin100($('#txtITDepriciation').val())) {
         $('#err_ITDepriciation').show();
         $('#txtITDepriciation').addClass('at-input-error');
         ok = false;
@@ -756,10 +756,70 @@ function isPercentWithin100(value) {
     return n >= 0 && n <= 100;
 }
 
+function isPercentTwoDecimalsWithin100(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (text.charAt(text.length - 1) === '.') text = text.slice(0, -1);
+    if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return false;
+    var n = parseFloat(text);
+    return !isNaN(n) && n >= 0 && n <= 100;
+}
+
 function keepPercentDigits(value) {
     var digits = String(value == null ? '' : value).replace(/\D/g, '').slice(0, 3);
     if (digits !== '' && parseInt(digits, 10) > 100) digits = digits.slice(0, -1);
     return digits;
+}
+
+function keepPercentTwoDecimals(value) {
+    var s = String(value == null ? '' : value);
+    var out = '';
+    var dot = false;
+    var whole = 0;
+    var frac = 0;
+    for (var i = 0; i < s.length; i++) {
+        var ch = s.charAt(i);
+        if (ch >= '0' && ch <= '9') {
+            if (!dot) {
+                if (whole >= 3) continue;
+                whole += 1;
+                out += ch;
+            } else {
+                if (frac >= 2) continue;
+                frac += 1;
+                out += ch;
+            }
+        } else if (ch === '.' && !dot) {
+            if (out === '') out = '0';
+            dot = true;
+            out += ch;
+        }
+    }
+    var check = out.charAt(out.length - 1) === '.' ? out.slice(0, -1) : out;
+    if (check !== '' && parseFloat(check) > 100) out = out.slice(0, -1);
+    return out;
+}
+
+function formatPercentTwoDecimals(value) {
+    if (value == null || value === '') return '';
+    var n = parseFloat(value);
+    if (isNaN(n)) return '';
+    return String(Math.round(n * 100) / 100);
+}
+
+function parsePercentTwoDecimals(value) {
+    var text = String(value == null ? '' : value).trim();
+    if (text.charAt(text.length - 1) === '.') text = text.slice(0, -1);
+    var n = parseFloat(text);
+    if (isNaN(n)) return 0;
+    return Math.round(n * 100) / 100;
+}
+
+function decimalField(row, pascal, camel) {
+    if (!row) return 0;
+    var v = row[pascal] != null ? row[pascal] : row[camel];
+    if (v == null || v === '') return 0;
+    var n = parseFloat(v);
+    return isNaN(n) ? 0 : n;
 }
 
 function loadMaintenanceTypes() {
@@ -856,7 +916,7 @@ function mapListRowToHeader(row) {
         DepreciationMethod: getDepreciationMethodForGrid(row) || row.DepreciationMethod || row.depreciationMethod,
         Prefix: getField(row, 'prefix', 'Prefix'),
         MaxValue: row.MaxValue != null ? row.MaxValue : row.maxValue,
-        ITDepriciation: intField(row, 'ITDepriciation', 'itDepriciation'),
+        ITDepriciation: decimalField(row, 'ITDepriciation', 'itDepriciation'),
         ResidualValue: intField(row, 'ResidualValue', 'residualValue'),
         DebitAccountMaster_Code: intField(row, 'DebitAccountMaster_Code', 'debitAccountMaster_Code'),
         CreditAccountMaster_Code: intField(row, 'CreditAccountMaster_Code', 'creditAccountMaster_Code')
@@ -886,11 +946,11 @@ function saveAssetTypeEntry() {
                 Code: G_EditCode,
                 AssetTypeName: $('#txtAssetTypeName').val().trim(),
                 AssetSubGroupMaster_Code: parseInt($('#ddlAssetSubGroup').val(), 10) || 0,
-                DepreciationPercentage: parseInt($('#txtDepreciationPercentage').val(), 10) || 0,
+                DepreciationPercentage: parsePercentTwoDecimals($('#txtDepreciationPercentage').val()),
                 DepreciationMethod: ($('#ddlDepreciationMethod').val() || '').trim(),
                 Prefix: $('#txtPrefix').val().trim(),
                 MaxValue: G_EditCode > 0 ? G_PreservedMaxValue : 0,
-                ITDepriciation: parseInt($('#txtITDepriciation').val(), 10) || 0,
+                ITDepriciation: parsePercentTwoDecimals($('#txtITDepriciation').val()),
                 ResidualValue: parseInt($('#txtResidualValue').val(), 10) || 0,
                 DebitAccountMaster_Code: G_ShowDebitAccount ? (parseInt($('#ddlDebitAccount').val(), 10) || 0) : 0,
                 CreditAccountMaster_Code: G_ShowCreditAccount ? (parseInt($('#ddlCreditAccount').val(), 10) || 0) : 0
@@ -1178,16 +1238,19 @@ function DoDeleteAssetType() {
 
 $(document).ready(function () {
     disableBrowserFieldSuggestions($('#txtAssetTypeName, #txtDepreciationPercentage, #txtPrefix, #txtITDepriciation, #txtResidualValue'));
+    $('#txtDepreciationPercentage, #txtITDepriciation').attr({ inputmode: 'decimal', maxlength: '6' });
     BizSolHelperFunction.setHeadingFromQueryParam('#ERPHeading', 'ModuleDesp');
     $('#btnNewAssetType').on('click', openNewAssetType);
     $('#btnCancelDelete').on('click', closeDeleteModal);
     $('#btnAddDetailRow').on('click', tryAddDetailRow);
     $('#btnSaveEntry').on('click', saveAssetTypeEntry);
-    $('.js-percent-100').on('input', function () {
-        var cleaned = keepPercentDigits($(this).val());
-        if ($(this).val() !== cleaned) $(this).val(cleaned);
-        $(this).removeClass('at-input-error');
-        $(this).closest('.at-form-group').find('.at-err').hide();
+    $('#txtDepreciationPercentage, #txtITDepriciation, #txtResidualValue').on('input', function () {
+        var $el = $(this);
+        var allowTwoDecimals = $el.is('#txtDepreciationPercentage, #txtITDepriciation');
+        var cleaned = allowTwoDecimals ? keepPercentTwoDecimals($el.val()) : keepPercentDigits($el.val());
+        if ($el.val() !== cleaned) $el.val(cleaned);
+        $el.removeClass('at-input-error');
+        $el.closest('.at-form-group').find('.at-err').hide();
     });
     $('#ddlAssetSubGroup').on('change', function () { $('#err_AssetSubGroup').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
     $('#ddlDebitAccount').on('change', function () { $('#err_DebitAccount').hide(); $(this).next('.select2-container').removeClass('at-input-error'); });
