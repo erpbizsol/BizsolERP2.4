@@ -6,7 +6,7 @@
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/StockYardPurchase.js?v=syp-v68"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/StockYardPurchase.js?v=syp-v73"></script>
 
 <style>
     .syp-header {
@@ -329,11 +329,12 @@
     <label class="syp-filter-label" for="ddlYardStatus">Status</label>
     <select class="syp-filter-select" id="ddlYardStatus" autocomplete="off">
         <option value="OFFERLIST_ALL">All</option>
-        <option value="OFFERLIST_PENDING" selected>Pending</option>
+        <option value="OFFERLIST_PENDING" selected>Mark For Offer</option>
         <option value="OFFERLIST_OFFERSENT">Offer Sent</option>
         <option value="OFFERLIST_OFFERRECEIVED">Offer Received</option>
         <option value="OFFERLIST_SENTSO">Sent For SO</option>
-        <option value="OFFERLIST_SENTPO">Sent For PO</option>
+        <option value="OFFERLIST_SENTPO">Sent For DO</option>
+        <option value="OFFERLIST_COMPLETED">Completed</option>
         <option value="OFFERLIST_RELEASED">Released (Closed)</option>
     </select>
     <button type="button" class="syp-filter-btn" id="btnApplyYardFilter"><i class="fa fa-filter me-1"></i>Apply</button>
@@ -341,6 +342,7 @@
     <button type="button" class="syp-tool-btn" id="btnOfferImport" style="display:none;"><i class="fa fa-file-import me-1"></i>Import</button>
     <button type="button" class="syp-tool-btn" id="btnOfferExcelDownload"><i class="fa fa-file-excel me-1"></i>Excel Download</button>
     <button type="button" class="syp-tool-btn" id="btnOfferSentSO" style="display:none;"><i class="fa fa-paper-plane me-1"></i>Sent SO</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferSaveMRN" style="display:none;"><i class="fa fa-save me-1"></i>Save MRN</button>
 </div>
 
 <div class="syp-tabs">
@@ -401,6 +403,10 @@
             </div>
             <div class="modal-body">
                 <p class="mb-2" style="font-size:0.82rem;color:#64748b;">Upload the SAIL yard Excel or paste from the sheet. The header row must include <strong>Material</strong> (same layout as stock yard export).</p>
+                <label class="form-label" for="ddlYardImportClient">Client Name <span class="text-danger">*</span></label>
+                <select id="ddlYardImportClient" class="form-select mb-3" autocomplete="off">
+                    <option value="0">-- Select client --</option>
+                </select>
                 <label class="form-label">Yard file (.xlsx, .xls, .csv, .pdf)</label>
                 <input type="file" id="fileYardImport" class="form-control mb-3" accept=".xlsx,.xls,.xltx,.csv,.txt,.pdf" autocomplete="off" />
                 <label class="form-label">Or paste from Excel</label>
@@ -479,7 +485,7 @@
             </div>
             <div class="modal-body" style="padding:24px 22px 18px;">
                 <p style="font-size:13px;color:#64748b;margin-bottom:14px;line-height:1.5;">
-                    Release this accepted line. Not allowed if Sent for PO is already Yes.
+                    Release this accepted line. Not allowed if Sent for DO is already Yes.
                 </p>
                 <label for="txtSypReleasedReason" class="form-label" style="font-size:12.5px;font-weight:700;">
                     Released reason <span class="text-danger">*</span>
