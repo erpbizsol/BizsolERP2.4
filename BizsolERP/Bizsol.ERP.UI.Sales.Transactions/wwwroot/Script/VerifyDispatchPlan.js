@@ -1,4 +1,5 @@
 import { VerifyDispatchPlanService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_VerifyDispatchPlanService.js';
+import { TransporterRegistrationService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/TransporterRegistrationService.js';
 import { ExportToExcelControl } from '../../Bizsol.WebERP.UI.Shared/js/ExportToExcel.js';
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
@@ -12,6 +13,12 @@ let G_DispatchAdviceNo = 0;
 let G_DispatchMaster_Code = 0;
 let G_AccountMaster_Code = 0;
 let G_ViewAll_Code = 0;
+
+// Demo parameter: N = existing transporter modal. Y = city-wise list + register.
+var G_CityWiseTransporterRegistration = 'N';
+let G_VdpCityMasterCode = 0;
+let G_VdpCityName = '';
+let G_VdpCityRows = [];
 
 let _vdpHeightRaf = 0;
 let _vdpHeightHandlersBound = false;
@@ -192,6 +199,7 @@ $(document).ready(function () {
             ShowFilteredList();
         }
     });
+    initCityWiseTransporterDemo();
 });
 function ensureStandardGridLayout() {
     $('#dvDelayReportCards').hide();
@@ -1399,6 +1407,10 @@ function ViewAll(Code) {
     });
 }
 function TransporterList() {
+    if (isCityWiseTransporterRegistrationOn()) {
+        loadCityWiseTransporterList();
+        return;
+    }
     Showloader();
     VerifyDispatchPlanService.TransporterList().then(function (response) {
         HideLoader();
@@ -1448,6 +1460,8 @@ function TransporterList() {
 }
 function SendMail(Code) {
     G_DispatchAdviceNo = Code;
+    setDispatchCityContext(Code);
+    applyCityTransporterDemoUi();
     $('#Transporter').modal({ backdrop: 'static' });
     $('#Transporter').modal('show');
     TransporterList();
@@ -2328,6 +2342,377 @@ function ShowFilteredList() {
     }
 }
 
+function vdpToInt(value) {
+    var n = parseInt(value, 10);
+    return isNaN(n) ? 0 : n;
+}
+function vdpNormalizeList(response) {
+    if (!response) return [];
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response.$values)) return response.$values;
+    if (Array.isArray(response.data)) return response.data;
+    if (Array.isArray(response.Data)) return response.Data;
+    return [];
+}
+function vdpEscapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function vdpSanitizePhoneNo(value) {
+    return String(value == null ? '' : value).replace(/\D/g, '').slice(0, 12);
+}
+function vdpIsValidPhoneNo(value) {
+    var phoneNo = String(value == null ? '' : value).trim();
+    return phoneNo === '' || /^\d{1,12}$/.test(phoneNo);
+}
+function vdpIsApiStatusYes(response) {
+    if (!response) return false;
+    var status = response.Status != null ? response.Status : response.status;
+    return String(status || '').trim().toUpperCase() === 'Y';
+}
+function vdpGetApiMessage(response, fallback) {
+    if (!response) return fallback || '';
+    return (response.Msg != null ? response.Msg : response.msg) || fallback || '';
+}
+function vdpNormalizeCityName(name) {
+    return String(name == null ? '' : name).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+}
+function vdpGetCityCode(item) {
+    if (!item) return 0;
+    return vdpToInt(item.CityMaster_Code != null ? item.CityMaster_Code
+        : (item.cityMaster_Code != null ? item.cityMaster_Code : (item.Code != null ? item.Code : item.code)));
+}
+function vdpGetCityName(item) {
+    if (!item) return '';
+    return item.CityName || item.cityName || item.Descp || item.City || item.city || '';
+}
+function vdpGetAccountCode(item) {
+    if (!item) return 0;
+    return vdpToInt(item.AccountMaster_Code != null ? item.AccountMaster_Code
+        : (item.accountMaster_Code != null ? item.accountMaster_Code
+            : (item.Code != null ? item.Code : item.code)));
+}
+function vdpGetAccountName(item) {
+    if (!item) return '';
+    return item.AccountDesp || item.accountDesp || item.BillName || item.billName || '';
+}
+function vdpGetAccountNature(item) {
+    if (!item) return '';
+    return item.AccountNature || item.accountNature || item.Description || item.description || item.Value || item.value || '';
+}
+function vdpGetPhoneNo(item) {
+    if (!item) return '';
+    return item.PhoneNo || item.phoneNo || item.Phone || item.phone || '';
+}
+function isBizSolUser() {
+    try {
+        var details = UserDetails || JSON.parse(sessionStorage.getItem('UserDetails') || '[]');
+        return !!(details && details.length && String(details[0].IsBizSolUser || '').toUpperCase() === 'Y');
+    } catch (e) {
+        return false;
+    }
+}
+function isCityWiseTransporterRegistrationOn() {
+    return String(G_CityWiseTransporterRegistration || 'N').toUpperCase() === 'Y';
+}
+function loadCityWiseTransporterParam() {
+    try {
+        var stored = sessionStorage.getItem('VDP_CityWiseTransporterRegistration');
+        if (stored === 'Y' || stored === 'N') {
+            G_CityWiseTransporterRegistration = stored;
+        }
+    } catch (e) { /* keep default */ }
+}
+function persistCityWiseTransporterParam() {
+    try {
+        sessionStorage.setItem('VDP_CityWiseTransporterRegistration', isCityWiseTransporterRegistrationOn() ? 'Y' : 'N');
+    } catch (e) { /* ignore */ }
+}
+function ensureCityTransporterDemoMarkup() {
+    if (!$('#vdpCityTransporterDemoStyle').length) {
+        $('head').append(
+            '<style id="vdpCityTransporterDemoStyle">' +
+            '#btnVdpCityTransporterSetting{margin-left:6px;}' +
+            '#btnVdpTransporterRegistered{margin-right:6px;}' +
+            '#Transporter .row.m-2 .col-md-4{flex:0 0 auto;width:auto;max-width:none;white-space:nowrap;}' +
+            '#chkVdpCityWiseTransporter{width:16px;height:16px;margin-right:6px;}' +
+            '#Transporter .vdp-city-caption{font-size:12px;color:#1d4ed8;margin:0 0 6px 2px;}' +
+            '#dvVdpCityTransporterSetting{z-index:1060;}' +
+            '#dvVdpTransporterRegister{z-index:1070;}' +
+            '#dvVdpTransporterRegister .modal-dialog{max-width:96vw;width:96vw;margin:1.2vh auto;}' +
+            '#dvVdpTransporterRegister .modal-content{height:92vh;}' +
+            '#dvVdpTransporterRegister .modal-body{padding:0;height:calc(92vh - 56px);overflow:hidden;}' +
+            '#iframeVdpTransporterRegister{width:100%;height:100%;border:0;background:#fff;}' +
+            '</style>'
+        );
+    }
+    if (!$('#btnVdpCityTransporterSetting').length) {
+        var $downloadWrap = $('#btnExportExcel').closest('.col, .col-auto, div').first();
+        var settingBtn = '<button type="button" id="btnVdpCityTransporterSetting" class="btn btn-secondary btn-height" title="Setting" onclick="OpenCityTransporterSetting()"><i class="fas fa-cog"></i> Setting</button>';
+        if ($downloadWrap.length) {
+            $downloadWrap.append(settingBtn);
+        } else {
+            $('.filter-card .row').first().append('<div class="col-auto mb-2">' + settingBtn + '</div>');
+        }
+    }
+    if (!$('#btnVdpTransporterRegistered').length) {
+        var $footerBtns = $('#Transporter .btn-primary[onclick="SendMailToTransporter()"]').parent();
+        if ($footerBtns.length) {
+            $footerBtns.prepend('<button type="button" id="btnVdpTransporterRegistered" class="btn btn-success icon-height" onclick="OpenTransporterRegisterModal()" style="display:none;">Transporter Registered</button>');
+        }
+    }
+    if (!$('#vdpCityCaption').length) {
+        $('#transporterGridWrapper').before('<div id="vdpCityCaption" class="vdp-city-caption" style="display:none;"></div>');
+    }
+    if (!$('#dvVdpCityTransporterSetting').length) {
+        $('body').append(
+            '<div class="modal fade rps-detail-modal" id="dvVdpCityTransporterSetting" tabindex="-1" role="dialog" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">' +
+            '<div class="modal-dialog modal-dialog-centered"><div class="modal-content modal-content-width-sm">' +
+            '<div class="modal-header"><h5 class="modal-title">Setting</h5>' +
+            '<button type="button" class="close modal-close" aria-label="Close" onclick="CloseCityTransporterSetting()"><span aria-hidden="true">x</span></button></div>' +
+            '<div class="modal-body">' +
+            '<div class="form-check">' +
+            '<input class="form-check-input" type="checkbox" id="chkVdpCityWiseTransporter">' +
+            '<label class="form-check-label" for="chkVdpCityWiseTransporter">Enable city-wise transporter list and registration</label>' +
+            '</div>' +
+            '<div class="small text-muted mt-2">N = existing transporter list. Y = transporters by city and register unregistered transporters.</div>' +
+            '</div>' +
+            '<div class="modal-footer">' +
+            '<button type="button" class="btn btn-success icon-height" onclick="SaveCityTransporterSetting()">Save</button>' +
+            '<button type="button" class="btn btn-danger icon-height" onclick="CloseCityTransporterSetting()">Close</button>' +
+            '</div></div></div></div>'
+        );
+    }
+    var registerModalHtml =
+        '<div class="modal fade rps-detail-modal" id="dvVdpTransporterRegister" tabindex="-1" role="dialog" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">' +
+        '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">' +
+        '<div class="modal-header"><h5 class="modal-title">Transporter Registration</h5>' +
+        '<button type="button" class="close modal-close" aria-label="Close" onclick="CloseTransporterRegisterModal()"><span aria-hidden="true">x</span></button></div>' +
+        '<div class="modal-body">' +
+        '<iframe id="iframeVdpTransporterRegister" title="Transporter Registration" src="about:blank"></iframe>' +
+        '</div></div></div></div>';
+    if (!$('#dvVdpTransporterRegister').length) {
+        $('body').append(registerModalHtml);
+    } else if (!$('#iframeVdpTransporterRegister').length) {
+        $('#dvVdpTransporterRegister').replaceWith(registerModalHtml);
+    }
+}
+function initCityWiseTransporterDemo() {
+    loadCityWiseTransporterParam();
+    ensureCityTransporterDemoMarkup();
+    var settingEl = document.getElementById('btnVdpCityTransporterSetting');
+    if (settingEl) {
+        if (isBizSolUser()) {
+            settingEl.style.removeProperty('display');
+        } else {
+            settingEl.style.setProperty('display', 'none', 'important');
+        }
+    }
+    applyCityTransporterDemoUi();
+    $(document).off('hidden.bs.modal.vdpRegister', '#dvVdpTransporterRegister').on('hidden.bs.modal.vdpRegister', '#dvVdpTransporterRegister', function () {
+        $('#iframeVdpTransporterRegister').attr('src', 'about:blank');
+        if ($('#Transporter').hasClass('show')) {
+            $('body').addClass('modal-open');
+            if (isCityWiseTransporterRegistrationOn()) {
+                TransporterList();
+            }
+        }
+    });
+}
+function applyCityTransporterDemoUi() {
+    ensureCityTransporterDemoMarkup();
+    var enabled = isCityWiseTransporterRegistrationOn();
+    $('#btnVdpTransporterRegistered').toggle(enabled);
+    if (enabled) {
+        var caption = G_VdpCityName ? ('City: ' + G_VdpCityName) : 'City: not available';
+        $('#vdpCityCaption').text(caption).show();
+        $('#Transporter .modal-title').first().text(G_VdpCityName ? ('Transporter - ' + G_VdpCityName) : 'Transporter');
+    } else {
+        $('#vdpCityCaption').hide().text('');
+        $('#Transporter .modal-title').first().text('Transporter');
+    }
+}
+function getDispatchRowByCode(code) {
+    var list = G_DispatchPlanlist || [];
+    for (var i = 0; i < list.length; i++) {
+        if (String(list[i].Code) === String(code) || String(list[i].code) === String(code)) {
+            return list[i];
+        }
+    }
+    return null;
+}
+function setDispatchCityContext(code) {
+    G_VdpCityMasterCode = 0;
+    G_VdpCityName = '';
+    var row = getDispatchRowByCode(code);
+    if (!row) return;
+    G_VdpCityMasterCode = vdpToInt(row.CityMaster_Code_Freight != null ? row.CityMaster_Code_Freight : row.cityMaster_Code_Freight);
+    G_VdpCityName = row['Destination City'] || row.DestinationCity || row.City || row.Area || '';
+    G_VdpCityName = String(G_VdpCityName || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+}
+function resolveDispatchCity() {
+    if (G_VdpCityMasterCode > 0 && G_VdpCityName) {
+        return Promise.resolve({ code: G_VdpCityMasterCode, name: G_VdpCityName });
+    }
+    var wantedName = vdpNormalizeCityName(G_VdpCityName);
+    return loadVdpCityRows().then(function (cities) {
+        if (G_VdpCityMasterCode > 0) {
+            var byCode = cities.find(function (item) { return vdpGetCityCode(item) === G_VdpCityMasterCode; });
+            if (byCode) {
+                G_VdpCityName = vdpGetCityName(byCode) || G_VdpCityName;
+            }
+            return { code: G_VdpCityMasterCode, name: G_VdpCityName };
+        }
+        if (wantedName) {
+            var byName = cities.find(function (item) { return vdpNormalizeCityName(vdpGetCityName(item)) === wantedName; });
+            if (byName) {
+                G_VdpCityMasterCode = vdpGetCityCode(byName);
+                G_VdpCityName = vdpGetCityName(byName) || G_VdpCityName;
+            }
+        }
+        return { code: G_VdpCityMasterCode, name: G_VdpCityName };
+    });
+}
+function loadVdpCityRows() {
+    if (G_VdpCityRows.length) return Promise.resolve(G_VdpCityRows);
+    return TransporterRegistrationService.GetCityList().then(function (response) {
+        G_VdpCityRows = vdpNormalizeList(response);
+        if (G_VdpCityRows.length) return G_VdpCityRows;
+        return VerifyDispatchPlanService.GetCityMasterList('India', 'All').then(function (fallback) {
+            G_VdpCityRows = vdpNormalizeList(fallback);
+            return G_VdpCityRows;
+        });
+    }).catch(function () {
+        return VerifyDispatchPlanService.GetCityMasterList('India', 'All').then(function (fallback) {
+            G_VdpCityRows = vdpNormalizeList(fallback);
+            return G_VdpCityRows;
+        }).catch(function () {
+            G_VdpCityRows = [];
+            return G_VdpCityRows;
+        });
+    });
+}
+function renderTransporterModalRows(response, emptyMessage) {
+    var $tbody = $('#transporterGridBody');
+    var $selectAll = $('#selectAll');
+    if ($tbody.length === 0 || $selectAll.length === 0) return;
+    var previouslySelected = new Set(GetEmpCodes());
+    $tbody.empty();
+    if (response && response.length > 0) {
+        response.forEach(function (item) {
+            var code = item["Code"] != null ? item["Code"] : vdpGetAccountCode(item);
+            var name = item["AccountDesp"] || vdpGetAccountName(item);
+            var nature = item["AccountNature"] || vdpGetAccountNature(item);
+            if (!code && !name) return;
+            var isChecked = previouslySelected.has(String(code)) || nature === 'Registered Transporter';
+            var showUpdateBtn = nature !== 'Registered Transporter';
+            var rowHtml = '<tr>' +
+                '<td style="text-align:center;">' +
+                '<input type="checkbox" class="option" value="' + code + '" data-name="' + vdpEscapeHtml(name) + '"' + (isChecked ? ' checked' : '') + '>' +
+                '</td>' +
+                '<td>' + vdpEscapeHtml(name) + '</td>' +
+                '<td style="text-align:center;">' +
+                (showUpdateBtn ? '<button type="button" class="btn btn-primary btn-sm transporter-update" data-code="' + code + '">Update</button>' : '') +
+                '</td></tr>';
+            $tbody.append(rowHtml);
+        });
+    } else {
+        toastr.error(emptyMessage || 'No Data Found');
+    }
+    updateSelected();
+}
+function loadCityWiseTransporterList() {
+    Showloader();
+    resolveDispatchCity().then(function (city) {
+        applyCityTransporterDemoUi();
+        if (!city || vdpToInt(city.code) <= 0) {
+            HideLoader();
+            renderTransporterModalRows([], 'City is not available for this dispatch. Please update Area/City first.');
+            return;
+        }
+        return Promise.all([
+            VerifyDispatchPlanService.TransporterList(),
+            TransporterRegistrationService.GetTransporterRegistrationList(city.code, 0)
+        ]).then(function (results) {
+            HideLoader();
+            var allTransporters = vdpNormalizeList(results[0]);
+            var registered = vdpNormalizeList(results[1]);
+            var registeredCodes = {};
+            registered.forEach(function (item) {
+                var code = vdpGetAccountCode(item);
+                if (code > 0) registeredCodes[code] = true;
+            });
+            var filtered = allTransporters.filter(function (item) {
+                var code = vdpToInt(item.Code != null ? item.Code : vdpGetAccountCode(item));
+                return !!registeredCodes[code];
+            });
+            renderTransporterModalRows(filtered, 'No transporter registered for ' + (city.name || 'this city') + '.');
+        });
+    }).catch(function (error) {
+        HideLoader();
+        toastr.error((error && (error.Msg || error.message)) || 'Error During Get Transporter List');
+    });
+}
+function OpenCityTransporterSetting() {
+    if (!isBizSolUser()) {
+        toastr.error('Only BizSol user can change this setting.');
+        return;
+    }
+    ensureCityTransporterDemoMarkup();
+    $('#chkVdpCityWiseTransporter').prop('checked', isCityWiseTransporterRegistrationOn());
+    $('#dvVdpCityTransporterSetting').modal({ backdrop: 'static' });
+    $('#dvVdpCityTransporterSetting').modal('show');
+}
+function SaveCityTransporterSetting() {
+    if (!isBizSolUser()) {
+        toastr.error('Only BizSol user can change this setting.');
+        return;
+    }
+    G_CityWiseTransporterRegistration = $('#chkVdpCityWiseTransporter').is(':checked') ? 'Y' : 'N';
+    persistCityWiseTransporterParam();
+    applyCityTransporterDemoUi();
+    CloseCityTransporterSetting();
+    toastr.success('Setting saved.');
+    if ($('#Transporter').hasClass('show')) {
+        TransporterList();
+    }
+}
+function CloseCityTransporterSetting() {
+    $('#dvVdpCityTransporterSetting').modal('hide');
+}
+function buildTransporterRegistrationIframeUrl(city) {
+    var url = '/PurchaseTransactions/GateEntry/TransporterRegistration'
+        + '?ModuleDesp=' + encodeURIComponent('Transporter Registration')
+        + '&embedded=1';
+    if (city && vdpToInt(city.code) > 0) {
+        url += '&CityMaster_Code=' + encodeURIComponent(city.code);
+        if (city.name) {
+            url += '&CityName=' + encodeURIComponent(city.name);
+        }
+    }
+    return url;
+}
+function OpenTransporterRegisterModal() {
+    if (!isCityWiseTransporterRegistrationOn()) return;
+    resolveDispatchCity().then(function (city) {
+        ensureCityTransporterDemoMarkup();
+        var iframeUrl = buildTransporterRegistrationIframeUrl(city);
+        $('#iframeVdpTransporterRegister').attr('src', iframeUrl);
+        $('#dvVdpTransporterRegister').modal({ backdrop: 'static' });
+        $('#dvVdpTransporterRegister').modal('show');
+        setTimeout(function () {
+            $('.modal-backdrop').last().css('z-index', 1065);
+            $('#dvVdpTransporterRegister').css('z-index', 1070);
+        }, 0);
+    }).catch(function () {
+        toastr.error('Unable to open transporter registration.');
+    });
+}
+function CloseTransporterRegisterModal() {
+    $('#dvVdpTransporterRegister').modal('hide');
+}
+
 window.ViewAll = ViewAll;
 window.EditQty = EditQty;
 window.CloseVerifyModal = CloseVerifyModal;
@@ -2358,6 +2743,11 @@ window.CloseUpdateAreaModal = CloseUpdateAreaModal;
 window.SaveArea = SaveArea;
 window.ShowDespatchActivityList = ShowDespatchActivityList;
 window.ShowFilteredList = ShowFilteredList;
+window.OpenCityTransporterSetting = OpenCityTransporterSetting;
+window.SaveCityTransporterSetting = SaveCityTransporterSetting;
+window.CloseCityTransporterSetting = CloseCityTransporterSetting;
+window.OpenTransporterRegisterModal = OpenTransporterRegisterModal;
+window.CloseTransporterRegisterModal = CloseTransporterRegisterModal;
 
 function parseTransporterReportResults(response) {
     var result1 = [];
