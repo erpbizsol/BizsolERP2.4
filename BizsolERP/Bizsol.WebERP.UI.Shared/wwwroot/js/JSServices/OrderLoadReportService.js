@@ -36,6 +36,31 @@ const OrderLoadReportService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
+    GetOrderLoadReport: function GetOrderLoadReport(params) {
+        var userMasterCode = params.userMasterCode || getAuthUserCode();
+        var URL = templeteReportApiBase() + '/GetOrderLoadReport';
+        var payload = {
+            ReportType: params.reportType || '',
+            TempleteMasterCode: params.templateCode || 0,
+            UserMasterCode: userMasterCode,
+            Variable: params.variable || '',
+            FilterCondition: params.filterCondition || '',
+            QueryCondition: params.queryCondition || '',
+            FromDate: params.fromDate || '',
+            ToDate: params.toDate || '',
+            ItemSizeMaster_Codes: params.itemSizeMasterCodes || ''
+        };
+
+        // POST: the clubbed procedure variable can be long.
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload), { suppressErrorToast: true });
+    },
+
+    GetDdlOfOtherFilter: function GetDdlOfOtherFilter(objListTableName) {
+        var URL = templeteReportApiBase()
+            + '/GetDdlOfOtherFilter?ObjListTableName=' + encodeURIComponent(objListTableName || '');
+        return promiseAjaxCallApi.CallAPI('GET', URL, '');
+    },
+
     GetDefaultReportDates: function GetDefaultReportDates(templeteMasterCode, reportType) {
         var URL = templeteReportApiBase()
             + '/GetDefaultReportDates?TempleteMasterCode=' + encodeURIComponent(templeteMasterCode || 0)
@@ -43,77 +68,37 @@ const OrderLoadReportService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetOrderLoadReport: function GetOrderLoadReport(params) {
-        var userMasterCode = params.userMasterCode || getAuthUserCode();
-        var itemSizeMasterCodes = String(params.itemSizeMasterCodes || '').trim();
-        var URL = templeteReportApiBase() + '/GetOrderLoadReport';
+    GetResolvedFilterTokens: function GetResolvedFilterTokens() {
+        var URL = templeteReportApiBase() + '/GetResolvedFilterTokens';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
+    /** Filter setup rows only (ControlType, ComboQuery, DisplayName, ...). Not dropdown option rows. */
+    GetTemplateFilterConfiguration: function GetTemplateFilterConfiguration(templeteMasterCode) {
+        var URL = templeteReportApiBase()
+            + '/GetTemplateFilterConfiguration?TempleteMasterCode=' + encodeURIComponent(templeteMasterCode || 0);
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
+    /**
+     * Dropdown option rows for ONE Combo filter (F_TemplateFilterConfiguration.Code = configCode).
+     * The API looks up ComboQuery / ComboDependsOn / ComboSortBy by configCode on the server and RUNS the
+     * query in SQL (USP_WebAPI_GetTempleteReport @Mode = TEMPLATEFILTERCOMBODATA), returning [{ Code, Desp }, ...].
+     * No SQL text is sent from the browser.
+     *
+     * filterSelectionJson: JSON array of the other combos' current selections, used to resolve
+     * ComboDependsOn tokens such as {{Client Nature}}, e.g.
+     *   '[{"configCode":68,"displayName":"Client Nature","selectedValue":"Store,Finish"}]'
+     */
+    GetTemplateFilterComboData: function GetTemplateFilterComboData(templeteMasterCode, configCode, filterSelectionJson) {
+        var URL = templeteReportApiBase() + '/GetTemplateFilterComboData';
         var payload = {
-            ReportType: params.reportType || '',
-            TempleteMasterCode: params.templateCode || 0,
-            FilterCondition: params.filterCondition || '',
-            QueryCondition: params.queryCondition || '',
-            FromDate: params.fromDate || '',
-            ToDate: params.toDate || '',
-            UserMasterCode: userMasterCode,
-            MarketingManMasterCode: params.marketingManMasterCode || 0,
-            GodownMaster_Code: params.godownMasterCode || 0,
-            ItemGroupMaster_Code: params.itemGroupMasterCode || 0,
-            ProcessMaster_Code: params.processMasterCode || 0,
-            ItemTypeMaster_Code: params.itemTypeMasterCode || 0,
-            ItemMaster_Code: params.itemMasterCode || 0,
-            BuyerPOMaster_Code: params.buyerPOMasterCode || 0,
-            ItemSizeMaster_Codes: itemSizeMasterCodes
+            TempleteMasterCode: parseInt(templeteMasterCode, 10) || 0,
+            ConfigCode: parseInt(configCode, 10) || 0,
+            FilterSelectionJson: String(filterSelectionJson || '')
         };
-
-        // POST avoids IIS/browser URL length limits when ItemSizeMaster_Codes is large.
+        // POST: selections (many party names) can exceed URL length limits.
         return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload), { suppressErrorToast: true });
-    },
-
-    GetNestedMarketingManList: function GetNestedMarketingManList(userMasterCode, marketingManMasterCode) {
-        var URL = templeteReportApiBase()
-            + '/GetNestedMarketingManList'
-            + '?UserMaster_Code=' + encodeURIComponent(userMasterCode || getAuthUserCode())
-            + '&MarketingManMaster_Code=' + encodeURIComponent(marketingManMasterCode || 0);
-        return promiseAjaxCallApi.CallAPI('GET', URL, '');
-    },
-
-    GetGodownMaster: function GetGodownMaster() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetGodownMaster', '');
-    },
-
-    GetItemGroupMaster: function GetItemGroupMaster() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetItemGroupMaster', '');
-    },
-
-    GetProcessMaster: function GetProcessMaster() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetProcessMaster', '');
-    },
-
-    GetItemTypeMaster: function GetItemTypeMaster() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetItemTypeMaster', '');
-    },
-
-    GetItemMaster: function GetItemMaster() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetItemMaster', '');
-    },
-
-    GetOrderNo: function GetOrderNo() {
-        return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetOrderNo', '');
-    },
-
-    GetOtherFilterDetails: function GetOtherFilterDetails(otherFilterQuery, templateCode, otherFilterNo) {
-        var URL = templeteReportApiBase()
-            + '/GetOtherFilterDetails'
-            + '?TempleteMasterCode=' + encodeURIComponent(templateCode || 0)
-            + '&OtherFilterNo=' + encodeURIComponent(otherFilterNo || 0)
-            + '&OtherFilterQuery=' + encodeURIComponent(otherFilterQuery || '');
-        return promiseAjaxCallApi.CallAPI('GET', URL, '');
-    },
-
-    GetDdlOfOtherFilter: function GetDdlOfOtherFilter(objListTableName) {
-        var URL = templeteReportApiBase()
-            + '/GetDdlOfOtherFilter?ObjListTableName=' + encodeURIComponent(objListTableName || '');
-        return promiseAjaxCallApi.CallAPI('GET', URL, '');
     },
 
     // ===================== Manage Template =====================
@@ -146,8 +131,43 @@ const OrderLoadReportService = {
         return promiseAjaxCallApi.CallAPI('POST', URL, '');
     },
 
+    GetTemplateAmendmentDetails: function GetTemplateAmendmentDetails(options) {
+        var opts = options || {};
+        function amendmentNameQuery(value) {
+            if (value === null || value === undefined) return '';
+            return String(value);
+        }
+        function amendmentCodeQuery(value) {
+            if (value === null || value === undefined || value === '') return 0;
+            var n = parseInt(value, 10);
+            return isNaN(n) ? 0 : n;
+        }
+        var URL = templeteReportApiBase()
+            + '/GetTemplateAmendmentDetails'
+            + '?MasterTableName=' + encodeURIComponent(amendmentNameQuery(opts.masterTableName))
+            + '&MasterTableCode=' + encodeURIComponent(amendmentCodeQuery(opts.masterTableCode))
+            + '&TransactionTableName=' + encodeURIComponent(amendmentNameQuery(opts.transactionTableName))
+            + '&TransactionTableCode=' + encodeURIComponent(amendmentCodeQuery(opts.transactionTableCode))
+            + '&AmendmentNo=' + encodeURIComponent(amendmentCodeQuery(opts.amendmentNo));
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    },
+
     GetCompanylist: function GetCompanylist() {
         return promiseAjaxCallApi.CallAPI('GET', templeteReportApiBase() + '/GetCompanylist', '');
+    },
+
+    PrintTemplateReport: function PrintTemplateReport(params) {
+        var URL = `${UrlService.API_ENDPOINT_CRYSTAL}/PrintTemplateReport`;
+        var procedureParametersAndValues = params.ProcedureParametersAndValues
+            || params.procedureParametersAndValues
+            || params.ProcedureParameters
+            || params.procedureParameters
+            || '';
+        var payload = {
+            ReportFileName: String(params.reportFileName || '').trim(),
+            ProcedureParametersAndValues: procedureParametersAndValues,
+        };
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload), { suppressErrorToast: true });
     }
 };
 

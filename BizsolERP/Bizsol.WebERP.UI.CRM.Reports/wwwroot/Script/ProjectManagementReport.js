@@ -1,6 +1,7 @@
 import { ProjectManagementReportService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/ProjectManagementReportService.js';
 import { SubProjectMasterService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/SubProjectMasterService.js';
 import { ProjectDetailDashboardService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/ProjectDetailDashboardService.js';
+import { POGRNBillingReportService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/POGRNBillingReportService.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 
 /** Fallback when ModuleDesp query string is missing — must match F_ReportConfiguration.ModuleDescription if used. */
@@ -223,6 +224,58 @@ let G_ProjectList = [];
 let G_TreeCache = {};
 let G_CategoryGroupCache = {};
 let G_TreeExpandId = 0;
+let G_BudgetRawRows = [];
+let G_BudgetDrill = resetBudgetDrill();
+let G_POGRNRawRows = [];
+let G_PoGrnQtyMode = 'both';
+let G_PoGrnDrill = resetPoGrnDrill();
+let G_PoGrnBindingSub = false;
+
+const BUDGET_PAGE_SUBTITLE = 'Project, sub-project and category / expense-head budget vs payment. Click a project to open sub-projects, then category. Click a category to see items and payments.';
+const WISE_PAGE_SUBTITLE = 'BOM, PO, GRN and payment summary with balance columns for the selected project filters.';
+const POGRN_PAGE_SUBTITLE = 'Click a project to open SubProjectWise. Click a sub project to open PO / GRN detail.';
+
+const BUDGET_DRILL_LEVELS = [
+    { key: 'project', title: 'Project wise', firstCol: 'Project<br>name', next: 'subproject' },
+    { key: 'subproject', title: 'Sub project wise', firstCol: 'Sub project', next: 'category' },
+    { key: 'category', title: 'Category / expense Group wise', firstCol: 'Category /<br>Expense Group', next: 'detail' },
+    { key: 'detail', title: 'Item / payment detail', firstCol: 'Item', next: null },
+];
+
+function resetBudgetDrill() {
+    return {
+        level: 'project',
+        projectCode: 0,
+        projectName: '',
+        subProjectCode: 0,
+        subProjectName: '',
+        lineType: '',
+        lineCode: 0,
+        lineName: '',
+        budgetAmount: 0,
+        budgetGstAmount: 0,
+        paymentAmount: 0,
+    };
+}
+
+function resetPoGrnDrill() {
+    return { level: 'project', project: '', subProject: '' };
+}
+
+function isProjectBudgetMode() {
+    const v = String($('#ddlReportKind').val() || '').toLowerCase().replace(/\s+/g, '');
+    return v === 'projectbudget';
+}
+
+function isPoGrnMode() {
+    const v = String($('#ddlReportKind').val() || '').toLowerCase().replace(/[\s/_-]+/g, '');
+    return v === 'pogrn' || v === 'pogrnreport';
+}
+
+function setPmrFilterFieldsVisible($fields, visible) {
+    if (!$fields || !$fields.length) return;
+    $fields.css('display', visible ? 'flex' : 'none');
+}
 
 function asArray(response) {
     if (response == null) return [];
@@ -444,15 +497,102 @@ function findReportTypeOption(matchKey) {
     return found;
 }
 
+function isBudgetDetailLevel() {
+    return isProjectBudgetMode() && G_BudgetDrill.level === 'detail';
+}
+
+function isBudgetExpenseLine(lineType) {
+    return String(lineType || '').toLowerCase().indexOf('expense') >= 0;
+}
+
+function applyBudgetUi() {
+    $('.pmr-page').addClass('pmr-budget-mode').removeClass('pmr-pogr-mode pmr-pogr-detail pmr-pogr-sub');
+    $('.pmr-page').toggleClass('pmr-budget-detail', isBudgetDetailLevel());
+    setPmrFilterFieldsVisible($('#pmrProjectField'), true);
+    setPmrFilterFieldsVisible($('#pmrProjectOptionField'), false);
+    setPmrFilterFieldsVisible($('#pmrSubProjectField'), false);
+    setPmrFilterFieldsVisible($('#pmrStatusField'), true);
+    setPmrFilterFieldsVisible($('#pmrQtyValueField'), false);
+    setPmrFilterFieldsVisible($('#pmrPoGrnViewField'), false);
+    $('#ddlSubProject').val('0').trigger('change.select2');
+    $('#tblPOGRN').hide();
+    if (isBudgetDetailLevel()) {
+        $('#tblPMR').hide();
+        $('#pmrBudgetDetail').show();
+    } else {
+        $('#tblPMR').show();
+        $('#pmrBudgetDetail').hide();
+        $('#tblPMR thead th.pmr-wise-col').hide();
+        $('#tblPMR thead th.pmr-budget-col').show();
+        $('#thSubProject, #thVendor, #thCategory, #thItem').hide();
+        const level = getBudgetLevel(G_BudgetDrill.level);
+        $('#thProject').show().html(level.firstCol);
+    }
+    $('#pmrSelectedChips').hide().empty();
+    $('#pmrPageSubtitle').text(BUDGET_PAGE_SUBTITLE);
+}
+
+function applyPoGrnUi() {
+    $('.pmr-page').addClass('pmr-pogr-mode').removeClass('pmr-budget-mode pmr-budget-detail');
+    $('#pmrBudgetDetail').hide();
+    setPmrFilterFieldsVisible($('#pmrProjectOptionField'), false);
+    setPmrFilterFieldsVisible($('#pmrStatusField'), true);
+    setPmrFilterFieldsVisible($('#pmrProjectField'), true);
+    setPmrFilterFieldsVisible($('#pmrPoGrnViewField'), true);
+    const showSub = G_PoGrnDrill.level === 'subproject' || G_PoGrnDrill.level === 'detail';
+    $('.pmr-page').toggleClass('pmr-pogr-sub', showSub);
+    setPmrFilterFieldsVisible($('#pmrSubProjectField'), showSub);
+    if (!showSub) {
+        $('#ddlSubProject').val('0').trigger('change.select2');
+    }
+    $('#tblPMR').hide();
+    $('#tblPOGRN').show();
+    $('#pmrPageSubtitle').text(POGRN_PAGE_SUBTITLE);
+    applyPoGrnQtyValueVisibility();
+}
+
+function applyModeUi() {
+    if (isPoGrnMode()) {
+        applyPoGrnUi();
+        return;
+    }
+    if (isProjectBudgetMode()) {
+        applyBudgetUi();
+        return;
+    }
+    $('.pmr-page').removeClass('pmr-budget-mode pmr-budget-detail pmr-pogr-mode pmr-pogr-detail pmr-pogr-sub');
+    $('#pmrBudgetDetail').hide();
+    setPmrFilterFieldsVisible($('#pmrProjectField'), true);
+    setPmrFilterFieldsVisible($('#pmrProjectOptionField'), true);
+    setPmrFilterFieldsVisible($('#pmrStatusField'), false);
+    setPmrFilterFieldsVisible($('#pmrQtyValueField'), false);
+    setPmrFilterFieldsVisible($('#pmrPoGrnViewField'), false);
+    $('#tblPMR').show();
+    $('#tblPOGRN').hide();
+    $('#tblPMR thead th.pmr-budget-col').hide();
+    $('#tblPMR thead th.pmr-wise-col').show();
+    $('#pmrSelectedChips').hide().empty();
+    $('#pmrPageSubtitle').text(WISE_PAGE_SUBTITLE);
+    applyReportTypeUi();
+}
+
 function applyReportTypeUi() {
+    if (isPoGrnMode()) {
+        applyPoGrnUi();
+        return;
+    }
+    if (isProjectBudgetMode()) {
+        applyBudgetUi();
+        return;
+    }
     const reportType = ($('#ddlReportType').val() || '').trim();
     G_CurrentLayout = getReportLayout(reportType);
     const profile = getTreeProfile();
 
     const $subWrap = $('#pmrSubProjectField');
-    if (G_CurrentLayout.useSubProjectFilter) $subWrap.show();
+    if (G_CurrentLayout.useSubProjectFilter) setPmrFilterFieldsVisible($subWrap, true);
     else {
-        $subWrap.hide();
+        setPmrFilterFieldsVisible($subWrap, false);
         $('#ddlSubProject').val('0').trigger('change.select2');
     }
 
@@ -470,6 +610,20 @@ function formatAmount(v) {
     const n = Number(String(v).replace(/,/g, ''));
     if (Number.isNaN(n)) return v;
     return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function parseAmountNumber(v) {
+    if (v === null || v === undefined || v === '') return 0;
+    const n = Number(String(v).replace(/,/g, ''));
+    return Number.isNaN(n) ? 0 : n;
+}
+
+function balanceAmountCellHtml(amount) {
+    const n = parseAmountNumber(amount);
+    const isNegative = n < 0;
+    const safe = escapeHtmlText(formatAmount(Math.abs(n)));
+    const cls = isNegative ? 'num pmr-balance-negative' : 'num';
+    return '<td class="' + cls + '">' + safe + '</td>';
 }
 
 function formatQty(v) {
@@ -507,6 +661,18 @@ function getFilterProjectCode() {
 
 function getFilterProjectName() {
     return String($('#ddlProject option:selected').text() || '').trim();
+}
+
+function getFilterSubProjectName() {
+    const v = $('#ddlSubProject option:selected').val();
+    if (v == null || v === '' || v === '0' || v === 'All') return '';
+    const text = String($('#ddlSubProject option:selected').text() || '').trim();
+    if (!text || text.toLowerCase() === 'all') return '';
+    return text;
+}
+
+function getFilterStatus() {
+    return String($('#ddlStatus').val() || '').trim();
 }
 
 /** Resolve project code from row, filter dropdown, or G_ProjectList (required for sub-project tree drill). */
@@ -1169,15 +1335,35 @@ function clearReport() {
     G_ReportData = [];
     G_TreeCache = {};
     G_CategoryGroupCache = {};
+    G_BudgetRawRows = [];
+    G_BudgetDrill = resetBudgetDrill();
+    G_POGRNRawRows = [];
+    G_PoGrnDrill = resetPoGrnDrill();
     $('#tblPMRBody').empty();
+    $('#pogrTableBody').empty();
+    $('#tblBudgetItemsBody, #tblBudgetPaysBody, #tblBudgetItemsFoot, #tblBudgetPaysFoot, #pmrBudgetDetailSummary').empty();
+    $('#pmrBudgetDetail').hide();
+    $('.pmr-page').removeClass('pmr-budget-detail');
+    $('#pmrDrillBreadcrumb').hide();
+    $('#pmrSelectedChips').hide().empty();
     updateSummaryChips([]);
     populateExportTable([]);
+    if (isProjectBudgetMode() || isPoGrnMode()) applyModeUi();
+    if (isPoGrnMode()) buildPoGrnTableHeader(getPoGrnLevel('project'));
 }
 
 function fetchReport() {
+    if (isPoGrnMode()) {
+        fetchPoGrnReport();
+        return;
+    }
+    if (isProjectBudgetMode()) {
+        fetchBudgetReport();
+        return;
+    }
     const reportType = ($('#ddlReportType option:selected').val() || '').trim();
     if (!reportType) {
-        toastr.warning('Select report type.');
+        toastr.warning('Select project option.');
         return;
     }
     applyReportTypeUi();
@@ -1190,8 +1376,10 @@ function fetchReport() {
         sub = $('#ddlSubProject option:selected').val() === '0' || $('#ddlSubProject option:selected').val() === 'All' ? 0 : parseInt($('#ddlSubProject option:selected').val(), 10) || 0;
     }
 
+    if (typeof Showloader === 'function') Showloader();
     ProjectManagementReportService.GetProjectManagementReport(reportType, proj, sub, 0)
         .then(function (response) {
+            if (typeof HideLoader === 'function') HideLoader();
             const rows = asArray(response);
             if (!rows.length) {
                 clearReport();
@@ -1207,8 +1395,10 @@ function fetchReport() {
             renderReport(rows.filter((r) => !r.Error && !r.error && !r.Msg && !r.msg));
         })
         .catch(function (err) {
+            if (typeof HideLoader === 'function') HideLoader();
             console.error('ProjectManagementReport error:', err);
             clearReport();
+            toastr.error((err && (err.Msg || err.message)) || 'Error loading project wise report.');
         });
 }
 
@@ -1242,6 +1432,14 @@ function populateExportTable(data) {
 }
 
 function exportExcel() {
+    if (isPoGrnMode()) {
+        exportPoGrnExcel();
+        return;
+    }
+    if (isProjectBudgetMode()) {
+        exportBudgetExcel();
+        return;
+    }
     if (!G_ReportData.length) {
         toastr.warning('Load the report first.');
         return;
@@ -1324,7 +1522,1144 @@ function loadTreeChildPanel($panel) {
         });
 }
 
+function getBudgetLevel(key) {
+    return BUDGET_DRILL_LEVELS.find(function (l) { return l.key === key; }) || BUDGET_DRILL_LEVELS[0];
+}
+
+function budgetField(row, keys, emptyLabel) {
+    const v = String(rowValue(row, keys) || '').trim();
+    return v || (emptyLabel || '');
+}
+
+function budgetRowClosedStatus(row) {
+    return String(rowValue(row, ['Closed', 'closed']) || '').trim();
+}
+
+function budgetRowDetailType(row) {
+    return String(rowValue(row, ['DetailType', 'detailType']) || '').trim();
+}
+
+function isBudgetSummaryRow(row) {
+    const t = budgetRowDetailType(row).toLowerCase();
+    return t === '' || t === 'line' || t === 'summary';
+}
+
+function filterBudgetRows() {
+    let rows = G_BudgetRawRows.slice();
+    if (G_BudgetDrill.level !== 'detail') {
+        rows = rows.filter(isBudgetSummaryRow);
+    }
+    const status = getFilterStatus();
+    if (status) {
+        const want = status.toLowerCase();
+        rows = rows.filter(function (r) {
+            return budgetRowClosedStatus(r).toLowerCase() === want;
+        });
+    }
+    const filterCode = getFilterProjectCode();
+    if (filterCode > 0) {
+        rows = rows.filter(function (r) {
+            return rowCode(r, ['ProjectMaster_Code', 'projectMaster_Code']) === filterCode;
+        });
+    }
+    if (G_BudgetDrill.level !== 'project' && G_BudgetDrill.projectCode > 0) {
+        rows = rows.filter(function (r) {
+            return rowCode(r, ['ProjectMaster_Code', 'projectMaster_Code']) === G_BudgetDrill.projectCode;
+        });
+    } else if (G_BudgetDrill.level !== 'project' && G_BudgetDrill.projectName) {
+        const want = G_BudgetDrill.projectName.toLowerCase();
+        rows = rows.filter(function (r) {
+            return budgetField(r, ['ProjectName', 'projectName']).toLowerCase() === want;
+        });
+    }
+    if (G_BudgetDrill.level === 'category' || G_BudgetDrill.level === 'detail') {
+        if (G_BudgetDrill.subProjectCode > 0) {
+            rows = rows.filter(function (r) {
+                return rowCode(r, ['SubProjectMaster_Code', 'subProjectMaster_Code']) === G_BudgetDrill.subProjectCode;
+            });
+        } else {
+            const want = String(G_BudgetDrill.subProjectName || '').trim().toLowerCase();
+            rows = rows.filter(function (r) {
+                const name = budgetField(r, ['SubProjectDesp', 'subProjectDesp', 'ProjectLocation', 'SubProjectName'], '(No Sub Project)').toLowerCase();
+                return name === (want || '(no sub project)');
+            });
+        }
+    }
+    if (G_BudgetDrill.level === 'detail') {
+        if (G_BudgetDrill.lineCode > 0) {
+            rows = rows.filter(function (r) {
+                return rowCode(r, ['LineMaster_Code', 'lineMaster_Code']) === G_BudgetDrill.lineCode;
+            });
+        }
+        if (G_BudgetDrill.lineType) {
+            const wantType = G_BudgetDrill.lineType.toLowerCase();
+            rows = rows.filter(function (r) {
+                return budgetField(r, ['LineType', 'lineType']).toLowerCase() === wantType;
+            });
+        }
+    }
+    return rows;
+}
+
+function budgetLineBalance(r, budget, gst, pay) {
+    const apiBal = rowValue(r, ['BalanceAmount', 'balanceAmount']);
+    if (apiBal !== '' && apiBal != null) {
+        return parseNum(apiBal);
+    }
+    /* BudgetGSTAmount is budget WITH GST — do not add BudgetAmount again */
+    return (gst !== 0 ? gst : budget) - pay;
+}
+
+function sumBudgetLines(lines) {
+    let budget = 0;
+    let gst = 0;
+    let pay = 0;
+    let balance = 0;
+    lines.forEach(function (r) {
+        const b = parseNum(rowValue(r, ['BudgetAmount', 'budgetAmount']));
+        const g = parseNum(rowValue(r, ['BudgetGSTAmount', 'budgetGSTAmount']));
+        const p = parseNum(rowValue(r, ['PaymentAmount', 'paymentAmount']));
+        budget += b;
+        gst += g;
+        pay += p;
+        balance += budgetLineBalance(r, b, g, p);
+    });
+    return {
+        BudgetAmount: budget,
+        BudgetGSTAmount: gst,
+        PaymentAmount: pay,
+        BalanceAmount: balance,
+    };
+}
+
+function budgetGroupRows(rows, level) {
+    const map = new Map();
+    rows.forEach(function (r) {
+        let key = '';
+        let label = '';
+        let projectCode = rowCode(r, ['ProjectMaster_Code', 'projectMaster_Code']);
+        let subCode = rowCode(r, ['SubProjectMaster_Code', 'subProjectMaster_Code']);
+        let lineCode = rowCode(r, ['LineMaster_Code', 'lineMaster_Code']);
+        if (level === 'project') {
+            label = budgetField(r, ['ProjectName', 'projectName'], '(No Project)');
+            key = String(projectCode || 0) + '|' + label.toLowerCase();
+        } else if (level === 'subproject') {
+            label = budgetField(r, ['SubProjectDesp', 'subProjectDesp', 'ProjectLocation', 'SubProjectName'], '(No Sub Project)');
+            key = String(subCode || 0) + '|' + label.toLowerCase();
+        } else {
+            label = budgetField(r, ['CategoryOrExpenseHead', 'categoryOrExpenseHead'], '—');
+            const lineType = budgetField(r, ['LineType', 'lineType']);
+            key = String(lineCode || 0) + '|' + lineType + '|' + label.toLowerCase();
+        }
+        if (!map.has(key)) {
+            map.set(key, {
+                key: key,
+                label: label,
+                projectCode: projectCode,
+                projectName: budgetField(r, ['ProjectName', 'projectName']),
+                subProjectCode: subCode,
+                subProjectName: budgetField(r, ['SubProjectDesp', 'subProjectDesp', 'ProjectLocation', 'SubProjectName'], '(No Sub Project)'),
+                lineType: budgetField(r, ['LineType', 'lineType']),
+                lineMasterCode: lineCode,
+                lineGroupOrder: parseNum(rowValue(r, ['LineGroupOrder', 'lineGroupOrder'])),
+                sortOrder: parseNum(rowValue(r, ['SortOrder', 'sortOrder'])),
+                lines: [],
+            });
+        }
+        map.get(key).lines.push(r);
+    });
+    const list = Array.from(map.values()).map(function (g) {
+        return Object.assign(g, sumBudgetLines(g.lines));
+    });
+    list.sort(function (a, b) {
+        if (level === 'category') {
+            if (a.lineGroupOrder !== b.lineGroupOrder) return a.lineGroupOrder - b.lineGroupOrder;
+            if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+        }
+        return String(a.label || '').localeCompare(String(b.label || ''), undefined, { sensitivity: 'base' });
+    });
+    return list;
+}
+
+function budgetMetricCells(agg) {
+    return (
+        '<td class="num">' + formatAmount(agg.BudgetAmount) + '</td>' +
+        '<td class="num">' + formatAmount(agg.BudgetGSTAmount) + '</td>' +
+        '<td class="num">' + formatAmount(agg.PaymentAmount) + '</td>' +
+        balanceAmountCellHtml(agg.BalanceAmount)
+    );
+}
+
+function updateBudgetBreadcrumb() {
+    const level = G_BudgetDrill.level;
+    if (level === 'project') {
+        $('#pmrDrillBreadcrumb').hide();
+        return;
+    }
+    const cfg = getBudgetLevel(level);
+    $('#pmrDrillTitle').text(cfg.title);
+    const crumbs = [
+        { level: 'project', label: 'Project wise' },
+    ];
+    if (G_BudgetDrill.projectName) crumbs.push({ level: 'subproject', label: G_BudgetDrill.projectName });
+    if ((level === 'category' || level === 'detail') && G_BudgetDrill.subProjectName) {
+        crumbs.push({ level: 'category', label: G_BudgetDrill.subProjectName });
+    }
+    if (level === 'detail' && G_BudgetDrill.lineName) {
+        crumbs.push({ level: 'detail', label: G_BudgetDrill.lineName });
+    }
+    const html = crumbs.map(function (c, i) {
+        const last = i === crumbs.length - 1;
+        if (last) return '<span class="pmr-crumb-current">' + escapeHtmlText(c.label) + '</span>';
+        return '<a href="#" class="pmr-crumb-link" data-level="' + c.level + '">' + escapeHtmlText(c.label) + '</a><span class="pmr-crumb-sep"> › </span>';
+    }).join('');
+    $('#pmrDrillPath').html(html);
+    $('#pmrDrillBackText').text(
+        level === 'detail' ? 'Back to Category' : (level === 'category' ? 'Back to Sub project' : 'Back to Project wise')
+    );
+    $('#pmrDrillBreadcrumb').show();
+}
+
+function renderBudgetLevel() {
+    applyBudgetUi();
+    if (G_BudgetDrill.level === 'detail') {
+        fetchBudgetDetail();
+        return;
+    }
+    const levelCfg = getBudgetLevel(G_BudgetDrill.level);
+    const rows = filterBudgetRows();
+    const groups = budgetGroupRows(rows, G_BudgetDrill.level);
+    const $body = $('#tblPMRBody');
+    $body.empty();
+    updateBudgetBreadcrumb();
+
+    if (!groups.length) {
+        $body.append('<tr><td colspan="6" class="text-muted text-center py-3">No records found.</td></tr>');
+        return;
+    }
+
+    const canDrill = !!levelCfg.next;
+    groups.forEach(function (g, idx) {
+        const labelHtml = canDrill
+            ? '<a href="#" class="pmr-budget-drill-link">' + escapeHtmlText(g.label) + '</a>'
+            : '<span class="pmr-particulars-text">' + escapeHtmlText(g.label) + '</span>';
+        const $tr = $('<tr/>')
+            .addClass(canDrill ? 'pmr-budget-drill' : '')
+            .attr('data-budget-level', G_BudgetDrill.level)
+            .attr('data-project-code', g.projectCode || 0)
+            .attr('data-project-name', g.projectName || '')
+            .attr('data-sub-code', g.subProjectCode || 0)
+            .attr('data-sub-name', g.subProjectName || '')
+            .attr('data-line-type', g.lineType || '')
+            .attr('data-line-code', g.lineMasterCode || 0)
+            .attr('data-label', g.label || '')
+            .attr('data-budget-amount', g.BudgetAmount || 0)
+            .attr('data-budget-gst', g.BudgetGSTAmount || 0)
+            .attr('data-payment-amount', g.PaymentAmount || 0);
+        $tr.html(
+            '<td class="text-center">' + (idx + 1) + '</td>' +
+            '<td class="pmr-th-dim pmr-particulars-cell">' + labelHtml + '</td>' +
+            budgetMetricCells(g)
+        );
+        $body.append($tr);
+    });
+
+    const total = sumBudgetLines(rows);
+    $body.append(
+        '<tr class="row-total"><td></td><td><strong>Total</strong></td>' +
+        budgetMetricCells(total) +
+        '</tr>'
+    );
+}
+
+function budgetDrillInto($tr) {
+    const current = getBudgetLevel(G_BudgetDrill.level);
+    if (!current.next) return;
+    if (current.key === 'project') {
+        G_BudgetDrill.projectCode = parseInt($tr.attr('data-project-code') || '0', 10) || 0;
+        G_BudgetDrill.projectName = String($tr.attr('data-project-name') || $tr.attr('data-label') || '').trim();
+    } else if (current.key === 'subproject') {
+        G_BudgetDrill.subProjectCode = parseInt($tr.attr('data-sub-code') || '0', 10) || 0;
+        G_BudgetDrill.subProjectName = String($tr.attr('data-sub-name') || $tr.attr('data-label') || '').trim();
+    } else if (current.key === 'category') {
+        G_BudgetDrill.lineType = String($tr.attr('data-line-type') || '').trim();
+        G_BudgetDrill.lineCode = parseInt($tr.attr('data-line-code') || '0', 10) || 0;
+        G_BudgetDrill.lineName = String($tr.attr('data-label') || '').trim();
+        G_BudgetDrill.budgetAmount = parseNum($tr.attr('data-budget-amount'));
+        G_BudgetDrill.budgetGstAmount = parseNum($tr.attr('data-budget-gst'));
+        G_BudgetDrill.paymentAmount = parseNum($tr.attr('data-payment-amount'));
+    }
+    G_BudgetDrill.level = current.next;
+    renderBudgetLevel();
+}
+
+function budgetGoToLevel(levelKey) {
+    if (levelKey === 'project') {
+        G_BudgetDrill = resetBudgetDrill();
+    } else if (levelKey === 'subproject') {
+        G_BudgetDrill.level = 'subproject';
+        G_BudgetDrill.subProjectCode = 0;
+        G_BudgetDrill.subProjectName = '';
+        G_BudgetDrill.lineType = '';
+        G_BudgetDrill.lineCode = 0;
+        G_BudgetDrill.lineName = '';
+    } else if (levelKey === 'category') {
+        G_BudgetDrill.level = 'category';
+        G_BudgetDrill.lineType = '';
+        G_BudgetDrill.lineCode = 0;
+        G_BudgetDrill.lineName = '';
+    } else {
+        G_BudgetDrill.level = 'detail';
+    }
+    renderBudgetLevel();
+}
+
+function budgetDrillBack() {
+    if (G_BudgetDrill.level === 'detail') budgetGoToLevel('category');
+    else if (G_BudgetDrill.level === 'category') budgetGoToLevel('subproject');
+    else if (G_BudgetDrill.level === 'subproject') budgetGoToLevel('project');
+}
+
+function splitBudgetDetailResponse(response) {
+    if (response && !Array.isArray(response)) {
+        const items = asArray(response.items || response.Items || response.ItemDetails || response.itemDetails);
+        const payments = asArray(response.payments || response.Payments || response.PaymentDetails || response.paymentDetails);
+        if (items.length || payments.length) return { items, payments };
+    }
+    const rows = asArray(response).filter(function (r) { return r && !r.Error && !r.error && !r.Msg && !r.msg; });
+    const items = [];
+    const payments = [];
+    rows.forEach(function (r) {
+        const t = String(rowValue(r, ['DetailType', 'detailType', 'RowType', 'rowType']) || '').toLowerCase();
+        if (t === 'payment' || t === 'pay') {
+            payments.push(r);
+            return;
+        }
+        if (t === 'item' || t === 'budget' || t === 'expensehead' || t === 'expense head') {
+            items.push(r);
+            return;
+        }
+        const hasPay = rowValue(r, ['VendorName', 'vendorName', 'EmployeeName', 'employeeName', 'PartyName', 'partyName', 'EntryNo', 'entryNo', 'EntryNoWithPrefix']);
+        const hasItem = rowValue(r, ['ItemName', 'itemName', 'ExpenseCategory', 'expenseCategory', 'ExpenseHead', 'expenseHead']);
+        if (hasPay && !hasItem) payments.push(r);
+        else items.push(r);
+    });
+    return { items, payments };
+}
+
+function budgetDetailItemLabel(row, isExpense) {
+    const keys = isExpense
+        ? ['ExpenseCategory', 'expenseCategory', 'ExpenseHead', 'expenseHead', 'ItemName', 'itemName', 'CategoryOrExpenseHead']
+        : ['ItemName', 'itemName', 'CategoryOrExpenseHead'];
+    return budgetField(row, keys, '—');
+}
+
+function budgetDetailPartyLabel(row, isExpense) {
+    const keys = isExpense
+        ? ['PartyName', 'partyName', 'EmployeeName', 'employeeName', 'MarketingMan_Name', 'VendorName']
+        : ['PartyName', 'partyName', 'VendorName', 'vendorName', 'AccountDesp'];
+    return budgetField(row, keys, '—');
+}
+
+function budgetDetailEntryNo(row) {
+    return budgetField(row, ['EntryNoWithPrefix', 'entryNoWithPrefix', 'EntryNo', 'entryNo', 'Entry no']);
+}
+
+function renderBudgetDetailTables(items, payments) {
+    const isExpense = isBudgetExpenseLine(G_BudgetDrill.lineType);
+    const title = G_BudgetDrill.lineName || (isExpense ? 'Expense' : 'Category');
+    $('#pmrBudgetItemTitle').text(isExpense ? 'For ' + title : title);
+    $('#pmrBudgetPayTitle').text('Payment');
+
+    let totPay = 0;
+    payments.forEach(function (r) {
+        totPay += parseNum(rowValue(r, ['PaymentAmount', 'paymentAmount', 'Amount', 'amount']));
+    });
+    if (!payments.length) {
+        totPay = parseNum(G_BudgetDrill.paymentAmount);
+    }
+
+    let totBudget = 0;
+    let totGst = 0;
+    if (!items.length) {
+        totBudget = parseNum(G_BudgetDrill.budgetAmount);
+        totGst = parseNum(G_BudgetDrill.budgetGstAmount);
+    } else {
+        items.forEach(function (r) {
+            totBudget += parseNum(rowValue(r, ['BudgetAmount', 'budgetAmount']));
+            totGst += parseNum(rowValue(r, ['BudgetGSTAmount', 'budgetGSTAmount', 'BudgetAmountWithGST']));
+        });
+    }
+
+    const $ih = $('#tblBudgetItemsHead').empty();
+    const $ib = $('#tblBudgetItemsBody').empty();
+    const $if = $('#tblBudgetItemsFoot').empty();
+    if (isExpense) {
+        $ih.append('<tr><th>Expense category</th><th class="num">Budget amount</th></tr>');
+        $ih.append(
+            '<tr class="row-total"><th>Total</th><th class="num">' + formatAmount(totBudget) + '</th></tr>'
+        );
+    } else {
+        $ih.append('<tr><th>Item name</th><th class="num">Budget amount</th><th class="num">Budget amount with GST</th></tr>');
+        $ih.append(
+            '<tr class="row-total"><th>Total</th>' +
+            '<th class="num">' + formatAmount(totBudget) + '</th>' +
+            '<th class="num">' + formatAmount(totGst) + '</th></tr>'
+        );
+    }
+    if (!items.length) {
+        $ib.append('<tr><td colspan="' + (isExpense ? 2 : 3) + '" class="pmr-budget-detail-empty">No item records found.</td></tr>');
+    } else {
+        items.forEach(function (r) {
+            const budget = parseNum(rowValue(r, ['BudgetAmount', 'budgetAmount']));
+            const gst = parseNum(rowValue(r, ['BudgetGSTAmount', 'budgetGSTAmount', 'BudgetAmountWithGST']));
+            if (isExpense) {
+                $ib.append(
+                    '<tr><td>' + escapeHtmlText(budgetDetailItemLabel(r, true)) + '</td>' +
+                    '<td class="num">' + formatAmount(budget) + '</td></tr>'
+                );
+            } else {
+                $ib.append(
+                    '<tr><td>' + escapeHtmlText(budgetDetailItemLabel(r, false)) + '</td>' +
+                    '<td class="num">' + formatAmount(budget) + '</td>' +
+                    '<td class="num">' + formatAmount(gst) + '</td></tr>'
+                );
+            }
+        });
+    }
+
+    const $ph = $('#tblBudgetPaysHead').empty();
+    const $pb = $('#tblBudgetPaysBody').empty();
+    const $pf = $('#tblBudgetPaysFoot').empty();
+    if (isExpense) {
+        $ph.append('<tr><th>Employee name</th><th>Entry no</th><th class="num">Amount</th></tr>');
+    } else {
+        $ph.append('<tr><th>Vendor name</th><th>Entry no with prefix</th><th class="num">Amount</th></tr>');
+    }
+    $ph.append(
+        '<tr class="row-total"><th>Total</th><th></th><th class="num">' + formatAmount(totPay) + '</th></tr>'
+    );
+    if (!payments.length) {
+        $pb.append('<tr><td colspan="3" class="pmr-budget-detail-empty">No payment records found.</td></tr>');
+    } else {
+        payments.forEach(function (r) {
+            const amt = parseNum(rowValue(r, ['PaymentAmount', 'paymentAmount', 'Amount', 'amount']));
+            $pb.append(
+                '<tr><td>' + escapeHtmlText(budgetDetailPartyLabel(r, isExpense)) + '</td>' +
+                '<td>' + escapeHtmlText(budgetDetailEntryNo(r)) + '</td>' +
+                '<td class="num">' + formatAmount(amt) + '</td></tr>'
+            );
+        });
+    }
+
+    const totalBudget = totGst !== 0 ? totGst : totBudget;
+    const totBalance = totalBudget - totPay;
+    const balCls = totBalance < 0 ? ' pmr-bal-neg' : '';
+    $('#pmrBudgetDetailSummary').html(
+        '<span>Total budget: <strong>' + escapeHtmlText(formatAmount(totalBudget)) + '</strong></span>' +
+        '<span>−</span>' +
+        '<span>Payment: <strong>' + escapeHtmlText(formatAmount(totPay)) + '</strong></span>' +
+        '<span>=</span>' +
+        '<span>Balance: <strong class="' + balCls.trim() + '">' + escapeHtmlText(formatAmount(totBalance)) + '</strong></span>'
+    );
+}
+
+function fetchBudgetDetail() {
+    applyBudgetUi();
+    updateBudgetBreadcrumb();
+    const split = splitBudgetDetailResponse(filterBudgetRows().filter(function (r) {
+        return !isBudgetSummaryRow(r);
+    }));
+    const fallbackItems = [{
+        ItemName: G_BudgetDrill.lineName,
+        ExpenseCategory: G_BudgetDrill.lineName,
+        BudgetAmount: G_BudgetDrill.budgetAmount,
+        BudgetGSTAmount: G_BudgetDrill.budgetGstAmount,
+    }];
+    renderBudgetDetailTables(split.items.length ? split.items : fallbackItems, split.payments);
+}
+
+function fetchBudgetReport() {
+    const status = getFilterStatus();
+    if (!status) {
+        toastr.warning('Please select status');
+        $('#ddlStatus').focus();
+        return;
+    }
+    applyBudgetUi();
+    G_BudgetDrill = resetBudgetDrill();
+    if (typeof Showloader === 'function') Showloader();
+    ProjectManagementReportService.GetProjectBudgetReport(status)
+        .then(function (response) {
+            if (typeof HideLoader === 'function') HideLoader();
+            const rows = asArray(response);
+            if (!rows.length) {
+                G_BudgetRawRows = [];
+                $('#tblPMRBody').empty();
+                $('#pmrDrillBreadcrumb').hide();
+                toastr.error('Record not found.');
+                return;
+            }
+            const err0 = rows[0].Error || rows[0].error || rows[0].Msg || rows[0].msg;
+            if (err0 != null && err0 !== '') {
+                G_BudgetRawRows = [];
+                $('#tblPMRBody').empty();
+                toastr.error(String(err0));
+                return;
+            }
+            G_BudgetRawRows = rows.filter(function (r) { return !r.Error && !r.error; });
+            G_ReportData = G_BudgetRawRows.slice();
+            renderBudgetLevel();
+        })
+        .catch(function (err) {
+            if (typeof HideLoader === 'function') HideLoader();
+            console.error('GetProjectBudgetReport error:', err);
+            G_BudgetRawRows = [];
+            $('#tblPMRBody').empty();
+            toastr.error((err && (err.Msg || err.message)) || 'Error loading project budget report.');
+        });
+}
+
+function exportBudgetExcel() {
+    if (isBudgetDetailLevel()) {
+        const $src = $('#tblBudgetItems').clone();
+        const $pay = $('#tblBudgetPays').clone();
+        const $h = $('#tblPMRExport thead tr');
+        const $b = $('#tblPMRExport tbody');
+        $h.empty();
+        $b.empty();
+        $h.append($('<th/>').text($('#pmrBudgetItemTitle').text() || 'Items'));
+        $src.find('thead tr:first th').each(function () { $h.append($('<th/>').text($(this).text())); });
+        $src.find('thead tr.row-total, tbody tr, tfoot tr').each(function () {
+            const tr = $('<tr/>');
+            tr.append($('<td/>').text(''));
+            $(this).find('th, td').each(function () { tr.append($('<td/>').text($(this).text())); });
+            $b.append(tr);
+        });
+        $b.append($('<tr/>').append($('<td/>').text($('#pmrBudgetPayTitle').text() || 'Payment')));
+        $pay.find('thead tr.row-total, tbody tr, tfoot tr').each(function () {
+            const tr = $('<tr/>');
+            $(this).find('th, td').each(function () { tr.append($('<td/>').text($(this).text())); });
+            $b.append(tr);
+        });
+        const now = new Date();
+        const dateString = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + '-' + String(now.getMinutes()).padStart(2, '0');
+        $('#tblPMRExport').table2excel({ filename: 'ProjectBudgetDetail_' + dateString, fileext: '.xlsx' });
+        return;
+    }
+    if (!G_BudgetRawRows.length) {
+        toastr.warning('Load the report first.');
+        return;
+    }
+    const rows = filterBudgetRows();
+    const $h = $('#tblPMRExport thead tr');
+    const $b = $('#tblPMRExport tbody');
+    $h.empty();
+    $b.empty();
+    const headers = [
+        'Project Name', 'Sub Project', 'Line Type', 'Category / Expense Head',
+        'Budget Amount', 'Budget GST Amount', 'Payment', 'Balance',
+    ];
+    headers.forEach(function (h) { $h.append($('<th/>').text(h)); });
+    rows.forEach(function (item) {
+        const tr = $('<tr/>');
+        tr.append($('<td/>').text(budgetField(item, ['ProjectName'])));
+        tr.append($('<td/>').text(budgetField(item, ['SubProjectDesp', 'ProjectLocation', 'SubProjectName'])));
+        tr.append($('<td/>').text(budgetField(item, ['LineType'])));
+        tr.append($('<td/>').text(budgetField(item, ['CategoryOrExpenseHead'])));
+        tr.append($('<td/>').text(formatAmount(rowValue(item, ['BudgetAmount']))));
+        tr.append($('<td/>').text(formatAmount(rowValue(item, ['BudgetGSTAmount']))));
+        tr.append($('<td/>').text(formatAmount(rowValue(item, ['PaymentAmount']))));
+        tr.append($('<td/>').text(formatAmount(rowValue(item, ['BalanceAmount']))));
+        $b.append(tr);
+    });
+    const now = new Date();
+    const dateString = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + '-' + String(now.getMinutes()).padStart(2, '0');
+    $('#tblPMRExport').table2excel({ filename: 'ProjectBudgetReport_' + dateString, fileext: '.xlsx' });
+}
+
+const POGRN_FIELD = {
+    project: ['ProjectDesp', 'projectDesp', 'ProjectName', 'projectName'],
+    subProject: ['SubProjectDesp', 'subProjectDesp', 'SubProjectName', 'subProjectName'],
+    poNo: ['PO no', 'PONo', 'PONO', 'PoNo', 'poNo'],
+    vendor: ['Vendor Name', 'VendorName', 'vendorName', 'AccountDesp', 'accountDesp'],
+    poDate: ['Po date', 'PODate', 'PoDate', 'poDate'],
+    grnNo: ['GRN No', 'GRNNo', 'GrnNo', 'grnNo'],
+    grnDate: ['GRN Date', 'GRNDate', 'GrnDate', 'grnDate'],
+};
+
+const POGRN_DRILL_LEVELS = [
+    { key: 'project', title: 'ProjectWise', firstCol: 'Project name', field: POGRN_FIELD.project, empty: '(No Project)', next: 'subproject' },
+    { key: 'subproject', title: 'SubProjectWise', firstCol: 'Sub project', field: POGRN_FIELD.subProject, empty: '(No Sub Project)', next: 'detail' },
+    { key: 'detail', title: 'PO / GRN Detail', firstCol: 'PO / GRN', field: null, empty: '', next: null, isDetail: true },
+];
+
+const POGRN_PO_QTY_KEYS = ['Total Qty', 'TotalQty', 'totalQty'];
+const POGRN_PO_VAL_KEYS = [
+    ['Taxable amt', 'TaxableAmt', 'taxableAmt'],
+    ['GST', 'Gst', 'gst'],
+    ['Freight Amt With Gst', 'FreightAmtWithGst', 'freightAmtWithGst'],
+    ['Total po amount', 'TotalPoAmount', 'totalPoAmount'],
+];
+const POGRN_GRN_QTY_KEYS = [
+    ['Total Bill QTY', 'TotalBillQTY', 'totalBillQTY'],
+    ['Total Accept Qty', 'TotalAcceptQty', 'totalAcceptQty'],
+];
+const POGRN_GRN_VAL_KEYS = [
+    ['GRN taxable amount', 'GRNTaxableAmount', 'grnTaxableAmount'],
+    ['Freight amount with GST', 'FreightAmountWithGST', 'freightAmountWithGST'],
+    ['GST amount', 'GSTAmount', 'gstAmount'],
+    ['Total bill amount', 'TotalBillAmount', 'totalBillAmount'],
+    ['Deduction', 'deduction'],
+    ['Net GRN Amount', 'NetGRNAmount', 'netGRNAmount'],
+    ['Balance Billing Amount', 'BalanceBillingAmount', 'balanceBillingAmount'],
+];
+
+const POGRN_SUMMARY_COLS = [
+    { id: 'poQty', label: 'Total Qty', headHtml: 'Total<br>Qty', qty: true, keys: POGRN_PO_QTY_KEYS, section: 'po' },
+    { id: 'taxable', label: 'Taxable amt', headHtml: 'Taxable<br>amt', qty: false, keys: POGRN_PO_VAL_KEYS[0], section: 'po' },
+    { id: 'gst', label: 'GST', qty: false, keys: POGRN_PO_VAL_KEYS[1], section: 'po' },
+    { id: 'freightPo', label: 'Freight Amt With Gst', headHtml: 'Freight Amt<br>With Gst', qty: false, keys: POGRN_PO_VAL_KEYS[2], section: 'po' },
+    { id: 'totalPo', label: 'Total po amount', headHtml: 'Total po<br>amount', qty: false, keys: POGRN_PO_VAL_KEYS[3], section: 'po' },
+    { id: 'billQty', label: 'Total Bill QTY', headHtml: 'Total Bill<br>QTY', qty: true, keys: POGRN_GRN_QTY_KEYS[0], section: 'grn' },
+    { id: 'acceptQty', label: 'Total Accept Qty', headHtml: 'Total Accept<br>Qty', qty: true, keys: POGRN_GRN_QTY_KEYS[1], section: 'grn' },
+    { id: 'grnTax', label: 'GRN taxable amount', headHtml: 'GRN taxable<br>amount', qty: false, keys: POGRN_GRN_VAL_KEYS[0], section: 'grn' },
+    { id: 'freightGrn', label: 'Freight amount with GST', headHtml: 'Freight amount<br>with GST', qty: false, keys: POGRN_GRN_VAL_KEYS[1], section: 'grn' },
+    { id: 'gstGrn', label: 'GST amount', headHtml: 'GST<br>amount', qty: false, keys: POGRN_GRN_VAL_KEYS[2], section: 'grn' },
+    { id: 'totalBill', label: 'Total bill amount', headHtml: 'Total bill<br>amount', qty: false, keys: POGRN_GRN_VAL_KEYS[3], section: 'grn' },
+    { id: 'deduction', label: 'Deduction', qty: false, keys: POGRN_GRN_VAL_KEYS[4], section: 'grn' },
+    { id: 'netGrn', label: 'Net GRN Amount', headHtml: 'Net GRN<br>Amount', qty: false, keys: POGRN_GRN_VAL_KEYS[5], section: 'grn' },
+    { id: 'balance', label: 'PO/WO Less Net GRN AMT (Pending GRN AMT)', headHtml: 'PO/WO Less<br>Net GRN AMT<br>(Pending GRN AMT)', qty: false, keys: POGRN_GRN_VAL_KEYS[6], section: 'grn', oncePerPo: true },
+];
+
+const POGRN_DETAIL_COLS = [
+    { id: 'poNo', label: 'PO no', keys: POGRN_FIELD.poNo, text: true, section: 'po' },
+    { id: 'vendor', label: 'Vendor Name', headHtml: 'Vendor<br>Name', keys: POGRN_FIELD.vendor, text: true, section: 'po' },
+    { id: 'poDate', label: 'Po date', keys: POGRN_FIELD.poDate, text: true, section: 'po' },
+    ...POGRN_SUMMARY_COLS.slice(0, 5),
+    { id: 'grnNo', label: 'GRN No', keys: POGRN_FIELD.grnNo, text: true, section: 'grn' },
+    { id: 'grnDate', label: 'GRN Date', keys: POGRN_FIELD.grnDate, text: true, section: 'grn' },
+    ...POGRN_SUMMARY_COLS.slice(5),
+];
+
+function getPoGrnLevel(key) {
+    return POGRN_DRILL_LEVELS.find(function (l) { return l.key === key; }) || POGRN_DRILL_LEVELS[0];
+}
+
+function poGrnSectionClass(col) {
+    return col && col.section === 'grn' ? 'col-grn' : 'col-po';
+}
+
+function isPoGrnDetailLevel(levelCfg) {
+    return !!(levelCfg && levelCfg.isDetail);
+}
+
+function visiblePoGrnSummaryCols(levelCfg) {
+    const cfg = levelCfg || getPoGrnLevel(G_PoGrnDrill.level);
+    let cols = isPoGrnDetailLevel(cfg)
+        ? POGRN_SUMMARY_COLS.slice()
+        : POGRN_SUMMARY_COLS.filter(function (col) { return !col.qty; });
+    if (isPoGrnOnlyView()) cols = cols.filter(function (col) { return col.section === 'grn'; });
+    return cols;
+}
+
+function visiblePoGrnDetailCols() {
+    if (isPoGrnOnlyView()) {
+        return POGRN_DETAIL_COLS.filter(function (col) { return col.section === 'grn'; });
+    }
+    return POGRN_DETAIL_COLS.slice();
+}
+
+function formatPoGrnNum(v, decimals) {
+    const n = parseNum(v);
+    return n.toLocaleString('en-IN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+    });
+}
+
+function poGrnDimValue(row, fieldKeys, emptyLabel) {
+    const v = String(rowValue(row, fieldKeys) || '').trim();
+    return v || emptyLabel;
+}
+
+function formatPoGrnCell(row, col) {
+    if (col.text) {
+        const raw = rowValue(row, col.keys);
+        return raw === '' ? '' : escapeHtmlText(String(raw));
+    }
+    const raw = rowValue(row, col.keys);
+    if (raw === '' || raw == null) return '';
+    return formatPoGrnNum(raw, col.qty ? 3 : 2);
+}
+
+function aggregatePoGrnMetrics(rows) {
+    const out = {};
+    POGRN_SUMMARY_COLS.forEach(function (col) { out[col.id] = 0; });
+    const poSeen = {};
+    rows.forEach(function (row) {
+        POGRN_GRN_QTY_KEYS.concat(POGRN_GRN_VAL_KEYS).forEach(function (keys, idx) {
+            const col = POGRN_SUMMARY_COLS[5 + idx];
+            out[col.id] += parseNum(rowValue(row, keys));
+        });
+        const poKey = String(rowValue(row, POGRN_FIELD.poNo) || '').trim();
+        if (poKey && poSeen[poKey]) return;
+        if (poKey) poSeen[poKey] = true;
+        out.poQty += parseNum(rowValue(row, POGRN_PO_QTY_KEYS));
+        POGRN_PO_VAL_KEYS.forEach(function (keys, i) {
+            out[POGRN_SUMMARY_COLS[i + 1].id] += parseNum(rowValue(row, keys));
+        });
+    });
+    return out;
+}
+
+function groupPoGrnRows(rows, keyFn) {
+    const map = new Map();
+    rows.forEach(function (r) {
+        const k = keyFn(r);
+        if (!map.has(k)) map.set(k, []);
+        map.get(k).push(r);
+    });
+    return map;
+}
+
+function poGrnRowsForCurrentProject() {
+    let rows = G_POGRNRawRows.slice();
+    const filterName = getFilterProjectName();
+    if (getFilterProjectCode() > 0 && filterName && filterName.toLowerCase() !== 'all') {
+        const want = filterName.toLowerCase();
+        rows = rows.filter(function (r) {
+            return poGrnDimValue(r, POGRN_FIELD.project, '').toLowerCase() === want;
+        });
+    }
+    if (G_PoGrnDrill.project) {
+        rows = rows.filter(function (r) {
+            return poGrnDimValue(r, POGRN_FIELD.project, '(No Project)') === G_PoGrnDrill.project;
+        });
+    }
+    return rows;
+}
+
+function bindPoGrnSubProjectOptions() {
+    G_PoGrnBindingSub = true;
+    const seen = {};
+    const list = [];
+    poGrnRowsForCurrentProject().forEach(function (r) {
+        const name = poGrnDimValue(r, POGRN_FIELD.subProject, '');
+        if (!name) return;
+        const key = name.toLowerCase();
+        if (seen[key]) return;
+        seen[key] = true;
+        list.push({ Code: name, Desp: name });
+    });
+    list.sort(function (a, b) {
+        return String(a.Desp || '').localeCompare(String(b.Desp || ''), undefined, { sensitivity: 'base' });
+    });
+
+    const keep = getFilterSubProjectName() || G_PoGrnDrill.subProject || '';
+    bindSelectList($('#ddlSubProject')[0], list, 'All');
+    if ($('#ddlSubProject').data('select2')) $('#ddlSubProject').select2('destroy');
+    initSelect2('#ddlSubProject');
+
+    let selected = '0';
+    if (keep) {
+        $('#ddlSubProject option').each(function () {
+            if (String($(this).text() || '').trim().toLowerCase() === keep.toLowerCase()) {
+                selected = $(this).val();
+                return false;
+            }
+        });
+    }
+    $('#ddlSubProject').val(selected).trigger('change.select2');
+    G_PoGrnBindingSub = false;
+}
+
+function getPoGrnViewMode() {
+    return String($('#ddlPoGrnView').val() || 'all');
+}
+
+function isPoGrnOnlyView() {
+    return getPoGrnViewMode() === 'grnOnly';
+}
+
+function poGrnHasPo(row) {
+    const po = String(rowValue(row, POGRN_FIELD.poNo) || '').trim();
+    return po !== '' && po.toLowerCase() !== '(no po)';
+}
+
+function poGrnHasGrn(row) {
+    const grn = String(rowValue(row, POGRN_FIELD.grnNo) || '').trim();
+    if (grn) return true;
+    return POGRN_GRN_QTY_KEYS.concat(POGRN_GRN_VAL_KEYS).some(function (keys) {
+        return parseNum(rowValue(row, keys)) !== 0;
+    });
+}
+
+function filterPoGrnRows() {
+    let rows = poGrnRowsForCurrentProject();
+    const subFilter = getFilterSubProjectName();
+    if (subFilter) {
+        const want = subFilter.toLowerCase();
+        rows = rows.filter(function (r) {
+            return poGrnDimValue(r, POGRN_FIELD.subProject, '(No Sub Project)').toLowerCase() === want;
+        });
+    } else if (G_PoGrnDrill.subProject) {
+        rows = rows.filter(function (r) {
+            return poGrnDimValue(r, POGRN_FIELD.subProject, '(No Sub Project)') === G_PoGrnDrill.subProject;
+        });
+    }
+    const view = getPoGrnViewMode();
+    if (view === 'withPo') {
+        rows = rows.filter(poGrnHasPo);
+    } else if (view === 'grnOnly') {
+        rows = rows.filter(function (r) { return !poGrnHasPo(r) && poGrnHasGrn(r); });
+    }
+    return rows;
+}
+
+function poGrnHeaderHtml(col) {
+    if (col && col.headHtml) return col.headHtml;
+    return escapeHtmlText(col && col.label ? col.label : '');
+}
+
+function buildPoGrnTableHeader(levelCfg) {
+    const $head = $('#pogrTableHead');
+    $head.empty();
+    if (isPoGrnDetailLevel(levelCfg)) {
+        const $c = $('<tr/>');
+        $c.append(isPoGrnOnlyView()
+            ? '<th class="pmr-th-dim">GRN</th>'
+            : '<th class="pmr-th-dim">PO /<br>GRN</th>');
+        visiblePoGrnDetailCols().forEach(function (col) {
+            let cls = poGrnSectionClass(col);
+            if (col.text) cls += ' pmr-th-dim';
+            else if (col.qty) cls += ' col-qty num';
+            else cls += ' col-val num';
+            if (col.id === 'balance') cls += ' pogr-col-balance';
+            $c.append('<th class="' + cls + '">' + poGrnHeaderHtml(col) + '</th>');
+        });
+        $head.append($c);
+        return;
+    }
+    const cols = visiblePoGrnSummaryCols(levelCfg);
+    const poCount = cols.filter(function (c) { return c.section === 'po'; }).length;
+    const grnCount = cols.filter(function (c) { return c.section === 'grn'; }).length;
+    const first = (levelCfg && levelCfg.firstCol) || 'Project name';
+    const $g = $('<tr/>');
+    $g.append('<th rowspan="2" class="pmr-th-dim">' + escapeHtmlText(first) + '</th>');
+    if (poCount > 0) $g.append('<th colspan="' + poCount + '" class="col-po-group">PO/WO</th>');
+    if (grnCount > 0) $g.append('<th colspan="' + grnCount + '" class="col-grn-group">GRN / Billing</th>');
+    const $c = $('<tr/>');
+    cols.forEach(function (col) {
+        let cls = (col.qty ? 'col-qty num ' : 'col-val num ') + poGrnSectionClass(col);
+        if (col.id === 'balance') cls += ' pogr-col-balance';
+        $c.append('<th class="' + cls + '">' + poGrnHeaderHtml(col) + '</th>');
+    });
+    $head.append($g).append($c);
+}
+
+function applyPoGrnQtyValueVisibility() {
+    const detail = isPoGrnDetailLevel(getPoGrnLevel(G_PoGrnDrill.level));
+    $('.pmr-page').toggleClass('pmr-pogr-detail', detail);
+    setPmrFilterFieldsVisible($('#pmrQtyValueField'), detail);
+    if (!detail) {
+        $('#tblPOGRN .col-qty').addClass('hidden-col');
+        $('#tblPOGRN .col-val').removeClass('hidden-col');
+        return;
+    }
+    const mode = G_PoGrnQtyMode || 'both';
+    $('#tblPOGRN .col-qty').toggleClass('hidden-col', mode === 'value');
+    $('#tblPOGRN .col-val').toggleClass('hidden-col', mode === 'qty');
+}
+
+function poGrnColExtraClass(col) {
+    return col && col.id === 'balance' ? ' pogr-col-balance' : '';
+}
+
+function poGrnMetricCells(agg, levelCfg) {
+    let html = '';
+    visiblePoGrnSummaryCols(levelCfg).forEach(function (col) {
+        const cls = (col.qty ? 'col-qty ' : 'col-val ') + 'num ' + poGrnSectionClass(col) + poGrnColExtraClass(col);
+        const val = agg[col.id];
+        const text = val === '' || val == null ? '' : formatPoGrnNum(val, col.qty ? 3 : 2);
+        html += '<td class="' + cls + '">' + text + '</td>';
+    });
+    return html;
+}
+
+function updatePoGrnBreadcrumb() {
+    const current = getPoGrnLevel(G_PoGrnDrill.level);
+    const currentIdx = POGRN_DRILL_LEVELS.findIndex(function (l) { return l.key === G_PoGrnDrill.level; });
+    if (currentIdx <= 0) {
+        $('#pmrDrillBreadcrumb').hide();
+        $('#pmrSelectedChips').hide().empty();
+        return;
+    }
+
+    $('#pmrDrillTitle').text(current.title);
+    const chips = [];
+    if (G_PoGrnDrill.project) {
+        chips.push('<span class="pmr-chip"><span class="lbl">Project</span><span class="val">' + escapeHtmlText(G_PoGrnDrill.project) + '</span></span>');
+    }
+    if (G_PoGrnDrill.subProject) {
+        chips.push('<span class="pmr-chip"><span class="lbl">Sub project</span><span class="val">' + escapeHtmlText(G_PoGrnDrill.subProject) + '</span></span>');
+    }
+    $('#pmrSelectedChips').html(chips.join('')).toggle(chips.length > 0);
+
+    const parts = [];
+    for (let i = 0; i <= currentIdx; i++) {
+        const lvl = POGRN_DRILL_LEVELS[i];
+        if (i < currentIdx) {
+            parts.push('<a href="#" class="pmr-crumb-link" data-level="' + lvl.key + '">' + escapeHtmlText(lvl.title) + '</a>');
+        } else {
+            parts.push('<span class="pmr-crumb-current">' + escapeHtmlText(lvl.title) + '</span>');
+        }
+        if (i < currentIdx) parts.push('<span class="pmr-crumb-sep"> → </span>');
+    }
+    $('#pmrDrillPath').html(parts.join(''));
+    $('#pmrDrillBackText').text(currentIdx === 2 ? 'Back to Sub project' : 'Back to ProjectWise');
+    $('#pmrDrillBreadcrumb').show();
+}
+
+function poGrnDetailColClass(col) {
+    let cls = poGrnSectionClass(col);
+    if (col.qty) cls += ' col-qty num';
+    else if (!col.text) cls += ' col-val num';
+    cls += poGrnColExtraClass(col);
+    return cls;
+}
+
+function poGrnIsOncePerPo(col) {
+    return !!(col && (col.section === 'po' || col.oncePerPo));
+}
+
+function poGrnOnceRow(poRows, col) {
+    for (let i = 0; i < poRows.length; i++) {
+        const raw = rowValue(poRows[i], col.keys);
+        if (raw !== '' && raw != null) return poRows[i];
+    }
+    return poRows[0];
+}
+
+function renderPoGrnGroupedDetail($body, rows) {
+    const detailCols = visiblePoGrnDetailCols();
+    if (isPoGrnOnlyView()) {
+        rows.forEach(function (row) {
+            const label = String(rowValue(row, POGRN_FIELD.grnNo) || '').trim() || '(No GRN)';
+            let cells = '<td class="label-cell">' + escapeHtmlText(label) + '</td>';
+            detailCols.forEach(function (col) {
+                cells += '<td class="' + poGrnDetailColClass(col) + '">' + formatPoGrnCell(row, col) + '</td>';
+            });
+            $body.append('<tr class="pogr-level-detail pogr-grn-row">' + cells + '</tr>');
+        });
+    } else {
+        const byPo = groupPoGrnRows(rows, function (r) {
+            return String(rowValue(r, POGRN_FIELD.poNo) || '').trim() || '(No PO)';
+        });
+        const poKeys = Array.from(byPo.keys()).sort(function (a, b) {
+            return a.localeCompare(b, undefined, { sensitivity: 'base' });
+        });
+
+        poKeys.forEach(function (poKey) {
+            const poRows = byPo.get(poKey);
+            const span = poRows.length || 1;
+            poRows.forEach(function (row, idx) {
+                const isFirst = idx === 0;
+                let cells = '';
+                if (isFirst) {
+                    cells += '<td class="label-cell pogr-po-once" rowspan="' + span + '">' + escapeHtmlText(poKey) + '</td>';
+                }
+                detailCols.forEach(function (col) {
+                    const cls = poGrnDetailColClass(col);
+                    if (poGrnIsOncePerPo(col)) {
+                        if (isFirst) {
+                            cells += '<td class="' + cls + ' pogr-po-once" rowspan="' + span + '">' +
+                                formatPoGrnCell(poGrnOnceRow(poRows, col), col) + '</td>';
+                        }
+                        return;
+                    }
+                    cells += '<td class="' + cls + '">' + formatPoGrnCell(row, col) + '</td>';
+                });
+                $body.append('<tr class="pogr-level-detail ' + (isFirst ? 'pogr-po-row' : 'pogr-grn-row') + '">' + cells + '</tr>');
+            });
+        });
+    }
+
+    const total = aggregatePoGrnMetrics(rows);
+    let totalCells = '<td class="label-cell"><strong>Total</strong></td>';
+    detailCols.forEach(function (col) {
+        if (col.text) {
+            totalCells += '<td class="' + poGrnSectionClass(col) + poGrnColExtraClass(col) + '"></td>';
+        } else {
+            totalCells += '<td class="num ' + poGrnSectionClass(col) + poGrnColExtraClass(col) + '">' + formatPoGrnNum(total[col.id], col.qty ? 3 : 2) + '</td>';
+        }
+    });
+    $body.append('<tr class="pogr-row-total">' + totalCells + '</tr>');
+}
+
+function renderPoGrnLevel() {
+    applyPoGrnUi();
+    if (G_PoGrnDrill.level === 'subproject' || G_PoGrnDrill.level === 'detail') {
+        bindPoGrnSubProjectOptions();
+    }
+    const levelCfg = getPoGrnLevel(G_PoGrnDrill.level);
+    const rows = filterPoGrnRows();
+    const $body = $('#pogrTableBody');
+    $body.empty();
+    buildPoGrnTableHeader(levelCfg);
+    updatePoGrnBreadcrumb();
+
+    if (!rows.length) {
+        $body.append('<tr><td colspan="20" class="text-muted text-center py-3">No records found.</td></tr>');
+        applyPoGrnQtyValueVisibility();
+        return;
+    }
+
+    if (levelCfg.isDetail) {
+        renderPoGrnGroupedDetail($body, rows);
+        applyPoGrnQtyValueVisibility();
+        return;
+    }
+
+    const byKey = groupPoGrnRows(rows, function (r) {
+        return poGrnDimValue(r, levelCfg.field, levelCfg.empty);
+    });
+    const labels = Array.from(byKey.keys()).sort(function (a, b) {
+        return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
+
+    labels.forEach(function (label) {
+        const groupRows = byKey.get(label);
+        const agg = aggregatePoGrnMetrics(groupRows);
+        const canDrill = !!levelCfg.next;
+        const link = canDrill
+            ? '<a href="#" class="pogr-drill-link">' + escapeHtmlText(label) + '</a>'
+            : '<span class="pmr-particulars-text">' + escapeHtmlText(label) + '</span>';
+        const $tr = $('<tr/>')
+            .addClass('pogr-level-' + levelCfg.key + (canDrill ? ' pogr-drill' : ''))
+            .attr('data-level', levelCfg.key)
+            .attr('data-key', label);
+        $tr.append('<td class="label-cell">' + link + '</td>' + poGrnMetricCells(agg, levelCfg));
+        $body.append($tr);
+    });
+
+    const grand = aggregatePoGrnMetrics(rows);
+    $body.append('<tr class="pogr-row-total"><td class="label-cell"><strong>Total</strong></td>' + poGrnMetricCells(grand, levelCfg) + '</tr>');
+    applyPoGrnQtyValueVisibility();
+}
+
+function poGrnDrillInto(key) {
+    const label = String(key || '').trim();
+    if (!label) return;
+    const current = getPoGrnLevel(G_PoGrnDrill.level);
+    if (!current.next) return;
+    if (current.key === 'project') G_PoGrnDrill.project = label;
+    else if (current.key === 'subproject') G_PoGrnDrill.subProject = label;
+    G_PoGrnDrill.level = current.next;
+    renderPoGrnLevel();
+}
+
+function applyPoGrnSubProjectFilter() {
+    if (G_PoGrnBindingSub) return;
+    if (!isPoGrnMode() || !G_POGRNRawRows.length) return;
+    if (G_PoGrnDrill.level === 'project') return;
+    const name = getFilterSubProjectName();
+    if (G_PoGrnDrill.level === 'detail') {
+        if (name) G_PoGrnDrill.subProject = name;
+        else {
+            G_PoGrnDrill.level = 'subproject';
+            G_PoGrnDrill.subProject = '';
+        }
+    }
+    renderPoGrnLevel();
+}
+
+function poGrnGoToLevel(levelKey) {
+    const idx = POGRN_DRILL_LEVELS.findIndex(function (l) { return l.key === levelKey; });
+    if (idx < 0) return;
+    G_PoGrnDrill.level = levelKey;
+    if (idx < 1) G_PoGrnDrill.project = '';
+    if (idx < 2) G_PoGrnDrill.subProject = '';
+    renderPoGrnLevel();
+}
+
+function poGrnDrillBack() {
+    const idx = POGRN_DRILL_LEVELS.findIndex(function (l) { return l.key === G_PoGrnDrill.level; });
+    if (idx <= 0) return;
+    poGrnGoToLevel(POGRN_DRILL_LEVELS[idx - 1].key);
+}
+
+function fetchPoGrnReport() {
+    const status = ($('#ddlStatus').val() || '').trim();
+    if (!status) {
+        toastr.warning('Please select status');
+        $('#ddlStatus').focus();
+        return;
+    }
+    applyPoGrnUi();
+    G_PoGrnDrill = resetPoGrnDrill();
+    if (typeof Showloader === 'function') Showloader();
+    POGRNBillingReportService.GetPOGRNBillingReport(status)
+        .then(function (response) {
+            if (typeof HideLoader === 'function') HideLoader();
+            const rows = asArray(response);
+            if (!rows.length) {
+                G_POGRNRawRows = [];
+                $('#pogrTableBody').empty();
+                $('#pmrDrillBreadcrumb').hide();
+                toastr.error('Record not found.');
+                return;
+            }
+            const err0 = rows[0].Error || rows[0].error || rows[0].Msg || rows[0].msg;
+            if (err0 != null && err0 !== '') {
+                G_POGRNRawRows = [];
+                $('#pogrTableBody').empty();
+                toastr.error(String(err0));
+                return;
+            }
+            G_POGRNRawRows = rows.filter(function (r) { return !r.Error && !r.error && !r.Msg && !r.msg; });
+            G_ReportData = G_POGRNRawRows.slice();
+            renderPoGrnLevel();
+        })
+        .catch(function (err) {
+            if (typeof HideLoader === 'function') HideLoader();
+            console.error('POGRNBillingReport error:', err);
+            G_POGRNRawRows = [];
+            $('#pogrTableBody').empty();
+            $('#pmrDrillBreadcrumb').hide();
+            toastr.error((err && (err.Msg || err.message)) || 'Error loading PO / GRN report.');
+        });
+}
+
+function exportPoGrnExcel() {
+    if (!G_POGRNRawRows.length) {
+        toastr.warning('Load the report first.');
+        return;
+    }
+    const rows = filterPoGrnRows();
+    const $h = $('#tblPMRExport thead tr');
+    const $b = $('#tblPMRExport tbody');
+    $h.empty();
+    $b.empty();
+    const headers = ['Project', 'Sub project'].concat(POGRN_DETAIL_COLS.map(function (c) { return c.label; }));
+    headers.forEach(function (h) { $h.append($('<th/>').text(h)); });
+    rows.forEach(function (item) {
+        const tr = $('<tr/>');
+        tr.append($('<td/>').text(rowValue(item, POGRN_FIELD.project)));
+        tr.append($('<td/>').text(rowValue(item, POGRN_FIELD.subProject)));
+        POGRN_DETAIL_COLS.forEach(function (col) {
+            const raw = rowValue(item, col.keys);
+            tr.append($('<td/>').text(col.text ? raw : formatPoGrnNum(raw, col.qty ? 3 : 2)));
+        });
+        $b.append(tr);
+    });
+    const now = new Date();
+    const dateString = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') + '_' + String(now.getHours()).padStart(2, '0') + '-' + String(now.getMinutes()).padStart(2, '0');
+    $('#tblPMRExport').table2excel({ filename: 'POGRNBillingReport_' + dateString, fileext: '.xlsx' });
+}
+
 function handleTreeRowClick($row) {
+    if (isProjectBudgetMode() || isPoGrnMode()) return;
     const rowId = $row.attr('data-tree-id');
     if (!rowId) return;
 
@@ -1343,18 +2678,76 @@ function handleTreeRowClick($row) {
 $(document).ready(function () {
     applyPageHeadingFromModuleDesp();
     loadDropdowns();
+    $('#ddlReportKind').select2({ width: '100%', minimumResultsForSearch: Infinity });
+    $('#ddlStatus, #ddlQtyValue, #ddlPoGrnView').select2({ width: '100%', minimumResultsForSearch: Infinity });
+    applyModeUi();
+    if (isPoGrnMode()) buildPoGrnTableHeader(getPoGrnLevel('project'));
 
+    $('#ddlReportKind').on('change', function () {
+        applyModeUi();
+        clearReport();
+    });
     $('#ddlReportType').on('change', function () {
         applyReportTypeUi();
         clearReport();
     });
+    $('#ddlQtyValue').on('change', function () {
+        G_PoGrnQtyMode = $(this).val() || 'both';
+        applyPoGrnQtyValueVisibility();
+    });
+    $('#ddlPoGrnView').on('change', function () {
+        if (isPoGrnMode() && G_POGRNRawRows.length) renderPoGrnLevel();
+    });
+    $('#ddlStatus').on('change', function () {
+        if (isProjectBudgetMode() && G_BudgetRawRows.length) fetchBudgetReport();
+    });
     $('#ddlProject').on('change', function () {
         loadSubProjectDropdown(parseInt($(this).val() || '0', 10) || 0);
+        if (isProjectBudgetMode() && G_BudgetRawRows.length) {
+            G_BudgetDrill = resetBudgetDrill();
+            renderBudgetLevel();
+        }
+        if (isPoGrnMode() && G_POGRNRawRows.length) {
+            G_PoGrnDrill = resetPoGrnDrill();
+            renderPoGrnLevel();
+        }
+    });
+    $('#ddlSubProject').on('change', function () {
+        if (isPoGrnMode()) applyPoGrnSubProjectFilter();
     });
 
     $(document).on('click', '#tblPMRBody .pmr-tree-parent, .pmr-nested-table .pmr-tree-parent', function (e) {
+        if (isProjectBudgetMode() || isPoGrnMode()) return;
         e.stopPropagation();
         handleTreeRowClick($(this));
+    });
+    $(document).on('click', '#tblPMRBody a.pmr-budget-drill-link', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        budgetDrillInto($(this).closest('tr'));
+    });
+    $(document).on('click', '#tblPMRBody tr.pmr-budget-drill', function (e) {
+        if ($(e.target).closest('a').length) return;
+        budgetDrillInto($(this));
+    });
+    $(document).on('click', '#pogrTableBody a.pogr-drill-link', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        poGrnDrillInto($(this).closest('tr').attr('data-key'));
+    });
+    $(document).on('click', '#pogrTableBody tr.pogr-drill', function (e) {
+        if ($(e.target).closest('a').length) return;
+        poGrnDrillInto($(this).attr('data-key'));
+    });
+    $('#btnDrillBack').on('click', function (e) {
+        e.preventDefault();
+        if (isPoGrnMode()) poGrnDrillBack();
+        else budgetDrillBack();
+    });
+    $(document).on('click', '#pmrDrillPath .pmr-crumb-link', function (e) {
+        e.preventDefault();
+        if (isPoGrnMode()) poGrnGoToLevel($(this).data('level'));
+        else budgetGoToLevel($(this).data('level'));
     });
 
     $('#fetchReportButton').on('click', fetchReport);

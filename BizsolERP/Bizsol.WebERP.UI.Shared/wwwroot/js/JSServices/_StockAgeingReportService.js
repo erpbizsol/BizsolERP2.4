@@ -2,6 +2,28 @@ import { UrlService } from '../URL.js';
 import { promiseAjaxCallApi } from '../PromiseAjaxCallApi.js';
 
 const StockAgeingReportService = {
+    PrintTemplateReport: function PrintTemplateReport(reportFileName, procedureParametersAndValues) {
+        var URL = UrlService.API_ENDPOINT_CRYSTAL + '/PrintTemplateReport';
+        var payload = {
+            ReportFileName: String(reportFileName || '').trim(),
+            ProcedureParametersAndValues: procedureParametersAndValues || ''
+        };
+        return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(payload), { suppressErrorToast: true }).then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    GetStockReportPlantWiseCategory: function GetStockReportPlantWiseCategory(asOnDate, filterCondition) {
+        var URL = UrlService.API_DOCUMENT_StockAgeingReport
+            + "/GetStockReportPlantWiseCategory?asOnDate=" + encodeURIComponent(asOnDate)
+            + "&FilterCondition=" + encodeURIComponent(filterCondition);
+        return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
     GetStockAgeingReportList: function GetStockAgeingReportList(Payload) {
         var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetStockAgeingReportList";
         return promiseAjaxCallApi.CallAPI('POST', URL, JSON.stringify(Payload)).then(
@@ -34,8 +56,27 @@ const StockAgeingReportService = {
             }
         );
     },
-    GetWarehouseList: function GetWarehouseList() {
+    GetWarehouseList: function GetWarehouseList(warehouseGroupName) {
         var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetWarehouseList";
+        if (warehouseGroupName) {
+            URL += "?WarehouseGroupName=" + encodeURIComponent(warehouseGroupName);
+        }
+        return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    GetWarehouseGroupsList: function GetWarehouseGroupsList() {
+        var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetWarehouseGroupsList";
+        return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    GetFixedParameter: function GetFixedParameter() {
+        var URL = UrlService.API_DOCUMENT_StockAgeingReport + "/GetFixedParameter";
         return promiseAjaxCallApi.CallAPI('GET', URL, "").then(
             function (value) {
                 return value;

@@ -12,6 +12,16 @@ var G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' 
 var SELECT_COLUMN = 'Select';
 var SERIAL_COLUMN = 'S.No.';
 
+function isOtherClientImportSession() {
+    try {
+        return !!(window.BizsolImportConnection
+            && typeof window.BizsolImportConnection.isActive === 'function'
+            && window.BizsolImportConnection.isActive());
+    } catch (e) {
+        return false;
+    }
+}
+
 var ITEM_GST_ALIASES = ['GST Rate', 'GSTRate', 'GST'];
 var ITEM_OPBAL_ALIASES = ['OP Bal', 'Opening Balance', 'Opening Bal', 'OPBal', 'Opening Balance Qty'];
 var EMP_ESINO_ALIASES = ['ESINo', 'ESI No', 'ESINumber', 'ESI'];
@@ -102,6 +112,44 @@ function isItemMasterTable(tableName) {
 
 function isEmployeeMasterTable(tableName) {
     return isImportTable(tableName, 'employeemaster');
+}
+
+function isEmployeeAllowancesTable(tableName) {
+    return String(tableName || '').toLowerCase() === 'employeeallowancesimport';
+}
+
+function isAllowanceStagingCodeColumn(colName) {
+    var n = trim(colName);
+    if (!n) return true;
+    if (/_Code$/i.test(n)) return true;
+    if (normalizeHeader(n) === 'employeemaster code') return true;
+    return false;
+}
+
+/** Excel-only allowance headers -> grid + save XML (F_AllowncesMaser insert is in USP_ImportEmployeeAllownces). */
+function mergeEmployeeAllowanceColumnsFromExcel(columns, headerRow) {
+    var merged = (columns || []).slice();
+    var known = {};
+    merged.forEach(function (col) {
+        known[normalizeHeader(col.ColumnName)] = true;
+    });
+    var nextSort = 2000;
+    (headerRow || []).forEach(function (cell) {
+        var name = trim(cell);
+        if (!name) return;
+        if (isRemarksColumn(name) || isAllowanceStagingCodeColumn(name)) return;
+        var key = normalizeHeader(name);
+        if (known[key]) return;
+        known[key] = true;
+        merged.push({
+            ColumnName: name,
+            SortOrder: nextSort++,
+            DataType: 'float',
+            MaxLength: null,
+            IsNullable: true
+        });
+    });
+    return merged.sort(function (a, b) { return a.SortOrder - b.SortOrder; });
 }
 
 function isAccountMasterVendorImport(templateItem) {
@@ -373,6 +421,14 @@ function refreshImportTransferContext() {
     var sel = selectedTemplate();
     hideImportTransferBlocked();
     hideImportBranchSection();
+
+    if (isOtherClientImportSession()) {
+        G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
+        G_BranchList = [];
+        G_SelectedBranchCodes = [];
+        G_BranchInfo = null;
+        return Promise.resolve();
+    }
 
     if (!sel) {
         G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
@@ -1014,7 +1070,7 @@ function renderImportGrid() {
     BizsolCustomFilterGrid.CreateDataTable(
         'table-header-ImportData', 'table-body-ImportData', gridData,
         false, [], colNames, [], [], [], ['RowNo'],
-        columnAlignment, false
+        columnAlignment, true
     );
     $('#table-header-ImportData th').first()
         .empty()
@@ -1035,6 +1091,24 @@ function syncGridToRows() {
         var row = findRowByNo($cb.data('rowno'));
         if (row && !isRowLocked(row)) row._selected = $cb.prop('checked');
     });
+}
+
+function resetImportPageForConnectionChange() {
+    hideResult();
+    resetGrid();
+    hideImportTransferBlocked();
+    hideImportBranchSection();
+    G_ImportTransferRules = { allowed: true, showBranchGrid: false, message: '' };
+    G_BranchList = [];
+    G_SelectedBranchCodes = [];
+    G_BranchInfo = null;
+    G_FileError = '';
+    $('#ddlImportTemplate').val('');
+    $('#fileImportUpload').val('');
+    $('#lblImportFileName').text('No file chosen').addClass('is-empty');
+    $('#impFileValidation').hide().text('');
+    $('#impFileField').removeClass('imp-file-invalid');
+    loadTemplates();
 }
 
 function loadTemplates() {
@@ -1144,6 +1218,52 @@ function onDownloadTemplate() {
         .finally(HideLoader);
 }
 
+/** 11+ digit whole numbers only (all columns); dates and smaller numbers unchanged. */
+function normalizeLargeNumber(cellValue) {
+    if (cellValue == null || cellValue === '') return '';
+    if (cellValue instanceof Date) return cellValue;
+    if (typeof cellValue === 'number' && isFinite(cellValue)) {
+        var rounded = Math.round(cellValue);
+        if (Math.abs(cellValue - rounded) < 1e-9) {
+            if (String(Math.abs(rounded)).length >= 11) return String(rounded);
+        }
+        return cellValue;
+    }
+    var text = trim(String(cellValue));
+    if (!text) return '';
+    if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(text)) {
+        var parsed = parseFloat(text);
+        if (isFinite(parsed) && Math.abs(parsed - Math.round(parsed)) < 1e-9) {
+            var whole = Math.round(parsed);
+            if (String(Math.abs(whole)).length >= 11) return String(whole);
+        }
+    }
+    return text;
+}
+
+function readImportSheetCell(cell) {
+    if (!cell || cell.v == null || cell.v === '') return '';
+    if (cell.t === 'd' || cell.v instanceof Date) return trim(XLSX.utils.format_cell(cell));
+    var normalized = normalizeLargeNumber(cell.v);
+    if (normalized instanceof Date) return trim(XLSX.utils.format_cell(cell));
+    if (typeof normalized === 'number' && isFinite(normalized)) return trim(String(normalized));
+    return trim(String(normalized));
+}
+
+function sheetToImportMatrix(sheet) {
+    if (!sheet || !sheet['!ref']) return [];
+    var range = XLSX.utils.decode_range(sheet['!ref']);
+    var rows = [];
+    for (var r = range.s.r; r <= range.e.r; r++) {
+        var row = [];
+        for (var c = range.s.c; c <= range.e.c; c++) {
+            row.push(readImportSheetCell(sheet[XLSX.utils.encode_cell({ r: r, c: c })]));
+        }
+        rows.push(row);
+    }
+    return rows;
+}
+
 function readExcel(file) {
     return new Promise(function (resolve, reject) {
         if (!file) return reject(new Error('Import file is required.'));
@@ -1151,11 +1271,9 @@ function readExcel(file) {
         var reader = new FileReader();
         reader.onload = function (e) {
             try {
-                var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                var wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
                 var sheet = wb.Sheets[wb.SheetNames.indexOf('Import') >= 0 ? 'Import' : wb.SheetNames[0]];
-                resolve(XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false }).map(function (row) {
-                    return (row || []).map(function (cell) { return trim(cell); });
-                }));
+                resolve(sheetToImportMatrix(sheet));
             } catch (err) {
                 reject(err);
             }
@@ -1219,6 +1337,10 @@ function onImportData() {
         .then(function (response) {
             G_Columns = mapColumns(response);
             return readExcel(file).then(function (sheetRows) {
+                var headerRow = sheetRows && sheetRows.length ? sheetRows[0] : [];
+                if (isEmployeeAllowancesTable(getTableName(sel.item))) {
+                    G_Columns = mergeEmployeeAllowanceColumnsFromExcel(G_Columns, headerRow);
+                }
                 G_Rows = parseExcelRows(sheetRows, G_Columns);
             });
         })
@@ -1365,6 +1487,11 @@ $(document).ready(function () {
     $(document).on('change', '#impBranchListContainer .imp-branch-item-check', function () {
         syncBranchSelectionFromDom();
         updateBranchSelectAllCheckbox();
+    });
+
+    window.addEventListener('bizsol-import-connection-changed', function (ev) {
+        if (!ev || !ev.detail || !ev.detail.active) return;
+        resetImportPageForConnectionChange();
     });
 
     loadTemplates();

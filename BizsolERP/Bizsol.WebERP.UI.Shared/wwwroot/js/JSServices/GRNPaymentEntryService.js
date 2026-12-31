@@ -151,6 +151,14 @@ const GRNPaymentApprovalService = {
                 return value;
             });
     },
+    /** ExpenseGroupMaster: Code, Desp. Used when Payment Entry payee is Employee. */
+    GetExpenseGroupList: function GetExpenseGroupList() {
+        let url = UrlService.API_ENDPOINT_GRNPaymentEntry + `/GetExpenseGroupList`;
+        return promiseAjaxCallApi.CallAPI('GET', url, null)
+            .then(function (value) {
+                return value;
+            });
+    },
     GetPOList: function GetPOList(Code) {
         const code = Code !== undefined && Code !== null ? String(Code).trim() : '';
         let url = UrlService.API_ENDPOINT_GRNPaymentEntry + `/GetPOList?Code=${encodeURIComponent(code || '0')}`;
@@ -174,6 +182,14 @@ const GRNPaymentApprovalService = {
         let url = UrlService.API_ENDPOINT_GRNPaymentEntry +
             `/GetPartyPoHistory?POCode=${encodeURIComponent(po || '0')}` +
             `&PartyCode=${encodeURIComponent(party || '0')}`;
+        return promiseAjaxCallApi.CallAPI('GET', url, null)
+            .then(function (value) {
+                return value;
+            });
+    },
+    /** Distinct item descriptions already used in GRNPaymentMaster (DDL_DESCRIPTION). */
+    GetDescription: function GetDescription() {
+        let url = UrlService.API_ENDPOINT_GRNPaymentEntry + `/GetDescription`;
         return promiseAjaxCallApi.CallAPI('GET', url, null)
             .then(function (value) {
                 return value;

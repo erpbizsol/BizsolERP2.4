@@ -112,16 +112,71 @@ function Close_AttachmentControl() {
     _acOnModalHidden({ target: modalEl });
 }
 
+/** Stacking level above page modals (layout uses 100013, drag uses 100030). */
+function _acViewerStackZ() {
+    var z = 100060;
+    document.querySelectorAll('.modal.show, .modal-backdrop').forEach(function (el) {
+        var n = parseInt(window.getComputedStyle(el).zIndex || '0', 10);
+        if (!isNaN(n) && n >= z) z = n + 2;
+    });
+    return z;
+}
+
+function _acPlaceViewerAboveModal() {
+    var z = String(_acViewerStackZ());
+    ['bizsolFileViewer', 'bizsolFileViewerFallbackAc'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el || el.style.display === 'none') return;
+        document.body.appendChild(el);
+        el.style.setProperty('z-index', z, 'important');
+    });
+    var modalEl = _acGetVisibleModalEl();
+    if (!modalEl || !window.bootstrap || !window.bootstrap.Modal) return;
+    try {
+        var inst = window.bootstrap.Modal.getInstance(modalEl);
+        if (inst && inst._focustrap && typeof inst._focustrap.deactivate === 'function') {
+            inst._focustrap.deactivate();
+        }
+    } catch (e) { }
+}
+
+/** Back from the file preview returns to the attachment modal. */
+function _acRestoreAttachmentModal() {
+    var modalEl = _acGetVisibleModalEl();
+    if (!modalEl) {
+        var nodes = document.querySelectorAll('[id="AttachmentControlmodal"]');
+        modalEl = nodes.length ? nodes[nodes.length - 1] : null;
+    }
+    if (!modalEl) return;
+    if (!modalEl.classList.contains('show')) {
+        Show_AttachmentControl();
+        return;
+    }
+    try {
+        if (window.bootstrap && window.bootstrap.Modal) {
+            var inst = window.bootstrap.Modal.getInstance(modalEl);
+            if (inst && inst._focustrap && typeof inst._focustrap.activate === 'function') {
+                inst._focustrap.activate();
+            }
+        }
+    } catch (e) { }
+    _acEnsureModalInteractive();
+}
+
 function _acOpenPreview(url, fileName) {
     if (typeof window.openInAppViewer === 'function') {
-        window.openInAppViewer(url, fileName, { ownUrl: true });
+        window.openInAppViewer(url, fileName, {
+            ownUrl: true,
+            onClose: function () { _acRestoreAttachmentModal(); }
+        });
+        _acPlaceViewerAboveModal();
         return;
     }
     var overlay = document.getElementById('bizsolFileViewerFallbackAc');
     if (!overlay) {
         overlay = document.createElement('div');
         overlay.id = 'bizsolFileViewerFallbackAc';
-        overlay.style.cssText = 'display:none;position:fixed;inset:0;z-index:20050;background:#111827;flex-direction:column;';
+        overlay.style.cssText = 'display:none;position:fixed;inset:0;background:#111827;flex-direction:column;';
         overlay.innerHTML =
             '<div style="display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 10px;background:#4f46e5;color:#fff;">' +
             '<button type="button" id="bizsolFileViewerFallbackAcBack" style="min-width:72px;height:34px;border:1px solid rgba(255,255,255,.6);border-radius:6px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;">Back</button>' +
@@ -139,6 +194,7 @@ function _acOpenPreview(url, fileName) {
                 try { URL.revokeObjectURL(overlay._ownedUrl); } catch (e) { }
                 overlay._ownedUrl = null;
             }
+            _acRestoreAttachmentModal();
         };
     }
     overlay._ownedUrl = url;
@@ -155,6 +211,7 @@ function _acOpenPreview(url, fileName) {
         if (img) img.style.display = 'none';
         if (frame) { frame.style.display = 'block'; frame.src = url; }
     }
+    _acPlaceViewerAboveModal();
 }
 
 function _acNotifySaveComplete() {
@@ -187,6 +244,31 @@ function _acIsTempMode() {
 
 function _acEscHtml(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Escape a value for a single-quoted JS string inside an HTML onclick attribute. */
+function _acOnclickArg(s) {
+    return String(s ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r?\n/g, ' ');
+}
+
+/** Prefer Document Particulars for preview/download, keeping the original file extension. */
+function _acNameFromParticulars(documentParticulars, fileName) {
+    var original = String(fileName || '').trim();
+    var particulars = String(documentParticulars || '').trim();
+    if (!particulars) return original;
+    var ext = '';
+    var dot = original.lastIndexOf('.');
+    if (dot >= 0 && dot < original.length - 1) {
+        ext = original.substring(dot);
+    }
+    if (ext && particulars.toLowerCase().slice(-ext.length) !== ext.toLowerCase()) {
+        return particulars + ext;
+    }
+    return particulars;
 }
 
 function _acFileToByteArray(file) {
@@ -352,8 +434,8 @@ function GatAllAttachment() {
         const raw = Array.isArray(response) ? response : [];
         // view & addview: no delete column; all: include delete column
         const mapped = (_acMode === "view" || _acMode === "addview")
-            ? raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'N\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'Y\')"></i></a>' }))
-            : raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'N\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + item.DocumentName + '\',\'Y\')"></i></a>', Action: '<a class="btn btn-danger icon-height" onclick="Delete_AttachmentControl(' + item.Code + ')"> <i class="fa fa-trash"></i></a>' }));
+            ? raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'N\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'Y\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')"></i></a>' }))
+            : raw.map((item) => ({ Code: item.Code, "Document Particulars": item.DocumentParticulars, "File": '<a href="#" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'N\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')">' + item.DocumentName + '</a>', Download: '<a class="icon-height"><i class="fa fa-download" onclick="Download_AttachmentControl(' + item.Code + ',\'' + _acOnclickArg(item.DocumentName) + '\',\'Y\',\'' + _acOnclickArg(item.DocumentParticulars) + '\')"></i></a>', Action: '<a class="btn btn-danger icon-height" onclick="Delete_AttachmentControl(' + item.Code + ')"> <i class="fa fa-trash"></i></a>' }));
         if (mapped.length === 0) {
             _acSetExistingAttachmentsBlockVisible(false);
             _acClearAttachmentTable();
@@ -511,7 +593,7 @@ function _acShowDownloadError(err, fallback) {
     }
 }
 
-function Download_AttachmentControl(Code,fileName,IsDownload) {
+function Download_AttachmentControl(Code, fileName, IsDownload, DocumentParticulars) {
     Showloader();
     AttachmentControlService.DownloadAttachment(Code).then(function (blob) {
         return _acValidateDownloadBlob(blob).then(function (validBlob) {
@@ -534,11 +616,13 @@ function Download_AttachmentControl(Code,fileName,IsDownload) {
                     break;
             }
 
+            var displayName = _acNameFromParticulars(DocumentParticulars, fileName);
+
             if (IsOpen == true && IsDownload === 'N') {
                 const url = window.URL.createObjectURL(validBlob);
-                _acOpenPreview(url, fileName);
+                _acOpenPreview(url, displayName);
             } else {
-                return _acForceDownloadBlob(validBlob, fileName);
+                return _acForceDownloadBlob(validBlob, displayName);
             }
         });
     }).catch(function (err) {

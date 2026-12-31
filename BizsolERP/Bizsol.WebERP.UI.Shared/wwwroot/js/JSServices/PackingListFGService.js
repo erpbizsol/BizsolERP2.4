@@ -82,9 +82,9 @@ const PackingListFGService = {
             }
         );
     },
-    SavePackingList: function SavePackingList(packingListMaster_Code, onlyEntry,  payload) {
+    SavePackingList: function SavePackingList(packingListMaster_Code, onlyEntry, payload, invNo, invDate) {
 
-        let url = UrlService.API_ENDPOINT_PackingListFG + "/SavePackingList?PackingListMaster_Code=" + packingListMaster_Code + "&OnlyEntry=" + onlyEntry;
+        let url = UrlService.API_ENDPOINT_PackingListFG + "/SavePackingList?PackingListMaster_Code=" + packingListMaster_Code + "&OnlyEntry=" + onlyEntry + "&InvNo=" + encodeURIComponent(invNo || '') + "&InvDate=" + encodeURIComponent(invDate || '');
         //alert(url);
         return promiseAjaxCallApi.CallAPI('POST', url, payload).then(
             function (value) {
@@ -193,6 +193,33 @@ const PackingListFGService = {
     UpdatePackingListValidationDetails: function UpdatePackingListValidationDetails(PackingListMaster_Code, ScanText) {
 
         let url = UrlService.API_ENDPOINT_PackingListFG + "/UpdatePackingListValidationDetails?PackingListMaster_Code=" + PackingListMaster_Code + "&ScanText=" + encodeURIComponent(ScanText);
+        return promiseAjaxCallApi.CallAPI('POST', url, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    UpdateInvNoAndDate: function UpdateInvNoAndDate(PackingListMaster_Code, InvNo, InvDate) {
+
+        let url = UrlService.API_ENDPOINT_PackingListFG + "/UpdateInvNoAndDate?PackingListMaster_Code=" + PackingListMaster_Code + "&InvNo=" + encodeURIComponent(InvNo) + "&InvDate=" + encodeURIComponent(InvDate);
+        return promiseAjaxCallApi.CallAPI('POST', url, "").then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    UpdateActualWeight: function UpdateActualWeight(PackingListMaster_Code, KantaWeight, payload) {
+
+        let url = UrlService.API_ENDPOINT_PackingListFG + "/UpdateActualWeight?PackingListMaster_Code=" + PackingListMaster_Code + "&KantaWeight=" + KantaWeight;
+        return promiseAjaxCallApi.CallAPI('POST', url, payload).then(
+            function (value) {
+                return value;
+            }
+        );
+    },
+    ResolvePackingListStockTransferDifferentWarehouseError: function ResolvePackingListStockTransferDifferentWarehouseError(PackingListMaster_Code) {
+
+        let url = UrlService.API_ENDPOINT_PackingListFG + "/ResolvePackingListStockTransferDifferentWarehouseError?PackingListMaster_Code=" + PackingListMaster_Code;
         return promiseAjaxCallApi.CallAPI('POST', url, "").then(
             function (value) {
                 return value;

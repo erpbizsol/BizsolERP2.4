@@ -1,0 +1,1002 @@
+﻿@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+<link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
+
+<style>
+    /* Beat shared filter.css .paginator { display:flex } on hidden panels (first paint) */
+    #mrModule[data-mr-page="main"] .mr-panel.is-hidden { display: none !important; }
+    #mrModule[data-mr-page="main"] .mr-panel.is-hidden .paginator { display: none !important; }
+    #mrModule[data-mr-page="main"] #panelReport,
+    #mrModule[data-mr-page="main"] #panelClosedCosting { display: none !important; }
+    @await Html.PartialAsync("_MaintenanceRequestModuleStyles")
+</style>
+
+
+<div id="mrModule" data-mr-page="main">
+    <div class="mr-shell">
+        <header class="mr-hero">
+            <div class="mr-brand">
+                <span class="mr-brand-icon" aria-hidden="true"><i class="fa-solid fa-gear"></i></span>
+                <div>
+                    <h1>Maintenance Module</h1>
+                </div>
+            </div>
+        </header>
+
+        <nav class="mr-tabs" aria-label="Maintenance module">
+            <button type="button" class="mr-tab is-active" data-tab="schedule" aria-selected="true">
+                <span class="mr-tab-no">1</span>
+                <span class="mr-tab-label">Upcoming Schedule</span>
+                <span class="mr-tab-badge" id="mrScheduleBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="request" aria-selected="false">
+                <span class="mr-tab-no">2</span>
+                <span class="mr-tab-label">Maintenance Request</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="open" aria-selected="false">
+                <span class="mr-tab-no">3</span>
+                <span class="mr-tab-label">Open Requests</span>
+                <span class="mr-tab-badge is-alert" id="mrOpenBadge" hidden>0</span>
+            </button>
+            <button type="button" class="mr-tab" data-tab="closedClosure" aria-selected="false">
+                <span class="mr-tab-no">5</span>
+                <span class="mr-tab-label">Closed Closure (Items)</span>
+                <span class="mr-tab-badge" id="mrClosedClosureBadge" hidden>0</span>
+            </button>
+        </nav>
+
+        <section class="mr-panel" data-panel="schedule" id="panelSchedule">
+            <div class="mr-kpis">
+                <div class="mr-kpi is-over"><span>Overdue</span><strong id="mrKpiOverdue">0</strong></div>
+                <div class="mr-kpi is-week"><span>Due this week</span><strong id="mrKpiWeek">0</strong></div>
+                <div class="mr-kpi is-next"><span>Upcoming (30 days)</span><strong id="mrKpiUpcoming">0</strong></div>
+                <div class="mr-kpi is-ok"><span>PM Compliance</span><strong id="mrKpiCompliance">0%</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#0f9f6e"></span> Upcoming Maintenance Schedule</h2>
+                </div>
+                <div class="mr-filters">
+                    <div>
+                        <label for="ddlScheduleWindow">Window</label>
+                        <select id="ddlScheduleWindow" class="mr-control">
+                            <option value="30" selected>All Upcoming</option>
+                            <option value="7">Next 7 days</option>
+                            <option value="overdue">Overdue</option>
+                            <option value="all">Next 30 days</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlScheduleMachine">Machine</label>
+                        <select id="ddlScheduleMachine" class="mr-control"><option value="">All machines</option></select>
+                    </div>
+                    <div>
+                        <label for="ddlScheduleType">Plan Type</label>
+                        <select id="ddlScheduleType" class="mr-control"><option value="">All types</option></select>
+                    </div>
+                    <div>
+                        <label for="ddlSchedulePriority">Priority</label>
+                        <select id="ddlSchedulePriority" class="mr-control is-placeholder">
+                            <option value="">All priorities</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-schedule-grid-shell">
+                    <div class="mr-schedule-table-scroll table-wrapper" id="mrScheduleTableScroll">
+                        <table id="tblUpcoming" class="mr-schedule-table mr-schedule-simple-table fixed-width-table bizsol-col-expand">
+                            <thead>
+                                <tr>
+                                    <th class="col-machine" scope="col" data-bizsol-col="machine">MACHINE</th>
+                                    <th class="col-plan" scope="col" data-bizsol-col="plan">PLAN</th>
+                                    <th class="col-period" scope="col" data-bizsol-col="periodicity">PERIODICITY</th>
+                                    <th class="col-last" scope="col" data-bizsol-col="last-done">LAST DONE</th>
+                                    <th class="col-next" scope="col" data-bizsol-col="next-due">NEXT DUE</th>
+                                    <th class="col-due-in" scope="col" data-bizsol-col="due-in">DUE IN</th>
+                                    <th class="col-priority" scope="col" data-bizsol-col="priority">PRIORITY</th>
+                                    <th class="col-schedule-action" scope="col" data-bizsol-col="__bizsol_action__">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tblUpcomingBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="paginator" id="paginator-tblUpcoming"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-due is-over">OVERDUE</b> past its due date — breaches PM compliance</span>
+                    <span><b class="mr-due is-soon">DUE SOON</b> within the next 7 days</span>
+                    <span><b class="mr-due is-ok">SCHEDULED</b> on track</span>
+                </div>
+                <p class="mr-note">Priority follows the machine plan and how far the schedule is past its due date. Raise Request opens a pre-filled Maintenance Request.</p>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnRaiseOverdue">Raise for Overdue</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="open" id="panelOpen">
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Open Requests</span><strong id="mrOpenKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Open</span><strong id="mrOpenKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Awaiting Closure</span><strong id="mrOpenKpiAwaiting">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>Past Target</span><strong id="mrOpenKpiLate">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#7c4dff"></span> Pending / Open Requests</h2>
+                    <span class="mr-open-live">LIVE QUEUE</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                    <div class="mr-filters mr-open-filters-bar">
+                        <div>
+                            <label for="ddlOpenStatus">Status</label>
+                            <select id="ddlOpenStatus" class="mr-control">
+                                <option value="">All statuses</option>
+                                <option value="open">Open</option>
+                                <option value="in progress">In Progress</option>
+                                <option value="assigned">Assigned</option>
+                                <option value="awaiting closure">Awaiting Closure</option>
+                                <option value="completed">Completed</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlOpenType">Type</label>
+                            <select id="ddlOpenType" class="mr-control">
+                                <option value="">All types</option>
+                                <option value="breakdown">Breakdown</option>
+                                <option value="scheduled">Scheduled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlOpenPriority">Priority</label>
+                            <select id="ddlOpenPriority" class="mr-control">
+                                <option value="">All priorities</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlOpenMachine">Machine</label>
+                            <select id="ddlOpenMachine" class="mr-control">
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mr-open-table-split">
+                        <div class="mr-open-table-scroll table-wrapper" id="mrOpenTableScroll">
+                            <table id="tblOpenRequests" class="mr-open-table fixed-width-table bizsol-col-expand">
+                                <caption class="is-hidden">Open maintenance requests</caption>
+                                <thead>
+                                    <tr>
+                                        <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                        <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                        <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                        <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                        <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                        <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                        <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                        <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                        <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                        <th class="col-open-action" data-bizsol-col="__bizsol_action__">ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tblOpenRequestsBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="paginator" id="paginator-tblOpenRequests"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-req-type is-breakdown">Breakdown</b> unplanned stoppage</span>
+                    <span><b class="mr-req-type is-scheduled">Scheduled</b> from a maintenance plan</span>
+                    <span><b class="mr-open-close">Close →</b> opens the Closure form for that request</span>
+                </div>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnOpenBackSchedule">Back to Schedule</button>
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnOpenNewRequest">+ New Request</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="request" id="panelRequest">
+            <div class="mr-step mr-step-start">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot"></span> Maintenance Request</h2>
+                    <span class="mr-status">OPEN</span>
+                </div>
+
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">1</span>
+                    <strong>START HERE</strong>
+                    <span>— request number, date, and type</span>
+                </div>
+
+                <div class="mr-grid mr-grid-start">
+                    <div>
+                        <label for="txtRequestNo">Request No</label>
+                        <input type="text" id="txtRequestNo" class="mr-control" maxlength="40" placeholder="Request No" autocomplete="off" disabled>
+                    </div>
+                    <div>
+                        <label for="txtRequestDate">Request Date <span class="req">*</span></label>
+                        <div class="mr-date mr-date-fullpick" title="Click to choose request date and time">
+                            <input type="text" id="txtRequestDate" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly aria-label="Request date and time">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtRequestDateNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open request date and time picker">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="ddlRequestType">Request Type <span class="req">*</span></label>
+                        <select id="ddlRequestType" class="mr-control is-placeholder">
+                            <option value="">— Select request type —</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionMachine">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">2</span>
+                    <strong>MACHINE</strong>
+                    <span>— choose the machine for this request</span>
+                </div>
+                <div class="mr-machine-row">
+                    <div class="mr-field-compact">
+                        <label for="ddlMachine">Machine Name <span class="req">*</span></label>
+                        <select id="ddlMachine" class="mr-control is-placeholder">
+                            <option value="">— Select machine —</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mr-unlock" id="mrSectionBreakdown">
+                    <div class="mr-unplanned">
+                        <span class="mr-unplanned-icon" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+                        <div class="mr-unplanned-copy">
+                            <strong>Unplanned · Breakdown</strong>
+                            <p>No schedule linked — enter the problem and checklist manually.</p>
+                        </div>
+                        <span class="mr-pill-break">Breakdown</span>
+                    </div>
+                    <div class="mr-breakdown">
+                        <div class="mr-breakdown-head">
+                            <span class="mr-breakdown-icon" aria-hidden="true"><i class="fa-solid fa-circle-exclamation"></i></span>
+                            BREAKDOWN DETAILS <span>— unplanned stoppage</span>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="ddlFailureCategory">Failure Category <span class="req">*</span></label>
+                                <select id="ddlFailureCategory" class="mr-control is-placeholder">
+                                    <option value="">— Select category —</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="txtBreakdownAt">Breakdown Occurred At <span class="req">*</span></label>
+                                <div class="mr-date mr-date-fullpick" title="Click to choose breakdown date and time">
+                                    <input type="text" id="txtBreakdownAt" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly aria-label="Breakdown occurred date and time">
+                                    <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                                    <input type="datetime-local" id="txtBreakdownAtNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open breakdown calendar">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="ddlLineStopped">Production Line Stopped?</label>
+                                <select id="ddlLineStopped" class="mr-control is-placeholder">
+                                    <option value="">— Select —</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="ddlSeverity">Severity</label>
+                                <select id="ddlSeverity" class="mr-control is-placeholder">
+                                    <option value="">— Select severity —</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mr-grid-2" style="margin-top:14px">
+                            <div>
+                                <label for="txtImmediateAction">Immediate / Temporary Action</label>
+                                <textarea id="txtImmediateAction" class="mr-control" maxlength="1000" placeholder="First response, isolation, safety steps taken before repair..."></textarea>
+                            </div>
+                            <div>
+                                <label for="txtOperationalImpact">Operational Impact</label>
+                                <textarea id="txtOperationalImpact" class="mr-control" maxlength="1000" placeholder="Output loss, downstream effect, safety concern..."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionPlan">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">3</span>
+                    <strong>MAINTENANCE PLAN</strong>
+                    <span>— type and period from the machine schedule</span>
+                </div>
+                <div class="mr-plan-grid">
+                    <div class="mr-field-compact mr-plan-type-field">
+                        <label>Maintenance Type <span class="req">*</span></label>
+                        <div class="mr-type-choice" id="mrPlanTypes"></div>
+                    </div>
+                    <div class="mr-field-compact mr-period-field">
+                        <label for="ddlPeriod">Period / Occurrence <span class="req">*</span></label>
+                        <select id="ddlPeriod" class="mr-control is-placeholder" disabled>
+                            <option value="">— select period —</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-unlock mr-step" id="mrSectionDetails">
+                <div class="mr-match">
+                    <span class="mr-match-icon" aria-hidden="true"><i class="fa-regular fa-calendar-check"></i></span>
+                    <div class="mr-match-copy">
+                        <strong id="mrMatchTitle">Plan matched</strong>
+                        <p id="mrMatchText">Checklist and planned spares for this period.</p>
+                    </div>
+                    <span class="mr-badge">Scheduled</span>
+                </div>
+
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">4</span>
+                    <strong>DETAILS &amp; REPORTING</strong>
+                    <span>— who reported it and what is wrong</span>
+                </div>
+                <div class="mr-grid-4">
+                    <div>
+                        <label for="txtLocation">Location</label>
+                        <input type="text" id="txtLocation" class="mr-control" readonly>
+                    </div>
+                    <div>
+                        <label for="ddlDetailDepartment">Department</label>
+                        <select id="ddlDetailDepartment" class="mr-control is-placeholder">
+                            <option value="">— Select department —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtReportedBy">Reported By <span class="req">*</span></label>
+                        <input type="text" id="txtReportedBy" class="mr-control" maxlength="80" autocomplete="off" readonly>
+                    </div>
+                    <div>
+                        <label for="txtNotedOn">Breakdown / Noted On</label>
+                        <div class="mr-date mr-date-fullpick" title="Click to choose breakdown / noted-on date and time">
+                            <input type="text" id="txtNotedOn" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly aria-label="Breakdown or noted-on date and time">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtNotedOnNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open noted-on calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label>Priority <span class="req">*</span></label>
+                        <div class="mr-priority" id="mrPriority"></div>
+                    </div>
+                    <div>
+                        <label for="ddlMachineStatus">Machine Status</label>
+                        <select id="ddlMachineStatus" class="mr-control is-placeholder">
+                            <option value="">— Select status —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtDowntime">Est. Downtime (hrs)</label>
+                        <input type="number" id="txtDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" maxlength="6" autocomplete="off">
+                    </div>
+                    <div></div>
+                    <div class="mr-field-compact mr-problem-field">
+                        <label for="txtProblem">Problem / Symptom <span class="req">*</span></label>
+                        <textarea id="txtProblem" class="mr-control mr-textarea-resize" maxlength="1000" rows="2" placeholder="Describe the problem or symptom…"></textarea>
+                    </div>
+                    <div class="mr-field-compact mr-checklist-field">
+                        <label for="ddlChecklist">Checklist to perform</label>
+                        <select id="ddlChecklist" class="mr-control is-placeholder">
+                            <option value="">— Select checklist —</option>
+                        </select>
+                        <div class="mr-chips" id="mrChips"></div>
+                        <p class="mr-field-hint">Select the checks to perform for this request.</p>
+                    </div>
+                </div>
+                <div class="mr-planned" id="mrPlannedSpares">
+                    <div class="mr-planned-head">
+                        <div class="mr-kicker">
+                            <strong>PLANNED SPARES</strong>
+                            <span>— expected items from the schedule</span>
+                        </div>
+                    </div>
+                    <div class="mr-spare-wrap mr-planned-spares-wrap">
+                        <table id="tblSpares" class="mr-planned-spares-table fixed-width-table bizsol-col-expand">
+                            <thead>
+                                <tr>
+                                    <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                    <th class="col-code" data-bizsol-col="item-code">Item Code</th>
+                                    <th class="col-name" data-bizsol-col="item-name">Item Name</th>
+                                    <th class="col-qty" data-bizsol-col="qty">Qty</th>
+                                    <th class="col-action" data-bizsol-col="action">Action</th>
+                                    <th class="col-del" data-bizsol-col="__bizsol_action__" aria-label="Remove row"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tblSparesBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mr-planned-footer">
+                        <button type="button" class="mr-add-spare" id="btnAddSpare"><i class="fa-solid fa-plus"></i> Add Item</button>
+                    </div>
+                </div>
+                <div class="mr-step">
+                    <div class="mr-kicker">
+                        <span class="mr-kicker-no">5</span>
+                        <strong>ASSIGNMENT</strong>
+                        <span>— who will do the work, and by when</span>
+                    </div>
+                    <div class="mr-grid-4 mr-assign-grid">
+                        <div>
+                            <label for="ddlAssignTo">Assign To <span class="req">*</span></label>
+                            <select id="ddlAssignTo" class="mr-control is-placeholder">
+                                <option value="">— Select person —</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="txtMaintenanceTeam">Maintenance Team <span class="req">*</span></label>
+                            <input type="text" id="txtMaintenanceTeam" class="mr-control" maxlength="80" autocomplete="off">
+                        </div>
+                        <div class="mr-datetime-col">
+                            <label for="txtTargetOn">Target Completion <span class="req">*</span></label>
+                            <div class="mr-date mr-datetime mr-date-fullpick" title="Click anywhere in the field to pick date and time">
+                                <input type="text" id="txtTargetOn" class="mr-control mr-datetime-text" maxlength="19" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly tabindex="0" title="Click anywhere to open date and time picker">
+                                <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                                <input type="datetime-local" id="txtTargetOnNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Target completion date and time">
+                            </div>
+                        </div>
+                        <div class="mr-assign-downtime">
+                            <label for="txtAssignDowntime">Est. Downtime (hrs)</label>
+                            <input type="number" id="txtAssignDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" maxlength="6" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-actions mr-step">
+                <button type="button" class="mr-btn mr-btn-primary" id="btnRequestBack" title="Return to Upcoming Schedule">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back
+                </button>
+                <button type="button" class="mr-btn mr-btn-primary" id="btnSubmit">Submit Request</button>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closure" id="panelClosure">
+            <div class="mr-card-head">
+                <h2><span class="mr-title-dot" style="background:#16a34a"></span> Maintenance Closure</h2>
+                <span class="mr-badge-green">RECORD ITEMS</span>
+            </div>
+            <p class="mr-section-sub" id="mrClosureContextLine" hidden></p>
+            <div class="mr-closure-ref-hidden" aria-hidden="true">
+                <input type="text" id="txtClosureRequestNo" maxlength="40" autocomplete="off" tabindex="-1">
+                <input type="text" id="txtClosureMachine" readonly tabindex="-1">
+                <input type="text" id="txtClosureProblem" readonly tabindex="-1">
+                <select id="ddlClosureStatus" class="mr-control" tabindex="-1">
+                    <option value="Pending" selected>Pending</option>
+                    <option value="Completed">Completed</option>
+                    <option value="In progress">In progress</option>
+                    <option value="Pending parts">Pending parts</option>
+                    <option value="Not completed">Not completed</option>
+                </select>
+            </div>
+
+            <div class="mr-step" id="mrClosureWork">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">1</span>
+                    <strong>WORK PERFORMED</strong>
+                    <span>— actual timings, cause, and what was done</span>
+                </div>
+                <div class="mr-grid-4">
+                    <div>
+                        <label for="txtActualStart">Actual Start <span class="req">*</span></label>
+                        <div class="mr-date mr-date-fullpick">
+                            <input type="text" id="txtActualStart" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly title="Click anywhere to choose date and time">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtActualStartNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open actual start calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="txtActualEnd">Actual End <span class="req">*</span></label>
+                        <div class="mr-date mr-date-fullpick">
+                            <input type="text" id="txtActualEnd" class="mr-control" maxlength="16" placeholder="dd-mm-yyyy hh:mm" autocomplete="off" readonly title="Click anywhere to choose date and time">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="datetime-local" id="txtActualEndNative" class="mr-date-native" step="60" tabindex="-1" aria-label="Open actual end calendar">
+                        </div>
+                    </div>
+                    <div class="mr-closure-downtime">
+                        <label for="txtClosureDowntime">Downtime (hrs)</label>
+                        <input type="number" id="txtClosureDowntime" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" max="999999" autocomplete="off" disabled
+                               title="Calculated from Actual Start and Actual End">
+                    </div>
+                    <div>
+                        <label for="ddlRootCause">Root Cause</label>
+                        <select id="ddlRootCause" class="mr-control is-placeholder">
+                            <option value="">— Select root cause —</option>
+                            <option value="Coolant pump failure">Coolant pump failure</option>
+                            <option value="Bearing failure">Bearing failure</option>
+                            <option value="Electrical fault">Electrical fault</option>
+                            <option value="Mechanical wear">Mechanical wear</option>
+                            <option value="Operator error">Operator error</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mr-grid-2" style="margin-top:16px">
+                    <div>
+                        <label for="txtActionTaken">Action Taken <span class="req">*</span></label>
+                        <textarea id="txtActionTaken" class="mr-control" maxlength="1000" placeholder="What was repaired or replaced?"></textarea>
+                    </div>
+                    <div>
+                        <label for="txtObservation">Observation / Recommendation</label>
+                        <textarea id="txtObservation" class="mr-control" maxlength="1000" placeholder="What should be watched on the next shifts?"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mr-step" id="mrClosureItems">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">2</span>
+                    <strong>SPARE PARTS &amp; STORE ITEMS CONSUMED</strong>
+                </div>
+                <p class="mr-section-sub">Quantities issued from stock (reduces inventory). Rates are added by Finance.</p>
+                <div class="mr-spare-wrap mr-closure-items-shell">
+                    <table id="tblItems" class="fixed-width-table bizsol-col-expand">
+                        <thead>
+                            <tr>
+                                <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                <th data-bizsol-col="item-code">ITEM CODE</th>
+                                <th data-bizsol-col="item-name">ITEM NAME</th>
+                                <th data-bizsol-col="store">STORE / WAREHOUSE</th>
+                                <th data-bizsol-col="stock">STOCK ON HAND</th>
+                                <th data-bizsol-col="qty-used">QTY USED</th>
+                                <th data-bizsol-col="unit">UNIT</th>
+                                <th class="col-del" data-bizsol-col="__bizsol_action__">DEL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblItemsBody"></tbody>
+                    </table>
+                </div>
+                <button type="button" class="mr-add-store" id="btnAddItem"><i class="fa-solid fa-plus"></i> Add Item from Store</button>
+                <datalist id="mrItemList" hidden aria-hidden="true"></datalist>
+            </div>
+
+            <div class="mr-step" id="mrClosureSentOut">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">3</span>
+                    <strong>ITEMS SENT OUT / REPAIRABLE</strong>
+                </div>
+                <p class="mr-section-sub">Old/faulty parts removed that go OUT of the company (external repair, warranty, scrap). Tracked on a gate pass.</p>
+                <div class="mr-spare-wrap mr-sent-out-shell">
+                    <table id="tblSentOut" class="fixed-width-table bizsol-col-expand">
+                        <thead>
+                            <tr>
+                                <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                <th data-bizsol-col="item-part">ITEM / PART</th>
+                                <th data-bizsol-col="serial-tag">SERIAL / TAG NO</th>
+                                <th data-bizsol-col="disposition">DISPOSITION</th>
+                                <th data-bizsol-col="vendor">SENT TO (VENDOR)</th>
+                                <th data-bizsol-col="gate-pass">GATE PASS / DC NO</th>
+                                <th data-bizsol-col="sent-date">SENT DATE</th>
+                                <th data-bizsol-col="expected-return">EXPECTED RETURN</th>
+                                <th data-bizsol-col="returnable">RETURNABLE</th>
+                                <th class="col-del" data-bizsol-col="__bizsol_action__">DEL</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblSentOutBody"></tbody>
+                    </table>
+                </div>
+                <button type="button" class="mr-add-sent-out" id="btnAddSentOut"><i class="fa-solid fa-plus"></i> Add Item Sent Out</button>
+            </div>
+
+            <div class="mr-step" id="mrClosureSignOff">
+                <div class="mr-kicker">
+                    <span class="mr-kicker-no">4</span>
+                    <strong>CLOSURE SIGN-OFF</strong>
+                    <span>— technician and supervisor</span>
+                </div>
+                <div class="mr-grid">
+                    <div>
+                        <label for="ddlTechnician">Technician <span class="req">*</span></label>
+                        <select id="ddlTechnician" class="mr-control is-placeholder">
+                            <option value="">— Select technician —</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="txtManHours">Man-hours Spent</label>
+                        <input type="number" id="txtManHours" class="mr-control mr-int-hours" inputmode="numeric" min="0" step="1" max="999999" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="ddlSupervisor">Supervisor Verified By <span class="req">*</span></label>
+                        <select id="ddlSupervisor" class="mr-control is-placeholder">
+                            <option value="">— Select supervisor —</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="mr-field-hint">Please save this to cost below</p>
+            </div>
+
+            <div class="mr-actions mr-step">
+                <button type="button" class="mr-btn mr-btn-ghost mr-btn-back" id="btnClosureBackOpen">Back</button>
+                <button type="button" class="mr-btn mr-btn-green" id="btnCloseItems">Close &amp; Record Items</button>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closedClosure" id="panelClosedClosure">
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Closed Requests</span><strong id="mrClosedKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Closed</span><strong id="mrClosedKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Scheduled Closed</span><strong id="mrClosedKpiScheduled">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>This month</span><strong id="mrClosedKpiMonth">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#16a34a"></span> Closed Closure (Items)</h2>
+                    <span class="mr-open-live" style="background:#ecfdf5;color:#15803d;">ARCHIVE</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                    <div class="mr-filters mr-open-filters-bar">
+                        <div>
+                            <label for="ddlClosedType">Type</label>
+                            <select id="ddlClosedType" class="mr-control">
+                                <option value="">All types</option>
+                                <option value="breakdown">Breakdown</option>
+                                <option value="scheduled">Scheduled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlClosedPriority">Priority</label>
+                            <select id="ddlClosedPriority" class="mr-control">
+                                <option value="">All priorities</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlClosedMachine">Machine</label>
+                            <select id="ddlClosedMachine" class="mr-control">
+                                <option value="">All machines</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mr-open-table-split">
+                        <div class="mr-open-table-scroll table-wrapper" id="mrClosedTableScroll">
+                            <table id="tblClosedClosure" class="mr-open-table fixed-width-table bizsol-col-expand">
+                                <caption class="is-hidden">Closed maintenance closures</caption>
+                                <thead>
+                                    <tr>
+                                        <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                        <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                        <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                        <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                        <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                        <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                        <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                        <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                        <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                        <th class="col-open-action" data-bizsol-col="_bizsol_action_">ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tblClosedClosureBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="paginator" id="paginator-tblClosedClosure"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-status-pill is-completed">Completed</b> closure recorded with items</span>
+                    <span><b class="mr-closed-view">ViewCosting</b> and the edit icon (when <b class="mr-status-pill is-completed">Costed</b>) open <b>Costing (Finance)</b> · delete is disabled after costing is posted</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="closedCosting" id="panelClosedCosting">
+            <div class="mr-role">
+                <span class="mr-role-icon" aria-hidden="true"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+                <div>
+                    <strong>Finance</strong>
+                    <span>Requests with <b>cost posted to ledger</b> — review final rates, charges, and costing history.</span>
+                </div>
+            </div>
+            <div class="mr-kpis">
+                <div class="mr-kpi is-open-count"><span>Costed Requests</span><strong id="mrClosedCostKpiTotal">0</strong></div>
+                <div class="mr-kpi is-open-breakdown"><span>Breakdowns Costed</span><strong id="mrClosedCostKpiBreakdown">0</strong></div>
+                <div class="mr-kpi is-open-await"><span>Scheduled Costed</span><strong id="mrClosedCostKpiScheduled">0</strong></div>
+                <div class="mr-kpi is-open-late"><span>This month</span><strong id="mrClosedCostKpiMonth">0</strong></div>
+            </div>
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot" style="background:#0f9f6e"></span> ClosedCosting</h2>
+                    <span class="mr-open-live" style="background:#ecfdf5;color:#15803d;">POSTED</span>
+                </div>
+                <div class="mr-open-grid-shell">
+                    <div class="mr-filters mr-open-filters-bar">
+                        <div>
+                            <label for="ddlClosedCostType">Type</label>
+                            <select id="ddlClosedCostType" class="mr-control">
+                                <option value="">All types</option>
+                                <option value="breakdown">Breakdown</option>
+                                <option value="scheduled">Scheduled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlClosedCostPriority">Priority</label>
+                            <select id="ddlClosedCostPriority" class="mr-control">
+                                <option value="">All priorities</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ddlClosedCostMachine">Machine</label>
+                            <select id="ddlClosedCostMachine" class="mr-control">
+                                <option value="">All machines</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mr-open-table-split">
+                        <div class="mr-open-table-scroll table-wrapper" id="mrClosedCostTableScroll">
+                            <table id="tblClosedCosting" class="mr-open-table fixed-width-table bizsol-col-expand">
+                                <caption class="is-hidden">Closed maintenance costing</caption>
+                                <thead>
+                                    <tr>
+                                        <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
+                                        <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
+                                        <th class="col-open-type" data-bizsol-col="type">TYPE</th>
+                                        <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
+                                        <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
+                                        <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
+                                        <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
+                                        <th class="col-open-status" data-bizsol-col="status">STATUS</th>
+                                        <th class="col-open-target" data-bizsol-col="target">TARGET</th>
+                                        <th class="col-open-action" data-bizsol-col="_bizsol_action_">ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tblClosedCostingBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="paginator" id="paginator-tblClosedCosting"></div>
+                </div>
+                <div class="mr-legend">
+                    <span><b class="mr-status-pill is-completed">Costed</b> cost posted to ledger</span>
+                    <span><b class="mr-closed-view">ViewReport</b> opens the costing report for that request</span>
+                </div>
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnClosedCostBack">Back to Costing (Finance)</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden" data-panel="costing" id="panelCosting">
+            <div class="mr-card">
+                <div class="mr-card-head">
+                    <h2><span class="mr-title-dot"></span> Maintenance Costing</h2>
+                    <span class="mr-badge-await">AWAITING COST</span>
+                </div>
+
+                <div class="mr-cost-cards">
+                    <section class="mr-cost-panel-card" aria-labelledby="mrCostCardRefTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardRefTitle">Reference</h3>
+                                <p class="mr-cost-panel-card__sub">Read-only — carried from closure</p>
+                            </div>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="txtCostRequestNo">Request No</label>
+                                <input type="text" id="txtCostRequestNo" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtCostMachine">Machine</label>
+                                <input type="text" id="txtCostMachine" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtCostClosedBy">Closed By / On</label>
+                                <input type="text" id="txtCostClosedBy" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="ddlCostCentre">Cost Centre</label>
+                                <select id="ddlCostCentre" class="mr-control">
+                                    <option value="Machine Shop (CC-110)" selected>Machine Shop (CC-110)</option>
+                                    <option value="Tool Room (CC-120)">Tool Room (CC-120)</option>
+                                    <option value="Utility (CC-130)">Utility (CC-130)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="mr-cost-panel-card mr-cost-panel-card--parts" aria-labelledby="mrCostCardPartsTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardPartsTitle">Spare parts costing</h3>
+                                <p class="mr-cost-panel-card__sub">Items &amp; qty locked from closure; enter rate</p>
+                            </div>
+                        </div>
+                        <div class="mr-cost-parts-grid">
+                            <div class="mr-cost-parts-scroll table-wrapper" id="mrCostPartsScroll">
+                                <table id="tblCostParts">
+                                    <colgroup>
+                                        <col style="width:46px">
+                                        <col style="width:130px">
+                                        <col>
+                                        <col style="width:100px">
+                                        <col class="col-cost-uom">
+                                        <col style="width:110px">
+                                        <col style="width:120px">
+                                        <col class="col-del">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th class="col-no">Sr no</th>
+                                            <th>ITEM CODE</th>
+                                            <th>ITEM NAME</th>
+                                            <th class="num">QTY USED</th>
+                                            <th class="col-cost-uom">UNIT</th>
+                                            <th class="num">RATE (₹)</th>
+                                            <th class="num">AMOUNT (₹)</th>
+                                            <th class="col-del" aria-label="Remove row"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tblCostBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p class="mr-spare-note">Rate defaults to the item&rsquo;s <b>store valuation</b>; Finance can override per request.</p>
+                    </section>
+
+                    <section class="mr-cost-panel-card" aria-labelledby="mrCostCardLabourTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardLabourTitle">Labour &amp; other charges</h3>
+                                <p class="mr-cost-panel-card__sub">Hours from closure; enter rates and external charges</p>
+                            </div>
+                        </div>
+                        <div class="mr-grid-4">
+                            <div>
+                                <label for="txtCostManHours">Man-hours (from closure)</label>
+                                <input type="text" id="txtCostManHours" class="mr-control" readonly>
+                            </div>
+                            <div>
+                                <label for="txtLabourRate">Labour Rate (/hr)</label>
+                                <input type="text" id="txtLabourRate" class="mr-control" inputmode="decimal" maxlength="10" autocomplete="off">
+                            </div>
+                            <div>
+                                <label for="txtVendorCharge">Vendor / AMC Charge (₹)</label>
+                                <input type="text" id="txtVendorCharge" class="mr-control" inputmode="decimal" maxlength="12" autocomplete="off">
+                            </div>
+                            <div>
+                                <label for="txtMiscCharge">Other / Misc (₹)</label>
+                                <input type="text" id="txtMiscCharge" class="mr-control" inputmode="decimal" maxlength="12" autocomplete="off">
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="mr-cost-panel-card mr-cost-panel-card--signoff" aria-labelledby="mrCostCardSignoffTitle">
+                        <div class="mr-cost-panel-card__head">
+                            <span class="mr-cost-panel-card__dot" aria-hidden="true"></span>
+                            <div>
+                                <h3 class="mr-cost-panel-card__title" id="mrCostCardSignoffTitle">Finance sign-off</h3>
+                                <p class="mr-cost-panel-card__sub">GL account, approver, and cost summary</p>
+                            </div>
+                        </div>
+                        <div class="mr-cost-sign">
+                            <div>
+                                <div class="mr-grid-2">
+                                    @* <div>
+                                        <label for="ddlGlAccount">GL / Expense Account</label>
+                                        <select id="ddlGlAccount" class="mr-control">
+                                            <option value="">— Select GL / expense account —</option>
+                                        </select>
+                                    </div> *@
+                                    <div>
+                                        <label for="ddlApprovedBy">Approved By <span class="req">*</span></label>
+                                        <select id="ddlApprovedBy" class="mr-control is-placeholder">
+                                            <option value="">— Select approver —</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <p class="mr-close-note" style="text-align:left">On post, cost posts to the machine's maintenance cost ledger and the request moves to Closed – Costed. Stock was already reduced at closure; this step values it.</p>
+                            </div>
+                            <aside class="mr-cost-box" aria-label="Cost summary">
+                                <div class="mr-cost-line"><span>Spare Parts</span><strong id="mrSumParts">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Labour</span><strong id="mrSumLabour">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Vendor / AMC</span><strong id="mrSumVendor">₹ 0.00</strong></div>
+                                <div class="mr-cost-line"><span>Other</span><strong id="mrSumOther">₹ 0.00</strong></div>
+                                <div class="mr-cost-total"><span>Total Maintenance Cost</span><strong id="mrSumTotal">₹ 0.00</strong></div>
+                            </aside>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="mr-actions">
+                    <button type="button" class="mr-btn mr-btn-teal" id="btnPostCost">Save</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="mr-panel is-hidden mr-report-panel" data-panel="report" id="panelReport">
+            <div class="mr-report-kpis" id="mrReportKpis">
+                <div class="mr-report-kpi is-req">
+                    <span>Requests (This Month)</span>
+                    <strong id="mrKpiReportRequests">0</strong>
+                    <em id="mrKpiReportOpenSub">— 0 open</em>
+                </div>
+                <div class="mr-report-kpi is-closed">
+                    <span>Closed</span>
+                    <strong id="mrKpiReportClosed">0</strong>
+                    <em id="mrKpiReportClosedPct">0%</em>
+                </div>
+                <div class="mr-report-kpi is-cost">
+                    <span>Total Maint. Cost</span>
+                    <strong id="mrKpiReportTotalCost">₹ 0</strong>
+                </div>
+                <div class="mr-report-kpi is-down">
+                    <span>Avg Downtime</span>
+                    <strong id="mrKpiReportAvgDown">0 hrs</strong>
+                </div>
+            </div>
+            <div class="mr-report-card" id="mrReportPrintArea">
+                <div class="mr-report-card-head">
+                    <h2>Cost &amp; Stock Consumption Report</h2>
+                    <span class="mr-report-period" id="mrReportPeriodLabel">—</span>
+                </div>
+                <div class="mr-report-filters">
+                    <div>
+                        <label for="txtReportFrom">From</label>
+                        <div class="mr-date">
+                            <input type="text" id="txtReportFrom" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="date" id="txtReportFromNative" class="mr-date-native" tabindex="-1" aria-label="Open from calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="txtReportTo">To</label>
+                        <div class="mr-date">
+                            <input type="text" id="txtReportTo" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
+                            <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
+                            <input type="date" id="txtReportToNative" class="mr-date-native" tabindex="-1" aria-label="Open to calendar">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="ddlReportMachine">Machine</label>
+                        <select id="ddlReportMachine" class="mr-control">
+                            <option value="">All Machines</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ddlReportGroupBy">Group By</label>
+                        <select id="ddlReportGroupBy" class="mr-control">
+                            <option value="Machine" selected>Machine</option>
+                            <option value="Priority">Priority</option>
+                            <option value="StoreItem">Store Item</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="mr-report-show-row">
+                    <button type="button" id="btnShowReport">Show Report</button>
+                    <span id="mrReportCount" aria-hidden="true">0 rows</span>
+                </p>
+                <div class="mr-report-table-wrap" id="mrReportTableWrap">
+                    <table id="tblReport" class="mr-report-table fixed-width-table bizsol-col-expand">
+                        <thead>
+                            <tr>
+                                <th class="col-report-req" data-bizsol-col="request">REQUEST</th>
+                                <th class="col-report-machine" data-bizsol-col="machine">MACHINE</th>
+                                <th class="col-report-type" data-bizsol-col="type">TYPE</th>
+                                <th class="col-report-priority" data-bizsol-col="priority">PRIORITY</th>
+                                <th class="col-report-status" data-bizsol-col="status">STATUS</th>
+                                <th class="col-report-parts num" data-bizsol-col="parts">PARTS ₹</th>
+                                <th class="col-report-labour num" data-bizsol-col="labour">LABOUR ₹</th>
+                                <th class="col-report-other num" data-bizsol-col="other">OTHER ₹</th>
+                                <th class="col-report-total num" data-bizsol-col="total">TOTAL ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblReportBody"></tbody>
+                    </table>
+                </div>
+                <p class="mr-empty" id="mrReportEmpty" hidden>No requests in this date range. Adjust filters and try again.</p>
+                <p class="mr-report-footnote">* “Awaiting cost” = technician closed the request; Finance has not posted costing yet. Group by Priority to see where critical spend is concentrated, or by Store Item to see which spares consumed the most stock &amp; value.</p>
+                <div class="mr-report-actions">
+                    <button type="button" class="mr-btn mr-btn-ghost" id="btnReportExportCsv">Export CSV</button>
+                    <button type="button" class="mr-btn mr-btn-primary" id="btnReportPrint">Print / PDF</button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-202"></script>

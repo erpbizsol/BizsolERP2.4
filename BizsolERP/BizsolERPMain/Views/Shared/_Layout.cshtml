@@ -5,6 +5,18 @@
     <meta charset="utf-8" />
     <title>BizSol ERP2.4</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        (function () {
+            var ua = navigator.userAgent || '';
+            var iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (iOS) {
+                document.documentElement.classList.add('ios-device');
+                /* Stops iOS auto-zoom on focus of inputs < 16px; pinch zoom still works on iOS 10+. */
+                var vp = document.querySelector('meta[name="viewport"]');
+                if (vp) vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0');
+            }
+        })();
+    </script>
     <meta content="Premium Multipurpose Admin & Dashboard Template" name="description" />
     <meta content="Themesbrand" name="author" />
     <!--toastr-->
@@ -28,6 +40,7 @@
     <script src="~/assets/js/jquery-3.6.0.min.js"></script>
     <script src="~/_content/Bizsol.WebERP.UI.Shared/js/ConfirmDialog.js"></script>
     <script src="~/_content/Bizsol.WebERP.UI.Shared/js/FileViewer.js"></script>
+    <script src="~/_content/Bizsol.WebERP.UI.Shared/js/DraggableModal.js"></script>
     <style>
         :root {
             /* BizSol Brand Colors - Deep Indigo & Cyan Modern Theme */
@@ -84,6 +97,8 @@
             /* Content pane — fixed like sidebar; top pad aligns with FAVOURITES row */
             --erp-header-height: 55px;
             --erp-footer-height: 34px;
+            --erp-mobile-nav-height: 0px;
+            --erp-content-area-height: calc(100dvh - var(--erp-header-height) - var(--erp-footer-height) - var(--erp-mobile-nav-height) - var(--erp-content-top-offset) - 8px);
             --erp-content-top-offset: calc(4px + 0.35rem + 0.05rem);
             --erp-content-pad-x: 0.5rem;
             /* Professional Shadow Effects */
@@ -1017,6 +1032,21 @@
             box-shadow: var(--shadow-primary);
         }
 
+        #erpUserProfileImageModal .modal-body {
+            padding: 0.75rem;
+            background: #f8f9fc;
+        }
+
+        #erpUserProfileImageModalImg {
+            max-width: 100%;
+            max-height: min(70vh, 480px);
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+        }
+
         .app-logo {
             display: flex;
             align-items: center;
@@ -1057,6 +1087,7 @@
             border-radius: 50%;
             border: none;
             background: transparent;
+            cursor: pointer;
         }
 
         .header-icon-btn {
@@ -1081,6 +1112,42 @@
                 border-color: transparent;
             }
 
+        /* Side menu button — same strong purple treatment as the Beyora button */
+        #vertical-menu-btn.header-icon-btn {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+            color: #fff;
+            border: none;
+            box-shadow: 0 8px 18px rgba(67, 56, 202, 0.5), 0 0 0 3px #fff, 0 0 0 5px rgba(79, 70, 229, 0.3);
+            font-size: 1.15rem;
+        }
+
+        #vertical-menu-btn.header-icon-btn i {
+            position: relative;
+            z-index: 1;
+        }
+
+        #vertical-menu-btn.header-icon-btn::before {
+            content: '';
+            position: absolute;
+            inset: -5px;
+            border-radius: 18px;
+            border: 2px solid rgba(79, 70, 229, 0.75);
+            animation: beyoraPulse 2.2s ease-out infinite;
+            pointer-events: none;
+        }
+
+        #vertical-menu-btn.header-icon-btn:hover {
+            background: linear-gradient(135deg, #3730a3 0%, #5b21b6 55%, #1d4ed8 100%);
+            color: #fff;
+            border-color: transparent;
+            box-shadow: 0 10px 22px rgba(67, 56, 202, 0.6), 0 0 0 3px #fff;
+        }
+
+        /* Above .modal (100013), nested backdrops, and Select2 (100060) so the spinner
+           covers notification/approval dialogs instead of sitting behind them. */
         .loader-overlay {
             position: fixed;
             top: 0;
@@ -1091,7 +1158,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            z-index: 9999;
+            z-index: 100100 !important;
             visibility: hidden;
         }
 
@@ -1135,6 +1202,236 @@
             margin-left: var(--sidebar-width-collapsed);
         }
 
+        /* Beyora assistant — floating on every page, docks into the copyright line when minimized */
+        .beyora-fab {
+            position: fixed;
+            right: 18px;
+            bottom: calc(var(--erp-footer-height) + 16px);
+            z-index: 1040;
+            height: 58px;
+            padding: 5px 16px 5px 5px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+            box-shadow: 0 10px 28px rgba(67, 56, 202, 0.55), 0 0 0 3px #fff, 0 0 0 6px rgba(79, 70, 229, 0.35);
+            border: none;
+            display: flex;
+            align-items: center;
+            animation: beyoraFloat 3.2s ease-in-out infinite;
+        }
+
+        .beyora-fab::before {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border-radius: 999px;
+            border: 3px solid rgba(79, 70, 229, 0.7);
+            animation: beyoraPulse 2.2s ease-out infinite;
+            pointer-events: none;
+        }
+
+        .beyora-fab:hover,
+        .beyora-fab:focus-within {
+            animation-play-state: paused;
+        }
+
+        @@keyframes beyoraFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-7px); }
+        }
+
+        @@keyframes beyoraPulse {
+            0% { transform: scale(0.92); opacity: 0.7; }
+            100% { transform: scale(1.4); opacity: 0; }
+        }
+
+        .beyora-tip {
+            position: absolute;
+            right: calc(100% + 14px);
+            top: 50%;
+            transform: translateY(-50%) translateX(8px);
+            background: #312e81;
+            color: #fff;
+            font-size: 12.5px;
+            font-weight: 600;
+            line-height: 1.35;
+            letter-spacing: 0.1px;
+            white-space: nowrap;
+            padding: 8px 12px;
+            border-radius: 10px;
+            box-shadow: 0 8px 22px rgba(49, 46, 129, 0.32);
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.28s ease, transform 0.28s ease, visibility 0.28s ease;
+            z-index: 2;
+        }
+
+        .beyora-tip::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            right: -6px;
+            transform: translateY(-50%);
+            border-width: 6px 0 6px 6px;
+            border-style: solid;
+            border-color: transparent transparent transparent #312e81;
+        }
+
+        .beyora-fab:hover .beyora-tip,
+        .beyora-fab:focus-within .beyora-tip,
+        .beyora-fab.beyora-tip-show .beyora-tip {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        body.beyora-minimized .beyora-fab {
+            display: none;
+        }
+
+        .beyora-fab-link {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            height: 100%;
+            text-decoration: none;
+            color: #fff;
+        }
+
+        .beyora-fab-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: inset 0 0 0 1px rgba(67, 56, 202, 0.15);
+        }
+
+        .beyora-fab-link img {
+            width: 27px;
+            height: 34px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .beyora-fab-label {
+            color: #fff;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            line-height: 1.1;
+            white-space: nowrap;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .beyora-fab-min {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            z-index: 2;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            background: #4f46e5;
+            color: #fff;
+            padding: 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+            font-size: 10px;
+            line-height: 1;
+        }
+
+        .beyora-fab-min:hover,
+        .beyora-dock-expand:hover {
+            background: #3730a3;
+            color: #fff;
+        }
+
+        .modern-footer .desktop-footer > div.beyora-copyright-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.35rem;
+            overflow: visible;
+        }
+
+        .beyora-dock {
+            display: none;
+            align-items: center;
+            gap: 1px;
+            flex-shrink: 0;
+            vertical-align: middle;
+        }
+
+        body.beyora-minimized .beyora-dock {
+            display: inline-flex;
+        }
+
+        .beyora-dock-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            border: 1px solid rgba(99, 102, 241, 0.5);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.15);
+            overflow: hidden;
+            text-decoration: none;
+            flex-shrink: 0;
+        }
+
+        .beyora-dock-link img {
+            width: 10px;
+            height: 14px;
+            object-fit: contain;
+            pointer-events: none;
+        }
+
+        .beyora-dock-expand {
+            width: 16px;
+            height: 16px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: #4f46e5;
+            padding: 0;
+            cursor: pointer;
+            font-size: 9px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        @@media (max-width: 768px) {
+            .beyora-tip {
+                white-space: normal;
+                width: 168px;
+                font-size: 11.5px;
+                right: calc(100% + 10px);
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .beyora-fab,
+            .beyora-fab::before,
+            #vertical-menu-btn.header-icon-btn::before {
+                animation: none;
+            }
+        }
+
         /* Fixed content pane — same top as sidebar; scroll inside pane only (no body scroll) */
         #modern-content.modern-content {
             position: fixed !important;
@@ -1175,17 +1472,78 @@
             padding-top: 0 !important;
         }
 
-        /* Bootstrap modals — must sit above header (1000), sidebar (999), footer (1001) */
+        /* Page overlays (portaled to body) — above sidebar (999), header (1030), filters */
+        .im-backdrop,
+        .vm-backdrop,
+        .bs-backdrop,
+        .ee-backdrop {
+            z-index: 100010 !important;
+        }
+
+        .im-backdrop--nested,
+        .vm-backdrop--nested {
+            z-index: 100011 !important;
+        }
+
         .modal-backdrop {
-            z-index: 1054 !important;
+            z-index: 100012 !important;
         }
 
         .modal {
-            z-index: 1055 !important;
+            z-index: 100013 !important;
+        }
+
+        body.bizsol-modal-dragging .im-backdrop.show,
+        body.bizsol-modal-dragging .vm-backdrop.show,
+        body.bizsol-modal-dragging .bs-backdrop.show,
+        body.bizsol-modal-dragging .ee-backdrop.show,
+        body.bizsol-modal-dragging .modal.show {
+            z-index: 100030 !important;
         }
 
         body.modal-open #modern-content.modern-content {
             overflow: hidden !important;
+        }
+
+        /* Master/list pages (*-page-wrapper): fill content pane — paginator stays visible at any resolution */
+        body:has([class$="-page-wrapper"]) #modern-content.modern-content {
+            overflow: hidden !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+
+        body:has([class$="-page-wrapper"]) #modern-content.modern-content > main {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        body:has([class$="-page-wrapper"]) [class$="-page-wrapper"] {
+            flex: 1 1 auto;
+            min-height: 0;
+            height: auto !important;
+            max-height: 100% !important;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        body:has([class$="-page-wrapper"]) [class$="-page-wrapper"] [class$="-card"] {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        body:has([class$="-page-wrapper"]) [class$="-page-wrapper"] [class$="-card-body"] {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
         }
 
         .welcome-card {
@@ -1439,9 +1797,13 @@
             }
 
             .modern-header #vertical-menu-btn {
-                width: 36px;
-                height: 36px;
+                width: 40px;
+                height: 40px;
                 margin-right: 0.45rem !important;
+                border-radius: 12px;
+                background: linear-gradient(135deg, #4338ca 0%, #6d28d9 55%, #2563eb 100%);
+                color: #fff;
+                box-shadow: 0 6px 14px rgba(67, 56, 202, 0.5), 0 0 0 2px #fff, 0 0 0 4px rgba(79, 70, 229, 0.3);
             }
 
             .app-logo {
@@ -1553,12 +1915,16 @@
                     display: block;
                 }
 
+            :root {
+                --erp-mobile-nav-height: 30px;
+            }
+
             #modern-content.modern-content,
             .modern-sidebar.collapsed ~ #modern-content.modern-content,
             body:has(.modern-sidebar.collapsed) #modern-content.modern-content {
                 left: 0 !important;
                 right: 0 !important;
-                bottom: calc(var(--erp-footer-height) + 30px) !important;
+                bottom: calc(var(--erp-footer-height) + var(--erp-mobile-nav-height)) !important;
                 padding: var(--erp-content-top-offset) 0.375rem 8px !important;
             }
 
@@ -1613,6 +1979,44 @@
 
             .modern-footer a {
                 white-space: normal;
+            }
+
+            .beyora-fab {
+                height: 50px;
+                right: 10px;
+                bottom: 112px;
+                padding: 4px 12px 4px 4px;
+            }
+
+            .beyora-fab-icon {
+                width: 40px;
+                height: 40px;
+            }
+
+            .beyora-fab-link img {
+                width: 21px;
+                height: 28px;
+            }
+
+            .beyora-fab-label {
+                font-size: 13px;
+            }
+
+            .beyora-fab-min {
+                width: 20px;
+                height: 20px;
+                top: -4px;
+                right: -4px;
+            }
+
+            .beyora-dock-link {
+                width: 18px;
+                height: 18px;
+            }
+
+            .beyora-dock-link img {
+                width: 12px;
+                height: 12px;
             }
 
             .app-logo span {
@@ -1674,6 +2078,11 @@
                 bottom: calc(var(--erp-footer-height) + 28px) !important;
             }
 
+            .beyora-fab {
+                right: 8px;
+                bottom: 104px;
+            }
+
             .mobile-nav-item i {
                 font-size: 1.3rem;
             }
@@ -1732,10 +2141,162 @@
             width: 100% !important;
         }
 
+        /* Match Select2 to the standard text inputs on every page */
+        .select2-container .select2-selection--single {
+            display: flex !important;
+            align-items: center !important;
+            position: relative !important;
+        }
+
+        .select2-container--default .select2-selection--single {
+            height: 30px !important;
+            min-height: 30px !important;
+            border: 1px solid #5b21b6 !important;
+            border-radius: 8px !important;
+            box-shadow: none;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex !important;
+            align-items: center !important;
+            height: 100% !important;
+            line-height: normal !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            padding-left: 0.5rem !important;
+            padding-right: 28px !important;
+            color: #1e1b4b !important;
+            font-size: 0.82rem !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__clear {
+            float: none !important;
+            height: auto !important;
+            line-height: 1 !important;
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+            margin-right: 6px !important;
+            padding-right: 0 !important;
+            flex-shrink: 0;
+            align-self: center;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__placeholder {
+            line-height: normal !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100% !important;
+            top: 0 !important;
+            bottom: auto !important;
+            right: 8px !important;
+            width: 20px !important;
+            transform: none !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow b {
+            position: static !important;
+            top: auto !important;
+            left: auto !important;
+            margin: 0 !important;
+            border-color: #667eea transparent transparent transparent !important;
+            border-style: solid !important;
+            border-width: 5px 4px 0 4px !important;
+        }
+
+        .select2-container--default.select2-container--focus .select2-selection--single,
+        .select2-container--default.select2-container--open .select2-selection--single {
+            border-color: #667eea !important;
+            background-color: #fff !important;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15) !important;
+        }
+
+        .select2-container--default.select2-container--disabled .select2-selection--single {
+            background-color: #e2e2e3 !important;
+            cursor: default;
+        }
+
+        .select2-container--default .select2-selection--multiple {
+            min-height: 34px !important;
+            border: 1.5px solid #ddd6fe !important;
+            border-radius: 8px !important;
+            background-color: #f5f3ff !important;
+        }
+
         .select2-container--open .select2-dropdown {
-            z-index: 99999 !important;
+            z-index: 100060 !important;
             max-width: 100vw !important;
             box-sizing: border-box;
+        }
+
+        /*
+         * Select2 attachBody portals a span onto document.body.
+         * .modal is z-index 100013, so the portal must be higher or the list hides behind the dialog.
+         */
+        body > span.select2-container--open:not(.select2),
+        body > .select2-container--open:not(.select2),
+        body.modal-open > span:has(> .select2-dropdown) {
+            z-index: 100060 !important;
+        }
+
+        /*
+         * Opening a list must not scroll the dialog. The search box focus
+         * otherwise pushes the card up and leaves an empty gap under it.
+         */
+        .im-backdrop.s2-scroll-lock,
+        .vm-backdrop.s2-scroll-lock,
+        .pm-modal.s2-scroll-lock,
+        .modal.s2-scroll-lock,
+        .im-backdrop:has(.select2-container--open),
+        .vm-backdrop:has(.select2-container--open),
+        .pm-modal:has(.select2-container--open) {
+            overflow: hidden !important;
+        }
+
+        .im-modal-body.s2-scroll-lock,
+        .vm-modal-body.s2-scroll-lock,
+        .modal-body.s2-scroll-lock,
+        .modal-dialog.s2-scroll-lock {
+            overflow: hidden !important;
+        }
+
+        /* Inside a dialog, keep a normal list under the field — not the phone bottom sheet. */
+        .select2-container--open.s2-in-dialog:not(.select2) {
+            position: fixed !important;
+            z-index: 100060 !important;
+            margin: 0 !important;
+            transform: none !important;
+        }
+
+        .select2-container--open.s2-in-dialog:not(.select2) .select2-dropdown {
+            border-radius: 10px !important;
+            overflow: hidden !important;
+            max-height: min(280px, 46vh) !important;
+        }
+
+        .select2-container--open.s2-in-dialog:not(.select2) .select2-results__options {
+            max-height: min(220px, 40vh) !important;
+        }
+
+        /*
+         * Modals, scrollable dialogs, and filter cards use overflow:hidden, which clips
+         * a Select2 list that is still inside the dialog. While a list is open, let it paint outside.
+         */
+        .modal:has(.select2-container--open),
+        .modal:has(.select2-container--open) .modal-dialog,
+        .modal:has(.select2-container--open) .modal-content,
+        .modal:has(.select2-container--open) .modal-body,
+        .modal:has(.select2-container--open) .card,
+        .modal:has(.select2-container--open) .card-body,
+        .modal:has(.select2-container--open) .table-responsive,
+        .modal:has(.select2-container--open) .table-wrapper,
+        .modal:has(.select2-container--open) div[id^="tbl"] {
+            overflow: visible !important;
         }
 
         /*
@@ -1774,14 +2335,14 @@
                 position: fixed;
                 inset: 0;
                 background: rgba(15, 23, 42, 0.48);
-                z-index: 99998;
+                z-index: 100040;
                 animation: backdropFadeIn 0.2s ease;
                 -webkit-tap-highlight-color: transparent;
                 touch-action: auto;
             }
 
             /* Dropdown portal pinned to the bottom (beats Select2 inline top/left) */
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) {
                 position: fixed !important;
                 display: block !important;
                 left: 0 !important;
@@ -1791,16 +2352,16 @@
                 width: 100% !important;
                 max-width: 100vw !important;
                 height: auto !important;
-                z-index: 100000 !important;
+                z-index: 100060 !important;
                 margin: 0 !important;
                 overflow: visible !important;
                 animation: s2SheetIn 0.28s cubic-bezier(0.32, 0.72, 0, 1);
                 transition: bottom 0.2s ease;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-dropdown,
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-dropdown--below,
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-dropdown--above {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-dropdown,
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-dropdown--below,
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-dropdown--above {
                 position: relative !important;
                 top: auto !important;
                 left: auto !important;
@@ -1817,12 +2378,12 @@
                 border-top: 3px solid var(--accent-primary) !important;
                 box-shadow: 0 -12px 40px rgba(15, 23, 42, 0.28) !important;
                 background: #fff !important;
-                z-index: 100000 !important;
+                z-index: 100060 !important;
                 overflow: hidden !important;
                 padding-bottom: env(safe-area-inset-bottom, 8px);
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-dropdown::before {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-dropdown::before {
                 content: '';
                 display: block;
                 width: 36px;
@@ -1833,15 +2394,15 @@
                 flex-shrink: 0;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-search--dropdown,
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-search--hide {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-search--dropdown,
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-search--hide {
                 display: block !important;
                 order: 0;
                 flex-shrink: 0;
                 padding: 8px 12px 10px !important;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-search--dropdown .select2-search__field {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-search--dropdown .select2-search__field {
                 display: block !important;
                 width: 100% !important;
                 height: 42px !important;
@@ -1856,20 +2417,20 @@
                 box-shadow: none !important;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-search--dropdown .select2-search__field:focus {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-search--dropdown .select2-search__field:focus {
                 border-color: var(--accent-primary) !important;
                 background: #fff !important;
                 box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.18) !important;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-results {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-results {
                 order: 1;
                 flex: 0 1 auto;
                 min-height: 0;
                 overflow: hidden;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-results__options {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-results__options {
                 max-height: min(48vh, 380px) !important;
                 overflow-y: auto !important;
                 overflow-x: hidden !important;
@@ -1878,7 +2439,7 @@
                 touch-action: pan-y;
             }
 
-            .select2-container--open:not(.select2):not(.plan-s2-sheet) .select2-results__option {
+            .select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog) .select2-results__option {
                 padding: 12px 16px !important;
                 min-height: 44px;
                 line-height: 1.35;
@@ -1889,6 +2450,22 @@
                 background-color: var(--accent-primary) !important;
                 color: #fff !important;
             }
+        }
+
+        /*
+         * iOS (including iPad widths above 991px) zooms the page on focus when a
+         * typable control is under 16px. Page styles often shrink grid inputs after
+         * this sheet, so the same rule is repeated after the page body.
+         */
+        html.ios-device input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="range"]):not([type="file"]):not([type="color"]),
+        html.ios-device select,
+        html.ios-device textarea,
+        html.ios-device .form-control,
+        html.ios-device .form-control-sm,
+        html.ios-device .select2-search__field,
+        html.ios-device .select2-container .select2-selection__rendered,
+        html.ios-device [contenteditable="true"] {
+            font-size: 16px !important;
         }
 
         @@keyframes backdropFadeIn {
@@ -1910,7 +2487,9 @@
         body.erp-embedded .modern-sidebar,
         body.erp-embedded footer.modern-footer,
         body.erp-embedded .mobile-bottom-nav,
-        body.erp-embedded #sidebar-overlay {
+        body.erp-embedded #sidebar-overlay,
+        body.erp-embedded .beyora-fab,
+        body.erp-embedded .beyora-dock {
             display: none !important;
         }
 
@@ -2488,8 +3067,8 @@
         <header class="modern-header">
             <div class="d-flex justify-content-between align-items-center">
                 <div class="d-flex align-items-center">
-                    <button type="button" class="header-icon-btn me-3" id="vertical-menu-btn">
-                        <i class="fa fa-bars"></i>
+                    <button type="button" class="header-icon-btn me-3" id="vertical-menu-btn" aria-label="Open side menu" title="Menu">
+                        <i class="fa fa-bars" aria-hidden="true"></i>
                     </button>
                     <a id="appLogoBtn" href="#" title="Home" aria-label="Home" style="text-decoration:none;color:inherit;">
                         <div class="app-logo">
@@ -2516,7 +3095,7 @@
                     </div>
 
                     <div class="dropdown">
-                        <button type="button" class="header-icon-btn header-profile-btn" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false" aria-label="Account menu">
+                        <button type="button" class="header-icon-btn header-profile-btn" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false" aria-label="Account menu" title="Double-click to view profile photo">
                             <img class="profile-avatar" id="ERPUserProfileImage" src="~/assets/images/users/user.jpg" alt="User">
                         </button>
                         <div class="dropdown-menu dropdown-menu-end profile-dropdown">
@@ -2554,6 +3133,143 @@
             </main>
         </div>
 
+        <style>
+            /* Single-line fields share one 30px height; table grid cells keep their compact size. */
+            input:is(:not([type]), [type="text"], [type="number"], [type="email"], [type="tel"], [type="password"], [type="search"], [type="url"], [type="date"], [type="datetime-local"], [type="time"], [type="month"], [type="week"]):not(table *):not(.select2-search__field),
+            select:not([multiple]):not([size]):not(table *) {
+                box-sizing: border-box !important;
+                height: 30px !important;
+                min-height: 30px !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+            }
+
+            .select2-container--default .select2-selection--single {
+                box-sizing: border-box !important;
+                height: 30px !important;
+                min-height: 30px !important;
+            }
+
+            input[type="file"]:not(table *) {
+                box-sizing: border-box !important;
+                height: 30px !important;
+                min-height: 30px !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+                line-height: 28px !important;
+                overflow: hidden;
+            }
+
+            input[type="file"]:not(table *)::file-selector-button {
+                height: 100%;
+                margin-top: 0;
+                margin-bottom: 0;
+                padding-top: 0;
+                padding-bottom: 0;
+            }
+
+            input[type="file"]:not(table *)::-webkit-file-upload-button {
+                height: 100%;
+                margin-top: 0;
+                margin-bottom: 0;
+                padding-top: 0;
+                padding-bottom: 0;
+            }
+
+            .input-group:not(table *) > .input-group-text {
+                height: auto !important;
+            }
+
+            .input-group:not(table *):has(> .input-group-text):has(> .form-control-sm) {
+                margin-bottom: 8px;
+            }
+
+            .input-group:not(table *):has(> .input-group-text) > .form-control-sm {
+                margin-bottom: 0 !important;
+            }
+
+            /* Wins over page <style> blocks that shrink typable column inputs below 16px. */
+            html.ios-device input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"]):not([type="range"]):not([type="file"]):not([type="color"]),
+            html.ios-device select,
+            html.ios-device textarea,
+            html.ios-device .form-control,
+            html.ios-device .form-control-sm,
+            html.ios-device .select2-search__field,
+            html.ios-device .select2-container .select2-selection__rendered,
+            html.ios-device [contenteditable="true"] {
+                font-size: 16px !important;
+            }
+        </style>
+        <script>
+            (function () {
+                if (!document.documentElement.classList.contains('ios-device')) return;
+
+                var skipType = /^(checkbox|radio|button|submit|reset|file|hidden|image|range|color)$/i;
+
+                function isTypable(el) {
+                    if (!el || el.nodeType !== 1) return false;
+                    var tag = el.tagName;
+                    if (tag === 'SELECT' || tag === 'TEXTAREA') return true;
+                    if (tag === 'INPUT') return !skipType.test(el.getAttribute('type') || 'text');
+                    return el.isContentEditable === true;
+                }
+
+                function lockFont(el) {
+                    if (!isTypable(el)) return;
+                    el.style.setProperty('font-size', '16px', 'important');
+                }
+
+                function scan(root) {
+                    if (!root || root.nodeType !== 1) return;
+                    lockFont(root);
+                    var nodes = root.querySelectorAll('input, select, textarea, [contenteditable="true"]');
+                    for (var i = 0; i < nodes.length; i++) lockFont(nodes[i]);
+                }
+
+                scan(document.body);
+
+                document.addEventListener('touchstart', function (e) {
+                    var el = e.target && e.target.closest ? e.target.closest('input, select, textarea, [contenteditable="true"]') : null;
+                    if (el) lockFont(el);
+                }, true);
+
+                document.addEventListener('focusin', function (e) {
+                    lockFont(e.target);
+                }, true);
+
+                if (window.MutationObserver) {
+                    new MutationObserver(function (mutations) {
+                        for (var i = 0; i < mutations.length; i++) {
+                            var added = mutations[i].addedNodes;
+                            for (var j = 0; j < added.length; j++) scan(added[j]);
+                        }
+                    }).observe(document.body, { childList: true, subtree: true });
+                }
+            })();
+        </script>
+
+        <form id="beyoraPostForm" method="post" action="https://beyora.bizsol.in/login/Login" target="_blank" style="display:none;">
+            <input type="hidden" name="Code" id="beyoraCode" value="" />
+            <input type="hidden" name="UserID" id="beyoraUserID" value="" />
+            <input type="hidden" name="UserName" id="beyoraUserName" value="" />
+            <input type="hidden" name="Password" id="beyoraPasswordField" value="" />
+            <input type="hidden" name="DateTime" id="beyoraDateTime" value="" />
+            <input type="hidden" name="MainDB_Name" id="beyoraMainDBName" value="" />
+        </form>
+
+        <div id="beyoraFab" class="beyora-fab">
+            <span class="beyora-tip" role="tooltip">Open Beyora AI+ Beyond ERP.</span>
+            <a class="beyora-fab-link" href="https://beyora.bizsol.in/login" target="_blank" rel="noopener noreferrer" aria-label="Open Beyora AI+ Beyond ERP.">
+                <span class="beyora-fab-icon">
+                    <img src="https://wehttps://192.168.1.26:8798/Beyorab.bizsol.in/Beyora/icon.svg" alt="" width="34" height="34">
+                </span>
+                <span class="beyora-fab-label">Beyora</span>
+            </a>
+            <button type="button" class="beyora-fab-min" aria-label="Minimize Beyora" title="Minimize">
+                <i class="fas fa-minus" aria-hidden="true"></i>
+            </button>
+        </div>
+
         <!-- Modern Footer -->
         <footer class="modern-footer">
             <div class="d-flex justify-content-between align-items-center flex-wrap desktop-footer" style="gap: 0.5rem;">
@@ -2561,8 +3277,18 @@
                     <span class="fw-bold text-truncate" id="ERPUserName" style="color: var(--accent-primary);">Connecting..</span>
                     <span class="text-muted ms-2 text-truncate" id="ERPCompanyCode">(ERP2.4 DEV)</span>
                 </div>
-                <div class="text-truncate">
-                    <span class="text-muted" style="font-size: 0.875rem;">Copyright © 2025 <a href="https://bizsol.in" target="_blank" style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-decoration: none; font-weight: 600;">BizSol Technologies Pvt. Ltd.</a> All rights reserved.</span>
+                <div class="beyora-copyright-wrap">
+                    <span class="beyora-dock" hidden>
+                        <a class="beyora-dock-link" href="https://beyora.bizsol.in/login" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                            <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="14" height="14">
+                        </a>
+                        <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
+                            <i class="fas fa-chevron-up" aria-hidden="true"></i>
+                        </button>
+                    </span>
+                    <div class="text-truncate">
+                        <span class="text-muted" style="font-size: 0.875rem;">Copyright © 2025 <a href="https://bizsol.in" target="_blank" style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; text-decoration: none; font-weight: 600;">BizSol Technologies Pvt. Ltd.</a> All rights reserved.</span>
+                    </div>
                 </div>
             </div>
             <div class="mobile-footer-compact" style="display: none;">
@@ -2570,11 +3296,118 @@
                     <div style="font-size: 0.65rem;">
                         <span class="fw-bold" id="mobileERPUserName" style="color: var(--accent-primary);"></span>
                         <span class="text-muted" id="mobileERPCompanyCode" style="margin: 0 0.25rem;"></span>
+                        <span class="beyora-dock" hidden>
+                            <a class="beyora-dock-link" href="https://beyora.bizsol.in/login" target="_blank" rel="noopener noreferrer" title="Open Beyora AI+ Beyond ERP." aria-label="Open Beyora AI+ Beyond ERP.">
+                                <img src="https://web.bizsol.in/Beyora/icon.svg" alt="" width="12" height="12">
+                            </a>
+                            <button type="button" class="beyora-dock-expand" aria-label="Show Beyora button" title="Show assistant">
+                                <i class="fas fa-chevron-up" aria-hidden="true"></i>
+                            </button>
+                        </span>
                         <span class="text-muted" style="margin-left: 0.25rem;">© 2025 <a href="https://bizsol.in" target="_blank" style="color: var(--accent-primary); text-decoration: none; font-weight: 600;">BizSol</a></span>
                     </div>
                 </div>
             </div>
         </footer>
+
+        <script>
+            (function () {
+                var KEY = 'beyoraFabMinimized';
+
+                function applyMinimized(minimized) {
+                    document.body.classList.toggle('beyora-minimized', minimized);
+                    var docks = document.querySelectorAll('.beyora-dock');
+                    for (var i = 0; i < docks.length; i++) {
+                        if (minimized) docks[i].removeAttribute('hidden');
+                        else docks[i].setAttribute('hidden', '');
+                    }
+                }
+
+                var minimized = false;
+                try { minimized = localStorage.getItem(KEY) === '1'; } catch (e) { }
+                applyMinimized(minimized);
+
+                var fab = document.getElementById('beyoraFab');
+                var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (fab && !reduceMotion) {
+                    var showTip = function () {
+                        if (document.body.classList.contains('beyora-minimized')) return;
+                        fab.classList.add('beyora-tip-show');
+                        setTimeout(function () { fab.classList.remove('beyora-tip-show'); }, 3800);
+                    };
+                    setTimeout(showTip, 700);
+                    setInterval(showTip, 14000);
+                }
+
+                function getBeyoraApiUrl() {
+                    var appBaseUrl = sessionStorage.getItem('AppBaseURL') || '';
+                    var baseUrl = appBaseUrl ? appBaseUrl + 'api' : 'http://localhost:5088';
+                    if (baseUrl.toLowerCase().indexOf('localhost') >= 0) {
+                        baseUrl = baseUrl.replace(/localhost(:\d+)?/, 'localhost:5088');
+                        baseUrl = baseUrl.replace(/api/, '');
+                    }
+                    return baseUrl.replace(/\/$/, '') + '/api/UserMaster/GetUserDetailsForBeyora';
+                }
+
+                function pickBeyoraRow(data) {
+                    if (!data) return null;
+                    if (Array.isArray(data)) return data[0] || null;
+                    if (Array.isArray(data.Table)) return data.Table[0] || null;
+                    if (Array.isArray(data.table)) return data.table[0] || null;
+                    return data;
+                }
+
+                function setBeyoraFormValue(id, value) {
+                    var input = document.getElementById(id);
+                    if (input) input.value = value == null ? '' : String(value);
+                }
+
+                function postBeyoraData() {
+                    var form = document.getElementById('beyoraPostForm');
+                    if (!form) return;
+
+                    fetch(getBeyoraApiUrl(), {
+                        method: 'GET',
+                        headers: {
+                            'accept': 'text/plain',
+                            'auth-key': sessionStorage.getItem('authKey') || ''
+                        }
+                    }).then(function (response) {
+                        if (!response.ok) throw new Error('Beyora user data not found');
+                        return response.json();
+                    }).then(function (data) {
+                        var row = pickBeyoraRow(data);
+                        if (!row) return;
+                        var userId = row.UserID || row.userID || row.UserId || '';
+                        var password = row.Password || row.password || '';
+                        setBeyoraFormValue('beyoraCode', row.Code || row.code || '');
+                        setBeyoraFormValue('beyoraUserID', userId);
+                        setBeyoraFormValue('beyoraUserName', row.UserName || row.userName || '');
+                        setBeyoraFormValue('beyoraPasswordField', password);
+                        setBeyoraFormValue('beyoraDateTime', row.DateTime || row.dateTime || '');
+                        setBeyoraFormValue('beyoraMainDBName', row.MainDB_Name || row.mainDB_Name || row.MainDb_Name || row.mainDb_Name || '');
+                        form.submit();
+                    }).catch(function () { });
+                }
+
+                window.postBeyoraData = postBeyoraData;
+
+                document.addEventListener('click', function (e) {
+                    if (e.target.closest('.beyora-fab-min')) {
+                        e.preventDefault();
+                        try { localStorage.setItem(KEY, '1'); } catch (err) { }
+                        applyMinimized(true);
+                    } else if (e.target.closest('.beyora-dock-expand')) {
+                        e.preventDefault();
+                        try { localStorage.removeItem(KEY); } catch (err) { }
+                        applyMinimized(false);
+                    } else if (e.target.closest('.beyora-fab-link, .beyora-dock-link')) {
+                        e.preventDefault();
+                        postBeyoraData();
+                    }
+                });
+            })();
+        </script>
 
         <!-- Mobile Bottom Navigation -->
         <nav class="mobile-bottom-nav">
@@ -2584,6 +3417,21 @@
         </nav>
 
         <div id="sidebar-overlay"></div>
+    </div>
+
+    <!-- User profile photo preview (double-click header avatar) -->
+    <div class="modal fade" id="erpUserProfileImageModal" tabindex="-1" aria-labelledby="erpUserProfileImageModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" style="max-width:420px;width:calc(100% - 1rem);">
+            <div class="modal-content" style="border-radius:12px;overflow:hidden;border:none;box-shadow:0 8px 32px rgba(0,0,0,0.18);">
+                <div class="modal-header" style="border-bottom:1px solid #eef0f4;padding:12px 16px;">
+                    <h5 class="modal-title" id="erpUserProfileImageModalLabel" style="font-size:1rem;font-weight:600;">Profile</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="erpUserProfileImageModalImg" src="" alt="User profile photo">
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Attendance Required Modal -->
@@ -2717,11 +3565,18 @@
 
     <script>
         function Showloader() {
-            document.getElementById('loader').style.visibility = 'visible';
+            var loader = document.getElementById('loader');
+            if (!loader) return;
+            if (loader.parentElement !== document.body || loader.nextElementSibling) {
+                document.body.appendChild(loader);
+            }
+            loader.style.visibility = 'visible';
         }
         function HideLoader() {
-            document.getElementById('loader').style.visibility = 'hidden';
-            document.getElementById('layout-wrapper').classList.remove('content-hidden');
+            var loader = document.getElementById('loader');
+            if (loader) loader.style.visibility = 'hidden';
+            var wrap = document.getElementById('layout-wrapper');
+            if (wrap) wrap.classList.remove('content-hidden');
         }
 
         window.Showloader = Showloader;
@@ -2818,8 +3673,20 @@
             return !!(target && $(target).closest('#PlannedMyModal').length);
         }
 
+        function _select2IsInDialog(target) {
+            if (!target || !window.jQuery) return false;
+            return jQuery(target).closest('.modal, .vm-backdrop, .im-backdrop, .pm-modal').length > 0;
+        }
+
+        function _tagDialogSelect2Portal() {
+            var nodes = document.querySelectorAll('.select2-container--open:not(.select2):not(.plan-s2-sheet)');
+            for (var i = 0; i < nodes.length; i++) {
+                nodes[i].classList.add('s2-in-dialog');
+            }
+        }
+
         function _getSelect2MobilePortal() {
-            return document.querySelector('.select2-container--open:not(.select2):not(.plan-s2-sheet)');
+            return document.querySelector('.select2-container--open:not(.select2):not(.plan-s2-sheet):not(.s2-in-dialog)');
         }
 
         function _lockSelect2PageScroll() {
@@ -2905,7 +3772,159 @@
             }
         }
 
+        var _s2ScrollLocks = [];
+        var _s2DialogLocks = [];
+        var _s2HoldTimer = null;
+
+        function _isDialogScrollRoot(node) {
+            if (!node || !node.classList) return false;
+            return node.classList.contains('im-backdrop')
+                || node.classList.contains('im-modal')
+                || node.classList.contains('im-modal-body')
+                || node.classList.contains('im-view-body')
+                || node.classList.contains('vm-backdrop')
+                || node.classList.contains('vm-modal')
+                || node.classList.contains('vm-modal-body')
+                || node.classList.contains('pm-modal')
+                || node.classList.contains('modal')
+                || node.classList.contains('modal-dialog')
+                || node.classList.contains('modal-content')
+                || node.classList.contains('modal-body');
+        }
+
+        function _captureDialogScroll(fromEl) {
+            _s2ScrollLocks = [];
+            var node = fromEl || null;
+            while (node && node !== document.body) {
+                if (node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1 || _isDialogScrollRoot(node)) {
+                    _s2ScrollLocks.push({ el: node, top: node.scrollTop, left: node.scrollLeft });
+                }
+                node = node.parentElement;
+            }
+            _s2ScrollLocks.push({
+                win: true,
+                top: window.pageYOffset || 0,
+                left: window.pageXOffset || 0
+            });
+        }
+
+        function _restoreDialogScroll() {
+            for (var i = 0; i < _s2ScrollLocks.length; i++) {
+                var s = _s2ScrollLocks[i];
+                if (s.win) window.scrollTo(s.left, s.top);
+                else if (s.el) {
+                    s.el.scrollTop = s.top;
+                    s.el.scrollLeft = s.left;
+                }
+            }
+        }
+
+        function _lockDialogScroll(fromEl) {
+            _captureDialogScroll(fromEl);
+            _s2DialogLocks = [];
+            var seen = [];
+            for (var i = 0; i < _s2ScrollLocks.length; i++) {
+                var s = _s2ScrollLocks[i];
+                if (!s.el || seen.indexOf(s.el) !== -1) continue;
+                if (!_isDialogScrollRoot(s.el)) continue;
+                seen.push(s.el);
+                _s2DialogLocks.push({ el: s.el, top: s.top, left: s.left });
+                s.el.classList.add('s2-scroll-lock');
+                s.el.scrollTop = s.top;
+                s.el.scrollLeft = s.left;
+            }
+        }
+
+        function _holdDialogScroll() {
+            for (var i = 0; i < _s2DialogLocks.length; i++) {
+                var s = _s2DialogLocks[i];
+                if (!s.el) continue;
+                if (s.el.scrollTop !== s.top) s.el.scrollTop = s.top;
+                if (s.el.scrollLeft !== s.left) s.el.scrollLeft = s.left;
+            }
+            _restoreDialogScroll();
+        }
+
+        function _unlockDialogScroll() {
+            for (var i = 0; i < _s2DialogLocks.length; i++) {
+                var s = _s2DialogLocks[i];
+                if (!s.el) continue;
+                s.el.classList.remove('s2-scroll-lock');
+                s.el.scrollTop = s.top;
+                s.el.scrollLeft = s.left;
+            }
+            _s2DialogLocks = [];
+        }
+
+        function _placeDialogSelect2() {
+            if (!document.body.classList.contains('s2-in-dialog')) return;
+            var portal = document.querySelector('body > span.select2-container--open:not(.select2), body > .select2-container--open:not(.select2)');
+            var trigger = document.querySelector('.select2-container.select2-container--open');
+            if (!portal || !trigger) return;
+            portal.classList.add('s2-in-dialog');
+            var rect = trigger.getBoundingClientRect();
+            var drop = portal.querySelector('.select2-dropdown');
+            var dropH = drop ? drop.offsetHeight : 220;
+            if (!dropH || dropH < 40) dropH = 220;
+            var spaceBelow = window.innerHeight - rect.bottom - 12;
+            var openAbove = spaceBelow < Math.min(dropH, 180) && rect.top > spaceBelow;
+            var top = openAbove ? Math.max(8, rect.top - dropH - 4) : (rect.bottom + 2);
+            var width = Math.max(rect.width, 140);
+            var left = rect.left;
+            if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - width - 8);
+            if (left < 8) left = 8;
+            portal.style.setProperty('position', 'fixed', 'important');
+            portal.style.setProperty('top', top + 'px', 'important');
+            portal.style.setProperty('left', left + 'px', 'important');
+            portal.style.setProperty('width', width + 'px', 'important');
+            portal.style.setProperty('right', 'auto', 'important');
+            portal.style.setProperty('bottom', 'auto', 'important');
+            portal.style.setProperty('transform', 'none', 'important');
+            portal.style.setProperty('margin', '0', 'important');
+        }
+
+        function _stopDialogScrollHold() {
+            if (_s2HoldTimer) {
+                window.clearInterval(_s2HoldTimer);
+                _s2HoldTimer = null;
+            }
+        }
+
+        function _startDialogScrollHold() {
+            _stopDialogScrollHold();
+            var n = 0;
+            _s2HoldTimer = window.setInterval(function () {
+                _holdDialogScroll();
+                _placeDialogSelect2();
+                n++;
+                if (n > 15) _stopDialogScrollHold();
+            }, 40);
+        }
+
+        document.addEventListener('focusin', function (e) {
+            var t = e.target;
+            if (!t || !t.classList || !t.classList.contains('select2-search__field')) return;
+            if (!document.body.classList.contains('s2-in-dialog')) return;
+            _holdDialogScroll();
+            _placeDialogSelect2();
+        }, true);
+
+        $(document).on('mousedown touchstart', '.select2-container', function () {
+            var sel = $(this).prev('select')[0];
+            var from = sel || this;
+            if (_select2IsInDialog(from)) {
+                document.body.classList.add('s2-in-dialog');
+                _lockDialogScroll(from);
+            } else {
+                _captureDialogScroll(from);
+            }
+        });
+
         $(document).on('select2:opening', function (e) {
+            var inDialog = _select2IsInDialog(e.target);
+            document.body.classList.toggle('s2-in-dialog', inDialog);
+            if (inDialog) _lockDialogScroll(e.target);
+
             var $modal = $(e.target).closest('.modal');
             if ($modal.length) {
                 _s2ModalEl  = $modal[0];
@@ -2914,7 +3933,7 @@
                 _s2ModalEl = null;
             }
 
-            if (_isSelect2Mobile() && !_isPlanSelect2Sheet(e.target)) {
+            if (_isSelect2Mobile() && !_isPlanSelect2Sheet(e.target) && !inDialog) {
                 document.body.classList.add('s2-mobile-open');
             }
         });
@@ -2928,6 +3947,20 @@
 
             var isMobile = _isSelect2Mobile();
             var skipSheet = _isPlanSelect2Sheet(e.target);
+            var inDialog = document.body.classList.contains('s2-in-dialog') || _select2IsInDialog(e.target);
+
+            if (inDialog) {
+                if (!_s2DialogLocks.length) _lockDialogScroll(e.target);
+                _tagDialogSelect2Portal();
+                _placeDialogSelect2();
+                _holdDialogScroll();
+                _startDialogScrollHold();
+                window.requestAnimationFrame(function () {
+                    _tagDialogSelect2Portal();
+                    _placeDialogSelect2();
+                    _holdDialogScroll();
+                });
+            }
 
             setTimeout(function () {
                 var searchField = null;
@@ -2950,14 +3983,29 @@
                     searchField.placeholder = 'Search...';
                 }
 
-                // Desktop: focus search. Mobile: do not auto-focus — opening the
-                // keyboard immediately was stretching the sheet into a blank half-page.
-                if (searchField && !isMobile) {
-                    searchField.focus({ preventScroll: true });
+                if (searchField) {
+                    try { searchField.focus({ preventScroll: true }); }
+                    catch (err) { searchField.focus(); }
+                    if (inDialog) {
+                        _holdDialogScroll();
+                        _placeDialogSelect2();
+                    }
                 }
             }, 10);
 
-            if (isMobile && !skipSheet) {
+            if (inDialog) {
+                _holdDialogScroll();
+                window.setTimeout(function () {
+                    _holdDialogScroll();
+                    _placeDialogSelect2();
+                }, 60);
+                window.setTimeout(function () {
+                    _holdDialogScroll();
+                    _placeDialogSelect2();
+                }, 180);
+            }
+
+            if (isMobile && !skipSheet && !inDialog) {
                 if (!$('.select2-backdrop').length) {
                     $('<div class="select2-backdrop"></div>').appendTo('body');
                 }
@@ -2978,6 +4026,10 @@
 
         $(document).on('select2:close select2:closing select2:select', function () {
             _s2ModalEl = null;
+            _stopDialogScrollHold();
+            _holdDialogScroll();
+            _unlockDialogScroll();
+            document.body.classList.remove('s2-in-dialog');
             _cleanupSelect2MobileState();
         });
 
@@ -2986,6 +4038,7 @@
         });
     </script>
 
+    <script src="~/_content/Bizsol.WebERP.UI.Shared/js/MobileFileCamera.js"></script>
     <script type="module" src="~/assets/script/menutest.js"></script>
     <script type="module" src="~/assets/script/webnotification.js"></script>
     <script src="~/assets/script/Logout.js"></script>

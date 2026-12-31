@@ -1,9 +1,0 @@
-wwwroot\js\AllowanceMaster.js
-wwwroot\js\Department.js
-wwwroot\js\DesignationMaster.js
-wwwroot\js\EmployeeConfiguration.js
-wwwroot\js\EmployeeDeductionMaster.js
-wwwroot\js\EmployeeList.js
-wwwroot\js\EmployeeMaster.js
-wwwroot\js\LeaveMaster.js
-wwwroot\js\Sub_Department.js

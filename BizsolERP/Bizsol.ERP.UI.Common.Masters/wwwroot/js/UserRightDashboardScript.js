@@ -1,5 +1,6 @@
-import { UserRightDashboardService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_UserRightDashboardService.js';
+import { UserRightDashboardService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/_UserRightDashboardService.js?v=20261126g';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
+import { ExportToExcelControl } from '../../Bizsol.WebERP.UI.Shared/js/ExportToExcel.js';
 
 /* ═══════════════════════════════════════════════════
    STATE
@@ -7,6 +8,9 @@ import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFun
 var _currentCompanyCode = 0;
 var _currentGroupCode   = 0;   // last request param sent to API (single code or 0 = all from server)
 var _groupMap           = {};   // { "GroupName": GroupCode }
+var _urdCompanyRows     = [];
+var _urdCopyApplied     = null;
+var _urdCopyCompanyApplied = null;
 var _collapsedRows      = {};
 var _dashboardRes       = null;
 
@@ -25,6 +29,7 @@ var URD_USER_DEBOUNCE_MS = 200;
 var _urdRowsByParent = {};
 var _urdChildCount = {};
 var _urdGroupCols = [];
+var _urdExportRows = [];
 var _urdCatIndex = 0;
 
 // Fixed SP columns — everything else is a group column
@@ -466,56 +471,132 @@ function updateUrdGroupTriggerText() {
     $text.text(shown).removeClass('is-placeholder');
 }
 
+var urdGroupIgnoreCloseUntil = 0;
+
+function isUrdPhoneView() {
+    return window.innerWidth <= 768;
+}
+
+function mountUrdGroupSheet(panel) {
+    var backdrop = document.getElementById('urdGroupBackdrop');
+    if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'urdGroupBackdrop';
+        backdrop.className = 'urd-group-backdrop';
+        backdrop.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            setUrdGroupDropdownOpen(false);
+        });
+        document.body.appendChild(backdrop);
+    }
+    if (panel.parentElement !== document.body) document.body.appendChild(panel);
+    panel.classList.add('is-sheet');
+    document.body.classList.add('urd-group-sheet-open');
+}
+
+function clearUrdGroupPanelLayout(panel) {
+    if (!panel) return;
+    panel.classList.remove('is-sheet');
+    panel.style.position = '';
+    panel.style.top = '';
+    panel.style.left = '';
+    panel.style.right = '';
+    panel.style.bottom = '';
+    panel.style.width = '';
+    panel.style.maxWidth = '';
+    panel.style.zIndex = '';
+    panel.style.maxHeight = '';
+    panel.style.display = '';
+    var list = document.getElementById('urdGroupCheckList');
+    if (list) list.style.maxHeight = '';
+}
+
+function unmountUrdGroupSheet(panel) {
+    var backdrop = document.getElementById('urdGroupBackdrop');
+    if (backdrop) backdrop.remove();
+    document.body.classList.remove('urd-group-sheet-open');
+    clearUrdGroupPanelLayout(panel);
+    var root = document.getElementById('urdGroupMulti');
+    if (panel && root && panel.parentElement !== root) root.appendChild(panel);
+}
+
 function positionUrdGroupPanel() {
     var trigger = document.getElementById('btnUrdGroupTrigger');
     var panel = document.getElementById('urdGroupPanel');
-    if (!trigger || !panel) return;
+    if (!trigger || !panel || !$('#urdGroupMulti').hasClass('is-open')) return;
+
+    if (isUrdPhoneView()) {
+        mountUrdGroupSheet(panel);
+        var vv = window.visualViewport;
+        var keyboard = 0;
+        if (vv) keyboard = Math.max(0, window.innerHeight - vv.offsetTop - vv.height);
+        if (keyboard < 40) keyboard = 0;
+        panel.style.bottom = keyboard + 'px';
+        var list = document.getElementById('urdGroupCheckList');
+        if (keyboard && vv) {
+            var maxH = Math.max(180, Math.min(vv.height - 8, 520));
+            panel.style.maxHeight = maxH + 'px';
+            if (list) list.style.maxHeight = Math.max(100, maxH - 148) + 'px';
+        } else {
+            panel.style.maxHeight = '';
+            if (list) list.style.maxHeight = '';
+        }
+        return;
+    }
+
+    if (panel.classList.contains('is-sheet')) unmountUrdGroupSheet(panel);
 
     var rect = trigger.getBoundingClientRect();
+    var viewHeight = window.innerHeight;
     var top = rect.bottom + 4;
-    var left = rect.left;
-    var width = rect.width;
-    var maxHeight = Math.max(160, Math.min(280, window.innerHeight - top - 16));
+    var panelH = Math.max(180, Math.min(320, viewHeight - top - 12));
 
     panel.style.position = 'fixed';
-    panel.style.top = top + 'px';
-    panel.style.left = left + 'px';
-    panel.style.width = width + 'px';
+    panel.style.left = rect.left + 'px';
+    panel.style.width = rect.width + 'px';
     panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
     panel.style.zIndex = '9999';
+    panel.style.maxHeight = panelH + 'px';
+    panel.style.top = top + 'px';
 
-    var list = document.getElementById('urdGroupCheckList');
-    if (list) {
-        list.style.maxHeight = Math.max(120, maxHeight - 90) + 'px';
-    }
+    var deskList = document.getElementById('urdGroupCheckList');
+    if (deskList) deskList.style.maxHeight = Math.max(110, panelH - 100) + 'px';
 }
 
 function setUrdGroupDropdownOpen(isOpen) {
     var $root = $('#urdGroupMulti');
     if (!$root.length) return;
+    if (!isOpen && Date.now() < urdGroupIgnoreCloseUntil) return;
+
     $root.toggleClass('is-open', !!isOpen);
     $('#btnUrdGroupTrigger').attr('aria-expanded', isOpen ? 'true' : 'false');
 
     var panel = document.getElementById('urdGroupPanel');
     if (isOpen) {
+        if (isUrdPhoneView()) urdGroupIgnoreCloseUntil = Date.now() + 500;
         positionUrdGroupPanel();
-        setTimeout(function () { $('#txtUrdGroupSearch').trigger('focus'); }, 0);
+        if (!isUrdPhoneView()) {
+            setTimeout(function () { $('#txtUrdGroupSearch').trigger('focus'); }, 0);
+        }
         $(window).off('scroll.urdGroupPanel resize.urdGroupPanel')
             .on('scroll.urdGroupPanel resize.urdGroupPanel', function () {
-                if ($('#urdGroupMulti').hasClass('is-open')) {
-                    positionUrdGroupPanel();
-                }
+                if ($('#urdGroupMulti').hasClass('is-open')) positionUrdGroupPanel();
             });
+        if (window.visualViewport) {
+            window.visualViewport.removeEventListener('resize', positionUrdGroupPanel);
+            window.visualViewport.removeEventListener('scroll', positionUrdGroupPanel);
+            window.visualViewport.addEventListener('resize', positionUrdGroupPanel);
+            window.visualViewport.addEventListener('scroll', positionUrdGroupPanel);
+        }
     } else {
         $(window).off('scroll.urdGroupPanel resize.urdGroupPanel');
-        if (panel) {
-            panel.style.position = '';
-            panel.style.top = '';
-            panel.style.left = '';
-            panel.style.width = '';
-            panel.style.right = '';
-            panel.style.zIndex = '';
+        if (window.visualViewport) {
+            window.visualViewport.removeEventListener('resize', positionUrdGroupPanel);
+            window.visualViewport.removeEventListener('scroll', positionUrdGroupPanel);
         }
+        unmountUrdGroupSheet(panel);
         $('#txtUrdGroupSearch').val('');
         applyUrdGroupSearch('');
     }
@@ -523,7 +604,7 @@ function setUrdGroupDropdownOpen(isOpen) {
 
 function applyUrdGroupSearch(term) {
     var q = (term || '').toString().trim().toLowerCase();
-    $('.urd-multi-checkbox-item').each(function () {
+    $('#urdGroupCheckList .urd-multi-checkbox-item').each(function () {
         var $item = $(this);
         var text = ($item.text() || '').trim().toLowerCase();
         $item.toggleClass('is-hidden', !!(q && text.indexOf(q) === -1));
@@ -564,7 +645,7 @@ function bindUrdGroupMultiselectEvents() {
     });
 
     $(document).off('click.urdGroupMulti').on('click.urdGroupMulti', function (e) {
-        if (!$(e.target).closest('#urdGroupMulti').length) {
+        if (!$(e.target).closest('#urdGroupMulti, #urdGroupPanel').length) {
             setUrdGroupDropdownOpen(false);
         }
     });
@@ -572,6 +653,92 @@ function bindUrdGroupMultiselectEvents() {
     $(document).off('keydown.urdGroupMulti').on('keydown.urdGroupMulti', function (e) {
         if (e.key === 'Escape') setUrdGroupDropdownOpen(false);
     });
+}
+
+/* Company and Groups stay short. Users is a readable textarea. Applied here so a refresh picks it up before the view is rebuilt. */
+function applyCompactFilterFields() {
+    var preview = document.getElementById('urdUsersPreview');
+    if (preview) preview.rows = 1;
+    var style = document.getElementById('urd-compact-fields');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'urd-compact-fields';
+        document.body.appendChild(style);
+    }
+    style.textContent = [
+        '.urd-page select:not([multiple]):not([size]):not(table *),',
+        '.urd-select,.urd-multi-trigger,.urd-btn-go,.urd-btn-download{',
+        'box-sizing:border-box !important;height:30px !important;min-height:30px !important;max-height:30px !important;',
+        '}',
+        '.urd-btn-download{width:30px !important;}',
+        '.urd-btn-go{padding:0 12px !important;font-size:12px !important;}',
+        '.urd-filter-row{gap:8px !important;padding:8px 10px !important;align-items:flex-start !important;}',
+        '.urd-field-label,.urd-field-label-spacer{height:16px !important;min-height:16px !important;max-height:16px !important;line-height:16px !important;margin:0 !important;overflow:hidden !important;}',
+        '.urd-user-count{margin-left:4px !important;height:14px !important;line-height:14px !important;padding:0 6px !important;}',
+        '#urdUsersPreview.urd-users-preview{box-sizing:border-box !important;height:30px;min-height:30px;max-height:none !important;padding:0 8px !important;line-height:28px !important;resize:vertical !important;overflow:auto !important;}',
+        '#ddlCompany.urd-select,#ddlCompany.urd-select option{color:#1e293b !important;-webkit-text-fill-color:#1e293b !important;background-color:#fff !important;color-scheme:light;}',
+        '.urd-multi-trigger{padding:0 8px !important;}',
+        '.urd-multi-trigger-text{white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;line-height:28px !important;font-size:12px !important;}',
+        '@media (min-width:901px){',
+        '.urd-filter-row{flex-wrap:wrap !important;}',
+        '.urd-field-company,.urd-field-groups,.urd-field-users{flex:1 1 0 !important;max-width:none !important;min-width:0 !important;width:auto !important;}',
+        '.urd-field-go{flex:1 1 100% !important;width:100% !important;max-width:none !important;}',
+        '.urd-field-go .urd-field-label-spacer{display:none !important;}',
+        '#urdUsersPreview.urd-users-preview{width:100% !important;min-width:0 !important;}',
+        '}'
+    ].join('');
+    unlockUsersTextareaSize();
+}
+
+function stripUsersSizeLock(css) {
+    return css.replace(/(#urdUsersPreview\.urd-users-preview|\.urd-users-preview)\s*\{[\s\S]*?\}/g, function (block) {
+        return block
+            .replace(/\s*(?:min-|max-)?height\s*:[^;]*;?/g, '')
+            .replace(/\s*(?:min-|max-)?width\s*:[^;]*;?/g, '');
+    });
+}
+
+function unlockUsersTextareaSize() {
+    document.querySelectorAll('style').forEach(function (node) {
+        if (!node.textContent || node.id === 'urd-compact-fields') return;
+        if (node.textContent.indexOf('urd-users-preview') === -1) return;
+        node.textContent = stripUsersSizeLock(node.textContent);
+    });
+    function walk(rules) {
+        if (!rules) return;
+        for (var i = 0; i < rules.length; i++) {
+            var rule = rules[i];
+            if (rule.cssRules) {
+                walk(rule.cssRules);
+                continue;
+            }
+            var sel = rule.selectorText || '';
+            if (sel.indexOf('urd-users-preview') === -1 && sel.indexOf('urdUsersPreview') === -1) continue;
+            if (!rule.style) continue;
+            if (rule.style.getPropertyValue('max-height') === 'none') continue;
+            rule.style.removeProperty('height');
+            rule.style.removeProperty('min-height');
+            rule.style.removeProperty('max-height');
+            rule.style.removeProperty('width');
+            rule.style.removeProperty('max-width');
+        }
+    }
+    for (var s = 0; s < document.styleSheets.length; s++) {
+        try { walk(document.styleSheets[s].cssRules); } catch (e) { }
+    }
+    var el = document.getElementById('urdUsersPreview');
+    if (!el || el.dataset.urdSized === '1') return;
+    el.style.width = '';
+    el.style.height = '30px';
+    el.style.minWidth = '';
+    el.style.minHeight = '30px';
+    el.style.maxWidth = 'none';
+    el.style.maxHeight = 'none';
+    el.dataset.urdSized = '1';
+}
+
+function fitUsersPreviewHeight() {
+    /* Leave width and height alone so the corner drag is not reset. */
 }
 
 function setUsersPreview(text, title, hasUsers) {
@@ -583,14 +750,15 @@ function setUsersPreview(text, title, hasUsers) {
     if (!hasUsers && !text) {
         $pv.attr('placeholder', 'Select groups to preview users');
     }
+    fitUsersPreviewHeight();
 }
 
 function cellValueHtml(val, canEdit) {
     var granted = val === 'Y';
     var cls = granted ? 'urd-cell-granted' : 'urd-cell-empty';
     var tip = granted
-        ? (canEdit ? 'Granted (Y) — click for N' : 'Granted (Y)')
-        : (canEdit ? 'No access (N) — click for Y' : 'No access (N)');
+        ? (canEdit ? 'Click the Y circle to update' : 'Granted (Y)')
+        : (canEdit ? 'No access (N) — click N to show Y, then click the Y circle to save' : 'No access (N)');
     return '<span class="' + cls + '" title="' + tip + '">' + (granted ? 'Y' : 'N') + '</span>';
 }
 
@@ -598,10 +766,13 @@ function cellValueHtml(val, canEdit) {
    INIT
 ═══════════════════════════════════════════════════ */
 $(document).ready(function () {
+    applyCompactFilterFields();
     BizSolHelperFunction.setHeadingFromQueryParam('#ERPHeading', 'ModuleDesp');
     bindUrdGroupMultiselectEvents();
     LoadInitialData();
     $('#btnGo').on('click', LoadDashboard);
+    $('#btnDownloadUrd').on('click', DownloadUserRightDashboardExcel);
+    bindUrdCopyModal();
     $(document).on('input', '#urdModuleSearch', function () { FilterMatrixRows($(this).val()); });
     $('#ddlCompany').on('change', function () {
         SetHeaderStep(1);
@@ -643,10 +814,15 @@ function LoadInitialData() {
 }
 
 function RenderCompanyDropdown(rows) {
+    _urdCompanyRows = rows || [];
     var $sel = $('#ddlCompany').empty().append('<option value="0">— Select Company —</option>');
     rows.forEach(function (c) {
         $sel.append($('<option>').val(c.Code || c.CompanyCode).text(c.CompanyName || c.Name || c.CompanyCode));
     });
+}
+
+function isUrdHiddenGroup(name) {
+    return String(name || '').trim().toLowerCase() === 'admin';
 }
 
 function RenderGroupMultiselect(rows) {
@@ -672,6 +848,7 @@ function RenderGroupMultiselect(rows) {
         var name = g.GroupName || g.Name;
         if (!code || !name) return;
         _groupMap[name] = code;
+        if (isUrdHiddenGroup(name)) return;
 
         var id = 'chkUrdGroup_' + code;
         var $item = $('<div>', { class: 'urd-multi-checkbox-item' });
@@ -808,7 +985,7 @@ function RenderUserList(rows, selectedCodes) {
     });
 
     var preview = names.join('\n');
-    setUsersPreview(preview, rows.length + ' user(s)', true);
+    setUsersPreview(preview, names.join('\n'), true);
 }
 
 /* ═══════════════════════════════════════════════════
@@ -975,6 +1152,8 @@ function RenderDashboard(res, selectedGroupCodes) {
     }
 
     if (!level1.length && !level2.length && !level3.length) {
+        _urdExportRows = [];
+        setDownloadEnabled(false);
         ShowPlaceholder('empty');
         return;
     }
@@ -987,9 +1166,10 @@ function RenderDashboard(res, selectedGroupCodes) {
     $('#urd-table-wrap').show();
     $('#urd-table-toolbar').show();
 
-    // ─ Column widths — module name + group cols ─
-    var colModule = 300;
-    var colAccessMin = 140;
+    // ─ Column widths — narrower on a phone so group columns stay on screen ─
+    var isPhone = window.innerWidth <= 768;
+    var colModule = isPhone ? 148 : 300;
+    var colAccessMin = isPhone ? 84 : 140;
     var tableW = colModule + groups.length * colAccessMin;
     var $table = $('.urd-table-matrix');
     $table.css({ width: tableW + 'px', minWidth: tableW + 'px', maxWidth: tableW + 'px' });
@@ -1019,6 +1199,8 @@ function RenderDashboard(res, selectedGroupCodes) {
 
     // ─ Build Body (lazy: only main-menu rows in the DOM) ─
     var mergedRows = BuildMergedRows(level1, level2, level3, level4);
+    _urdExportRows = mergedRows;
+    setDownloadEnabled(mergedRows.length > 0);
     _urdRowsByParent = GroupByParent(mergedRows);
     _urdChildCount = {};
     _urdCatIndex = 0;
@@ -1054,9 +1236,19 @@ function RenderDashboard(res, selectedGroupCodes) {
         var $btn = $(this);
         ToggleRow($btn.attr('data-parent-code'), $btn.data('level'), $btn);
     });
-    $tbody.off('click.urdAccess').on('click.urdAccess', '.urd-td-access', function () {
+    $tbody.off('click.urdAccess').on('click.urdAccess', '.urd-td-access', function (e) {
         var $cell = $(this);
         if ($cell.hasClass('urd-td-category-gap') || $cell.hasClass('is-readonly')) return;
+        var $hit = $(e.target);
+        if ($hit.closest('.urd-cell-empty').length) {
+            e.preventDefault();
+            e.stopPropagation();
+            markCellPendingY($cell);
+            return;
+        }
+        if (!$hit.closest('.urd-cell-granted').length) return;
+        e.preventDefault();
+        e.stopPropagation();
         OnCellClick($cell);
     });
 
@@ -1112,15 +1304,12 @@ function buildRowHtml(row) {
             '</div></div></td>' + cells + '</tr>';
     }
 
-    var indent = Math.max(0, lavel - 1) * 18;
-    var toggleHtml = hasKids
-        ? buildToggleBtn(code, lavel)
-        : '<span class="urd-toggle-spacer"></span>';
+    var toggleHtml = hasKids ? buildToggleBtn(code, lavel) : '';
     return tr +
         '<td class="urd-td-module" title="' + escHtml(modulePath.join(' > ')) + '">' +
         '<div class="urd-mod-row">' +
         toggleHtml +
-        '<span class="urd-mod-text" style="padding-left:' + indent + 'px">' +
+        '<span class="urd-mod-text">' +
         GetModuleIcon(moduleType, lavel) + escHtml(moduleName) + '</span>' +
         '</div></td>' + cells + '</tr>';
 }
@@ -1524,6 +1713,13 @@ function isSaveOk(res) {
     return !!(res && (res.Status === 'Success' || res.status === 'Success' || res.Success === true));
 }
 
+function markCellPendingY($cell) {
+    if ($cell.hasClass('is-readonly')) return;
+    if (String($cell.data('value') || 'N') === 'Y') return;
+    $cell.addClass('is-pending is-granted');
+    $cell.html('<span class="urd-cell-granted urd-cell-pending" title="Click the Y circle to save">Y</span>');
+}
+
 function OnCellClick($cell) {
     var moduleCode = parseInt($cell.data('module-code'), 10);
     var moduleType = $cell.data('module-type');
@@ -1607,11 +1803,12 @@ function OnCellClick($cell) {
 
 function UpdateCellUI($cell, val, saving) {
     if (saving) {
-        $cell.removeClass('is-granted').html('<span class="urd-matrix-saving"><i class="fas fa-spinner fa-spin"></i></span>');
+        $cell.removeClass('is-granted is-pending').html('<span class="urd-matrix-saving"><i class="fas fa-spinner fa-spin"></i></span>');
         return;
     }
     var granted = val === 'Y';
     var canEdit = !$cell.hasClass('is-readonly');
+    $cell.removeClass('is-pending');
     $cell.toggleClass('is-granted', granted);
     $cell.html(cellValueHtml(val, canEdit));
 }
@@ -1678,9 +1875,99 @@ function GetModuleIcon(moduleType, lavel) {
 /* ═══════════════════════════════════════════════════
    UI HELPERS
 ═══════════════════════════════════════════════════ */
+function setDownloadEnabled(on) {
+    $('#btnDownloadUrd').prop('disabled', !on);
+}
+
+function buildUserRightDashboardExportFileName() {
+    var company = String($('#ddlCompany option:selected').text() || 'Company')
+        .replace(/[\\/:*?"<>|]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\s+/g, '_');
+    if (!company || company === '—_Select_Company_—' || /^select company$/i.test(company.replace(/_/g, ' '))) {
+        company = 'Company';
+    }
+    if (company.length > 40) company = company.slice(0, 40);
+    var now = new Date();
+    function pad(n) { return String(n).padStart(2, '0'); }
+    return 'UserRightDashboard_' + company + '_' +
+        now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + '_' +
+        pad(now.getHours()) + '-' + pad(now.getMinutes()) + '-' + pad(now.getSeconds());
+}
+
+function currentGroupExportValue(row, groupName) {
+    var code = gp(row, 'Code');
+    var $tr = $('#urd-tbody').children('tr[data-code="' + code + '"]');
+    if ($tr.length) {
+        var $cell = findGroupCell($tr, groupName);
+        if ($cell && $cell.length) {
+            var v = String($cell.data('value') || '').trim().toUpperCase();
+            if (v === 'Y' || v === 'N') return v;
+        }
+    }
+    var raw = readGroupCell(row, buildRowGroupNormMap(row), groupName);
+    return isGrantedVal(raw) ? 'Y' : 'N';
+}
+
+function mapUserRightDashboardRowsForExcelExport(rows, groups) {
+    var used = { Level: 1, Module: 1, Path: 1 };
+    var headers = (groups || []).map(function (g) {
+        var key = String((g && g.name) || 'Group');
+        if (used[key]) {
+            var n = 2;
+            while (used[key + ' (' + n + ')']) n++;
+            key = key + ' (' + n + ')';
+        }
+        used[key] = 1;
+        return { name: g.name, key: key };
+    });
+
+    return (rows || []).map(function (row) {
+        var level = getRowLevel(row) || 1;
+        var moduleName = getModuleName(row);
+        var path = Array.isArray(row._urdPath) && row._urdPath.length
+            ? row._urdPath.join(' > ')
+            : moduleName;
+        var out = {
+            Level: level,
+            Module: moduleName,
+            Path: path
+        };
+        headers.forEach(function (h) {
+            out[h.key] = currentGroupExportValue(row, h.name);
+        });
+        return out;
+    });
+}
+
+function DownloadUserRightDashboardExcel() {
+    var $btn = $('#btnDownloadUrd');
+    if ($btn.prop('disabled')) return;
+    if (!_urdExportRows.length || !_urdGroupCols.length) {
+        toastr.warning('No data available to export.');
+        return;
+    }
+    $btn.prop('disabled', true);
+    try {
+        var exportRows = mapUserRightDashboardRowsForExcelExport(_urdExportRows, _urdGroupCols);
+        if (!exportRows.length) {
+            toastr.warning('No data available to export.');
+            return;
+        }
+        ExportToExcelControl.ExportToExcel(exportRows, [], buildUserRightDashboardExportFileName());
+    } catch (err) {
+        console.error(err);
+        toastr.error('Failed to download User Right Dashboard.');
+    } finally {
+        $btn.prop('disabled', false);
+    }
+}
+
 function SetLoadingState(loading) {
     if (loading) {
         $('#btnGo').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Loading…');
+        setDownloadEnabled(false);
         $('#urd-loading').show();
         $('#urd-table-wrap').hide();
         $('#urd-table-toolbar').hide();
@@ -1692,6 +1979,8 @@ function SetLoadingState(loading) {
 }
 
 function ShowPlaceholder(type) {
+    _urdExportRows = [];
+    setDownloadEnabled(false);
     $('#urd-table-wrap').hide();
     $('#urd-table-toolbar').hide();
     var $ph = $('#urd-placeholder');
@@ -1713,6 +2002,499 @@ function ShowPlaceholder(type) {
             'Select a <strong>Company</strong>, tick <strong>group checkboxes</strong> if you want to limit columns (or leave none ticked for all groups), then click <strong>Load dashboard</strong>.' +
             '</div>').show();
     }
+}
+
+function companyOptionText(c) {
+    return c.CompanyName || c.Name || c.CompanyCode || '';
+}
+function companyOptionCode(c) {
+    return c.Code || c.CompanyCode || 0;
+}
+function urdCopyGroupEntries() {
+    return Object.keys(_groupMap).map(function (name) {
+        return { name: name, code: _groupMap[name] };
+    }).filter(function (g) {
+        return !isUrdHiddenGroup(g.name);
+    }).sort(function (a, b) {
+        return String(a.name).localeCompare(String(b.name));
+    });
+}
+function urdCopySelectionMap(codes) {
+    var map = {};
+    (codes || []).forEach(function (code) { map[String(code)] = true; });
+    return map;
+}
+function urdCopyIsAll(map, entries) {
+    if (!map) return true;
+    var keys = Object.keys(map);
+    if (!keys.length || !entries.length) return true;
+    return keys.length >= entries.length && entries.every(function (g) { return map[String(g.code)]; });
+}
+function urdCopyFromCompanyCode() {
+    return parseInt($('#ddlUrdCopyFromCompany').val(), 10) || 0;
+}
+function urdCopyFromGroupCode() {
+    return parseInt($('#ddlUrdCopyFromGroup').val(), 10) || 0;
+}
+function urdCopyCompanyEntries() {
+    return (_urdCompanyRows || []).map(function (c) {
+        return { name: companyOptionText(c), code: companyOptionCode(c) };
+    }).filter(function (c) {
+        return c.code && String(c.code) !== '0';
+    });
+}
+function syncUrdCopyCompanySelectAll() {
+    var $boxes = $('#urdCopyCompanyCheckList .urd-copy-company-chk');
+    var total = $boxes.length;
+    var checked = $boxes.filter(':checked').length;
+    var $selectAll = $('#chkUrdCopyCompanySelectAll');
+    if (!$selectAll.length) return;
+    $selectAll.prop('checked', total > 0 && checked === total);
+    $selectAll.prop('indeterminate', checked > 0 && checked < total);
+}
+function updateUrdCopyCompanyTriggerText() {
+    var labels = $('#urdCopyCompanyCheckList .urd-copy-company-chk:checked').map(function () {
+        return ($(this).attr('data-label') || '').toString().trim();
+    }).get().filter(Boolean);
+    var $text = $('#urdCopyCompanyTriggerText');
+    if (!$text.length) return;
+    if (!labels.length) {
+        $text.text('Select companies').addClass('is-placeholder').attr('title', 'Select companies');
+        return;
+    }
+    var total = $('#urdCopyCompanyCheckList .urd-copy-company-chk').length;
+    var shown = (labels.length === total && total > 0)
+        ? ('All companies (' + total + ')')
+        : (labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2) + ' more') : ''));
+    $text.text(shown).removeClass('is-placeholder').attr('title', labels.join(', '));
+}
+function applyUrdCopyCompanyFromChecks() {
+    var checked = $('#urdCopyCompanyCheckList .urd-copy-company-chk:checked').map(function () {
+        return $(this).val();
+    }).get();
+    _urdCopyCompanyApplied = checked.length ? urdCopySelectionMap(checked) : null;
+    syncUrdCopyCompanySelectAll();
+    updateUrdCopyCompanyTriggerText();
+}
+function renderUrdCopyCompanyList() {
+    var $list = $('#urdCopyCompanyCheckList');
+    if (!$list.length) return;
+    $list.empty();
+    var entries = urdCopyCompanyEntries();
+    if (!entries.length) {
+        $list.append($('<div>', { class: 'urd-multi-empty' }).text('No company is available.'));
+        syncUrdCopyCompanySelectAll();
+        updateUrdCopyCompanyTriggerText();
+        return;
+    }
+    entries.forEach(function (c) {
+        var id = 'chkUrdCopyCo_' + c.code;
+        var $item = $('<div>', { class: 'urd-multi-checkbox-item' });
+        var $label = $('<label>', { for: id });
+        $label.append($('<input>', {
+            type: 'checkbox',
+            id: id,
+            class: 'urd-copy-company-chk',
+            value: c.code,
+            'data-label': c.name,
+            checked: !!(_urdCopyCompanyApplied && _urdCopyCompanyApplied[String(c.code)])
+        }));
+        $label.append($('<span>').text(c.name));
+        $item.append($label);
+        $list.append($item);
+    });
+    syncUrdCopyCompanySelectAll();
+    updateUrdCopyCompanyTriggerText();
+}
+function applyUrdCopyCompanySearch(term) {
+    var q = (term || '').toString().trim().toLowerCase();
+    $('#urdCopyCompanyCheckList .urd-multi-checkbox-item').each(function () {
+        var text = ($(this).text() || '').trim().toLowerCase();
+        $(this).toggleClass('is-hidden', !!(q && text.indexOf(q) === -1));
+    });
+}
+function renderUrdCopyFromCompany() {
+    var dashboardCode = parseInt($('#ddlCompany').val(), 10) || 0;
+    var $from = $('#ddlUrdCopyFromCompany').empty();
+    $from.append($('<option>', { value: '0', text: '— Select Company —' }));
+    (_urdCompanyRows || []).forEach(function (c) {
+        var code = companyOptionCode(c);
+        if (!code) return;
+        $from.append($('<option>', { value: code, text: companyOptionText(c) }));
+    });
+    if (dashboardCode && $from.find('option[value="' + dashboardCode + '"]').length) {
+        $from.val(String(dashboardCode));
+    }
+}
+function renderUrdCopyFromGroup() {
+    var $from = $('#ddlUrdCopyFromGroup').empty();
+    $from.append($('<option>', { value: '0', text: '— Same as To Group —' }));
+    urdCopyGroupEntries().forEach(function (g) {
+        $from.append($('<option>', { value: g.code, text: g.name }));
+    });
+}
+function syncUrdCopyGroupSelectAll() {
+    var $boxes = $('#urdCopyGroupCheckList .urd-copy-group-chk');
+    var total = $boxes.length;
+    var checked = $boxes.filter(':checked').length;
+    var $selectAll = $('#chkUrdCopyGroupSelectAll');
+    if (!$selectAll.length) return;
+    $selectAll.prop('checked', total > 0 && checked === total);
+    $selectAll.prop('indeterminate', checked > 0 && checked < total);
+}
+function updateUrdCopyGroupTriggerText() {
+    var labels = $('#urdCopyGroupCheckList .urd-copy-group-chk:checked').map(function () {
+        return ($(this).attr('data-label') || '').toString().trim();
+    }).get().filter(Boolean);
+    var $text = $('#urdCopyGroupTriggerText');
+    if (!$text.length) return;
+    if (!labels.length) {
+        $text.text('Select groups').addClass('is-placeholder').attr('title', 'Select groups');
+        return;
+    }
+    var total = $('#urdCopyGroupCheckList .urd-copy-group-chk').length;
+    var shown = (labels.length === total && total > 0)
+        ? ('All groups (' + total + ')')
+        : (labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2) + ' more') : ''));
+    $text.text(shown).removeClass('is-placeholder').attr('title', labels.join(', '));
+}
+function applyUrdCopyGroupFromChecks() {
+    var entries = urdCopyGroupEntries();
+    var checked = $('#urdCopyGroupCheckList .urd-copy-group-chk:checked').map(function () {
+        return $(this).val();
+    }).get();
+    if (!checked.length || (entries.length && checked.length >= entries.length)) _urdCopyApplied = null;
+    else _urdCopyApplied = urdCopySelectionMap(checked);
+    syncUrdCopyGroupSelectAll();
+    updateUrdCopyGroupTriggerText();
+}
+function renderUrdCopyGroupList() {
+    var $list = $('#urdCopyGroupCheckList');
+    if (!$list.length) return;
+    $list.empty();
+    var entries = urdCopyGroupEntries();
+    if (!entries.length) {
+        $list.append($('<div>', { class: 'urd-multi-empty' }).text('No groups found.'));
+        syncUrdCopyGroupSelectAll();
+        updateUrdCopyGroupTriggerText();
+        return;
+    }
+    entries.forEach(function (g) {
+        var id = 'chkUrdCopy_' + g.code;
+        var $item = $('<div>', { class: 'urd-multi-checkbox-item' });
+        var $label = $('<label>', { for: id });
+        $label.append($('<input>', {
+            type: 'checkbox',
+            id: id,
+            class: 'urd-copy-group-chk',
+            value: g.code,
+            'data-label': g.name,
+            checked: !_urdCopyApplied || !!_urdCopyApplied[String(g.code)]
+        }));
+        $label.append($('<span>').text(g.name));
+        $item.append($label);
+        $list.append($item);
+    });
+    syncUrdCopyGroupSelectAll();
+    updateUrdCopyGroupTriggerText();
+}
+function clearUrdCopyPanelPosition(panelId, listId) {
+    var panel = document.getElementById(panelId);
+    if (panel) {
+        ['position', 'left', 'width', 'right', 'top', 'bottom', 'z-index', 'max-height'].forEach(function (prop) {
+            panel.style.removeProperty(prop);
+        });
+    }
+    var list = document.getElementById(listId);
+    if (list) list.style.maxHeight = '';
+}
+function setUrdCopyCompanyOpen(isOpen) {
+    var $root = $('#urdCopyCompanyMulti');
+    if (!$root.length) return;
+    if (isOpen) setUrdCopyGroupOpen(false);
+    $root.toggleClass('is-open', !!isOpen);
+    $('#btnUrdCopyCompanyTrigger').attr('aria-expanded', isOpen ? 'true' : 'false');
+    clearUrdCopyPanelPosition('urdCopyCompanyPanel', 'urdCopyCompanyCheckList');
+    if (!isOpen) {
+        $('#txtUrdCopyCompanySearch').val('');
+        $('#urdCopyCompanyCheckList .urd-multi-checkbox-item').removeClass('is-hidden');
+    } else {
+        setTimeout(function () { $('#txtUrdCopyCompanySearch').trigger('focus'); }, 0);
+    }
+}
+function setUrdCopyGroupOpen(isOpen) {
+    var $root = $('#urdCopyGroupMulti');
+    if (!$root.length) return;
+    if (isOpen) setUrdCopyCompanyOpen(false);
+    $root.toggleClass('is-open', !!isOpen);
+    $('#btnUrdCopyGroupTrigger').attr('aria-expanded', isOpen ? 'true' : 'false');
+    clearUrdCopyPanelPosition('urdCopyGroupPanel', 'urdCopyGroupCheckList');
+    if (!isOpen) {
+        $('#txtUrdCopyGroupSearch').val('');
+        $('#urdCopyGroupCheckList .urd-multi-checkbox-item').removeClass('is-hidden');
+    } else {
+        setTimeout(function () { $('#txtUrdCopyGroupSearch').trigger('focus'); }, 0);
+    }
+}
+function applyUrdCopyGroupSearch(term) {
+    var q = (term || '').toString().trim().toLowerCase();
+    $('#urdCopyGroupCheckList .urd-multi-checkbox-item').each(function () {
+        var text = ($(this).text() || '').trim().toLowerCase();
+        $(this).toggleClass('is-hidden', !!(q && text.indexOf(q) === -1));
+    });
+}
+function resetUrdCopyDrag() {
+    var dialog = document.querySelector('.urd-copy-dialog');
+    if (!dialog) return;
+    dialog.removeAttribute('data-drag-x');
+    dialog.removeAttribute('data-drag-y');
+    dialog.style.removeProperty('translate');
+}
+function bindUrdCopyDrag() {
+    var handle = document.getElementById('urdCopyDragHandle');
+    var dialog = document.querySelector('.urd-copy-dialog');
+    if (!handle || !dialog || handle.dataset.dragBound === '1') return;
+    handle.dataset.dragBound = '1';
+    var drag = null;
+    handle.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button !== 0) return;
+        if (e.target.closest && e.target.closest('button, a, input, select, textarea, label')) return;
+        var rect = dialog.getBoundingClientRect();
+        drag = {
+            id: e.pointerId,
+            sx: e.clientX,
+            sy: e.clientY,
+            bx: parseFloat(dialog.getAttribute('data-drag-x')) || 0,
+            by: parseFloat(dialog.getAttribute('data-drag-y')) || 0,
+            left: rect.left,
+            top: rect.top,
+            width: rect.width
+        };
+        try { handle.setPointerCapture(e.pointerId); } catch (err) { }
+        document.body.classList.add('urd-copy-dragging');
+        setUrdCopyCompanyOpen(false);
+        setUrdCopyGroupOpen(false);
+        e.preventDefault();
+    });
+    handle.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = Math.min(Math.max(e.clientX - drag.sx, -drag.left - drag.width + 80), window.innerWidth - drag.left - 80);
+        var dy = Math.min(Math.max(e.clientY - drag.sy, -drag.top), window.innerHeight - drag.top - 48);
+        var x = drag.bx + dx;
+        var y = drag.by + dy;
+        dialog.setAttribute('data-drag-x', x);
+        dialog.setAttribute('data-drag-y', y);
+        dialog.style.translate = x + 'px ' + y + 'px';
+    });
+    function endDrag(e) {
+        if (!drag || (e && e.pointerId !== drag.id)) return;
+        drag = null;
+        document.body.classList.remove('urd-copy-dragging');
+    }
+    handle.addEventListener('pointerup', endDrag);
+    handle.addEventListener('pointercancel', endDrag);
+}
+function closeUrdCopyModal() {
+    setUrdCopyCompanyOpen(false);
+    setUrdCopyGroupOpen(false);
+    resetUrdCopyDrag();
+    $('#urdCopyBackdrop').removeClass('is-open').hide();
+}
+function openUrdCopyModal() {
+    if (!_urdCompanyRows.length) {
+        toastr.warning('No company is available.');
+        return;
+    }
+    _urdCopyApplied = null;
+    _urdCopyCompanyApplied = null;
+    $('#urdCopyTitle').text('Copy Rights');
+    renderUrdCopyFromCompany();
+    renderUrdCopyFromGroup();
+    $('#txtUrdCopyCompanySearch').val('');
+    $('#txtUrdCopyGroupSearch').val('');
+    renderUrdCopyCompanyList();
+    renderUrdCopyGroupList();
+    resetUrdCopyDrag();
+    var backdrop = document.getElementById('urdCopyBackdrop');
+    if (backdrop && backdrop.parentElement !== document.body) document.body.appendChild(backdrop);
+    $('#urdCopyBackdrop').css('display', 'flex').addClass('is-open');
+}
+function urdCopySucceeded(res) {
+    if (!res) return false;
+    var status = res.Status != null ? res.Status : res.status;
+    if (typeof status === 'number') return status > 0;
+    var text = String(status == null ? '' : status).trim().toLowerCase();
+    if (text === '1' || text === 'y' || text === 'success' || text === 'true') return true;
+    var n = parseInt(text, 10);
+    return !isNaN(n) && String(n) === text && n > 0;
+}
+function confirmUrdCopy() {
+    var fromCode = urdCopyFromCompanyCode();
+    var fromGroup = urdCopyFromGroupCode();
+    var toCodes = $('#urdCopyCompanyCheckList .urd-copy-company-chk:checked').map(function () {
+        return parseInt($(this).val(), 10) || 0;
+    }).get().filter(function (n) { return n > 0; });
+    if (!fromCode) {
+        toastr.warning('Select the company to copy rights from.');
+        return;
+    }
+    if (!toCodes.length) {
+        toastr.warning('Select at least one company to copy rights to.');
+        return;
+    }
+    var checked = $('#urdCopyGroupCheckList .urd-copy-group-chk:checked').map(function () {
+        return $(this).val();
+    }).get();
+    if (!checked.length) {
+        toastr.warning('Select at least one group.');
+        setUrdCopyGroupOpen(true);
+        return;
+    }
+    var codes = checked;
+    var jobs = [];
+    toCodes.forEach(function (toCode) {
+        if (fromGroup) {
+            jobs.push({ toCode: toCode, fromGroup: fromGroup, codes: codes });
+            return;
+        }
+        codes.forEach(function (groupCode) {
+            jobs.push({ toCode: toCode, fromGroup: groupCode, codes: [groupCode] });
+        });
+    });
+    $('#btnUrdCopyConfirm').prop('disabled', true);
+    var calls = jobs.map(function (job) {
+        return UserRightDashboardService.SaveCopyCompanyRights({
+            FromCompanyCode: fromCode,
+            ToCompanyCode: job.toCode,
+            FromGroupMaster_Code: job.fromGroup,
+            ToGroupMaster_Codes: job.codes.join(','),
+            GroupMaster_Codes: job.codes.join(',')
+        }).then(function (res) {
+            return {
+                ok: urdCopySucceeded(res),
+                message: (res && (res.Message || res.message || res.Msg)) || ''
+            };
+        }).catch(function () {
+            return { ok: false, message: '' };
+        });
+    });
+    Promise.all(calls).then(function (results) {
+        $('#btnUrdCopyConfirm').prop('disabled', false);
+        var failed = results.filter(function (r) { return !r.ok; });
+        if (!failed.length) {
+            toastr.success((results[0] && results[0].message) || 'Rights copied.');
+            closeUrdCopyModal();
+            return;
+        }
+        if (failed.length === results.length) {
+            toastr.error((failed[0] && failed[0].message) || 'Could not copy rights.');
+            return;
+        }
+        toastr.warning((results.length - failed.length) + ' of ' + results.length + ' copies completed.');
+    });
+}
+function ensureUrdCopyChrome() {
+    if (!document.getElementById('btnCopyUrd')) {
+        $('#btnDownloadUrd').after(
+            '<button type="button" class="urd-btn-download" id="btnCopyUrd" title="Copy rights" aria-label="Copy rights"><i class="fas fa-copy" aria-hidden="true"></i></button>'
+        );
+    }
+    var existingBackdrop = document.getElementById('urdCopyBackdrop');
+    if (existingBackdrop && existingBackdrop.parentElement !== document.body) {
+        document.body.appendChild(existingBackdrop);
+    }
+    if (!document.getElementById('urdCopyBackdrop')) {
+        $('body').append(
+            '<div id="urdCopyBackdrop" class="urd-copy-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="urdCopyTitle">' +
+            '<div class="urd-copy-dialog"><div class="urd-copy-title" id="urdCopyDragHandle" title="Drag to move">' +
+            '<span class="urd-copy-title-main"><i class="fas fa-grip-vertical urd-copy-grip" aria-hidden="true"></i>' +
+            '<span id="urdCopyTitle">Copy Rights</span></span>' +
+            '<button type="button" class="urd-copy-close" id="btnUrdCopyClose" aria-label="Close">&times;</button></div>' +
+            '<div class="urd-copy-body">' +
+            '<div class="urd-copy-pair">' +
+            '<div class="urd-copy-field"><label for="ddlUrdCopyFromCompany">From Company</label><select id="ddlUrdCopyFromCompany"></select></div>' +
+            '<div class="urd-copy-field"><label for="btnUrdCopyCompanyTrigger">To Company</label>' +
+            '<div id="urdCopyCompanyMulti" class="urd-multi-checkbox-root">' +
+            '<button type="button" id="btnUrdCopyCompanyTrigger" class="urd-multi-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+            '<span id="urdCopyCompanyTriggerText" class="urd-multi-trigger-text is-placeholder">Select companies</span>' +
+            '<i class="fas fa-chevron-down urd-multi-trigger-arrow" aria-hidden="true"></i></button>' +
+            '<div id="urdCopyCompanyPanel" class="urd-multi-panel" role="listbox">' +
+            '<div class="urd-multi-checkbox-search"><input type="text" id="txtUrdCopyCompanySearch" placeholder="Search companies…" autocomplete="off" /></div>' +
+            '<div class="urd-multi-checkbox-selectall"><label><input type="checkbox" id="chkUrdCopyCompanySelectAll" />Select All</label></div>' +
+            '<div id="urdCopyCompanyCheckList" class="urd-multi-checkbox-list"></div></div></div></div></div>' +
+            '<div class="urd-copy-pair">' +
+            '<div class="urd-copy-field"><label for="ddlUrdCopyFromGroup">From Group</label><select id="ddlUrdCopyFromGroup"></select></div>' +
+            '<div class="urd-copy-field"><label for="btnUrdCopyGroupTrigger">To Group</label>' +
+            '<div id="urdCopyGroupMulti" class="urd-multi-checkbox-root">' +
+            '<button type="button" id="btnUrdCopyGroupTrigger" class="urd-multi-trigger" aria-haspopup="listbox" aria-expanded="false">' +
+            '<span id="urdCopyGroupTriggerText" class="urd-multi-trigger-text is-placeholder">Select groups</span>' +
+            '<i class="fas fa-chevron-down urd-multi-trigger-arrow" aria-hidden="true"></i></button>' +
+            '<div id="urdCopyGroupPanel" class="urd-multi-panel" role="listbox">' +
+            '<div class="urd-multi-checkbox-search"><input type="text" id="txtUrdCopyGroupSearch" placeholder="Search groups…" autocomplete="off" /></div>' +
+            '<div class="urd-multi-checkbox-selectall"><label><input type="checkbox" id="chkUrdCopyGroupSelectAll" />Select All</label></div>' +
+            '<div id="urdCopyGroupCheckList" class="urd-multi-checkbox-list"></div></div></div></div></div></div>' +
+            '<div class="urd-copy-actions"><button type="button" class="is-primary" id="btnUrdCopyConfirm">COPY</button>' +
+            '<button type="button" id="btnUrdCopyCancel">CANCEL</button></div></div></div>'
+        );
+    }
+}
+function bindUrdCopyModal() {
+    ensureUrdCopyChrome();
+    bindUrdCopyDrag();
+    $('#btnCopyUrd').off('click.urdCopy').on('click.urdCopy', openUrdCopyModal);
+    $('#btnUrdCopyClose, #btnUrdCopyCancel').off('click.urdCopy').on('click.urdCopy', closeUrdCopyModal);
+    $('#urdCopyBackdrop').off('click.urdCopy').on('click.urdCopy', function (e) {
+        if (e.target === this) closeUrdCopyModal();
+    });
+    $('#btnUrdCopyCompanyTrigger').off('click.urdCopy').on('click.urdCopy', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setUrdCopyCompanyOpen(!$('#urdCopyCompanyMulti').hasClass('is-open'));
+    });
+    $('#btnUrdCopyGroupTrigger').off('click.urdCopy').on('click.urdCopy', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setUrdCopyGroupOpen(!$('#urdCopyGroupMulti').hasClass('is-open'));
+    });
+    $('#urdCopyCompanyPanel, #urdCopyGroupPanel').off('click.urdCopy').on('click.urdCopy', function (e) {
+        e.stopPropagation();
+    });
+    $(document).off('click.urdCopyMulti').on('click.urdCopyMulti', function (e) {
+        if (!$(e.target).closest('#urdCopyCompanyMulti, #urdCopyCompanyPanel').length) setUrdCopyCompanyOpen(false);
+        if (!$(e.target).closest('#urdCopyGroupMulti, #urdCopyGroupPanel').length) setUrdCopyGroupOpen(false);
+    });
+    $('#ddlUrdCopyFromCompany').off('change.urdCopy');
+    $('#chkUrdCopyCompanySelectAll').off('change.urdCopy').on('change.urdCopy', function () {
+        $('#urdCopyCompanyCheckList .urd-copy-company-chk').prop('checked', $(this).is(':checked'));
+        applyUrdCopyCompanyFromChecks();
+    });
+    $(document).off('change.urdCopyCo', '.urd-copy-company-chk').on('change.urdCopyCo', '.urd-copy-company-chk', function () {
+        applyUrdCopyCompanyFromChecks();
+    });
+    $('#txtUrdCopyCompanySearch').off('input.urdCopy').on('input.urdCopy', function () {
+        applyUrdCopyCompanySearch($(this).val());
+    });
+    $('#chkUrdCopyGroupSelectAll').off('change.urdCopy').on('change.urdCopy', function () {
+        $('#urdCopyGroupCheckList .urd-copy-group-chk').prop('checked', $(this).is(':checked'));
+        applyUrdCopyGroupFromChecks();
+    });
+    $(document).off('change.urdCopy', '.urd-copy-group-chk').on('change.urdCopy', '.urd-copy-group-chk', function () {
+        applyUrdCopyGroupFromChecks();
+    });
+    $('#txtUrdCopyGroupSearch').off('input.urdCopy').on('input.urdCopy', function () {
+        applyUrdCopyGroupSearch($(this).val());
+    });
+    $(document).off('click.urdCopyGroup');
+    $('#btnUrdCopyConfirm').off('click.urdCopy').on('click.urdCopy', confirmUrdCopy);
+    $(document).off('keydown.urdCopy').on('keydown.urdCopy', function (e) {
+        if (e.key !== 'Escape' || !$('#urdCopyBackdrop').is(':visible')) return;
+        if ($('#urdCopyCompanyMulti').hasClass('is-open') || $('#urdCopyGroupMulti').hasClass('is-open')) {
+            setUrdCopyCompanyOpen(false);
+            setUrdCopyGroupOpen(false);
+            return;
+        }
+        closeUrdCopyModal();
+    });
 }
 
 function extractArray(res) {

@@ -1165,4 +1165,25 @@
     </div>
 </div>
 
+<!-- No Stock Rows Save Confirmation Modal (Partial Transfer) -->
+<div class="modal fade" id="noStockSaveModal" tabindex="-1" role="dialog" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;">
+                <h5 class="modal-title"><i class="fa fa-exclamation-triangle me-2"></i>No Stock — Confirm Save</h5>
+                <button type="button" class="close" aria-label="Close" onclick="$('#noStockSaveModal').modal('hide');"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <div id="noStockSaveMsg" style="font-size:0.95rem;"></div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-success" id="btnConfirmNoStockSave" onclick="ConfirmSaveNoStockRows();">
+                    <i class="fa fa-check me-1"></i> Yes, Save
+                </a>
+                <a class="btn btn-secondary" onclick="$('#noStockSaveModal').modal('hide');">No</a>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js?v1"></script>

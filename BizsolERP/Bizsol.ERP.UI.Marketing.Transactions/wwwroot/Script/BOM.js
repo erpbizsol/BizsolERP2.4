@@ -21,7 +21,6 @@ let G_ExpenseLoadedForKey = '';
 let G_CopyFromSource        = { active: false, projectCode: 0, subProjectCode: 0, projectName: '', subProjectDesp: '' };
 
 const BOM_MAX_RATE    = 999999.99;
-const BOM_MAX_QTY     = 99999.99;
 // const BOM_MAX_AMOUNT  = 99999999.99;
 const BOM_MAX_GST_PCT = 100;
 
@@ -70,6 +69,19 @@ $(document).ready(function () {
     $('#bomSearch').on('input', function () {
         filterBOMs($(this).val().toLowerCase().trim());
     });
+
+    ensureBomGridSearchUi();
+    $('#bomGridSearch').on('input', function () {
+        filterBomEntryGrid();
+    });
+    $('#btnClearBomGridSearch').on('click', function () {
+        $('#bomGridSearch').val('');
+        filterBomEntryGrid();
+        $('#bomGridSearch').trigger('focus');
+    });
+
+    ensureBomItemSelect2Styles();
+    $('#dvBomTableWrap').on('scroll.bomItemS2', closeOpenBomItemDropdowns);
 
     $('#dvBOMViewModal, #dvBOMCopyFromModal, #dvBomAmendmentHistoryModal, #dvBOMDeleteConfirmModal')
         .on('shown.bs.modal', function () {
@@ -309,6 +321,89 @@ function filterBOMs(query) {
     bindBOMGrid(filtered);
 }
 
+function ensureBomGridSearchUi() {
+    if ($('#bomGridSearch').length) return;
+
+    if (!document.getElementById('bom-grid-search-styles')) {
+        const style = document.createElement('style');
+        style.id = 'bom-grid-search-styles';
+        style.textContent = [
+            '.bom-grid-search-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 22px 12px;border-bottom:1px solid var(--border-light,#e5e7eb);background:#f8fafc;}',
+            '.bom-grid-search-wrap{position:relative;flex:1;min-width:220px;max-width:420px;}',
+            '.bom-grid-search-wrap>i.fa-search{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;pointer-events:none;}',
+            '#bomGridSearch{width:100%;padding:8px 34px 8px 36px;border-radius:10px;border:1.5px solid #e5e7eb;font-size:13.5px;outline:none;background:#fff;color:#0f172a;}',
+            '#bomGridSearch:focus{border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.15);}',
+            '.bom-grid-search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;border:none;border-radius:6px;background:transparent;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;}',
+            '.bom-grid-search-clear:hover{background:rgba(239,68,68,.1);color:#ef4444;}',
+            '.bom-grid-search-meta{font-size:12.5px;font-weight:600;color:#64748b;white-space:nowrap;}',
+            '.bom-grid-search-meta.is-empty{color:#b45309;}',
+            '@media (max-width:768px){.bom-grid-search-bar{padding:10px 14px;}.bom-grid-search-wrap{max-width:100%;}}'
+        ].join('');
+        document.head.appendChild(style);
+    }
+
+    const bar = $(
+        '<div class="bom-grid-search-bar">' +
+            '<div class="bom-grid-search-wrap">' +
+                '<i class="fas fa-search"></i>' +
+                '<input type="text" id="bomGridSearch" placeholder="Search item, spec, category, qty, amount…" autocomplete="off" />' +
+                '<button type="button" id="btnClearBomGridSearch" class="bom-grid-search-clear" title="Clear search" style="display:none;" aria-label="Clear search">' +
+                    '<i class="fas fa-times"></i>' +
+                '</button>' +
+            '</div>' +
+            '<span id="bomGridSearchMeta" class="bom-grid-search-meta"></span>' +
+        '</div>'
+    );
+
+    if ($('#dvBomTableWrap').length) bar.insertBefore('#dvBomTableWrap');
+    else $('#dvBOMEntry').prepend(bar);
+}
+
+function clearBomGridSearch() {
+    $('#bomGridSearch').val('');
+    filterBomEntryGrid();
+}
+
+function bomRowSearchText($tr) {
+    const parts = [];
+    $tr.find('input, textarea').each(function () {
+        const v = ($(this).val() || '').toString().trim();
+        if (v) parts.push(v);
+    });
+    $tr.find('select').each(function () {
+        const val = $(this).val();
+        if (val == null || String(val) === '' || String(val) === '0') return;
+        const text = ($(this).find('option:selected').text() || '').replace(/\s+/g, ' ').trim();
+        if (text) parts.push(text);
+    });
+    return parts.join(' ').toLowerCase();
+}
+
+/** Hide entry-grid rows that do not match the search box. Rows stay in the DOM so Save still includes them. */
+function filterBomEntryGrid() {
+    const query = ($('#bomGridSearch').val() || '').toLowerCase().trim();
+    const $table = isExpenseMode() ? $('#tblExpenseBOM') : $('#tblBOM');
+    const $rows = $table.find('tbody > tr');
+    let shown = 0;
+    $rows.each(function () {
+        const match = !query || bomRowSearchText($(this)).indexOf(query) >= 0;
+        $(this).toggle(match);
+        if (match) shown++;
+    });
+    const $meta = $('#bomGridSearchMeta');
+    if (!query) {
+        $('#btnClearBomGridSearch').hide();
+        $meta.text('').removeClass('is-empty');
+        return;
+    }
+    $('#btnClearBomGridSearch').show();
+    if (!shown) {
+        $meta.text('No matching rows').addClass('is-empty');
+    } else {
+        $meta.text('Showing ' + shown + ' of ' + $rows.length).removeClass('is-empty');
+    }
+}
+
 function normalizeAmendmentHistoryResponse(resp) {
     if (Array.isArray(resp)) return resp;
     if (resp && Array.isArray(resp.data)) return resp.data;
@@ -525,6 +620,155 @@ function openBomAmendmentHistoryModal(projectMasterCode, subProjectMasterCode) {
         });
 }
 
+let G_ViewBomToken = 0;
+
+function viewCategoryLabel(row) {
+    const fromRow = (row.CategoryDesp || row.CategoryName || row.ProjectCategory || row.PrjCategory || row.ProjectCategoryDesp || '').toString().trim();
+    if (fromRow) return fromRow;
+    const code = row.ProjectCategory_Code || 0;
+    const match = (G_CategoryList || []).find(function (c) {
+        return String(c.Code || 0) === String(code || 0);
+    });
+    if (match) {
+        return (match.CategoryDesp || match.CategoryName || match.Category || '').toString().trim() || ('Category ' + code);
+    }
+    return code ? ('Category ' + code) : 'Uncategorized';
+}
+
+function viewBomLineAmounts(row) {
+    const qty = parseFloat(String(row.QtyRequired || 0).replace(/,/g, '')) || 0;
+    const amount = parseBomMoney(row.Amount);
+    const gstRate = parseFloat(row.GSTRate != null ? row.GSTRate : (row.GSTPercent != null ? row.GSTPercent : 0)) || 0;
+    const total = amount + (amount * gstRate / 100);
+    return { qty: qty, amount: amount, total: total };
+}
+
+function viewExpenseGroupLabel(row) {
+    const fromRow = (row.ExpenseGroupDesp || row.ExpenseGroupName || row.Desp || row.ExpenseGroup || '').toString().trim();
+    if (fromRow) return fromRow;
+    const code = row.ExpenseGroupMaster_Code || 0;
+    const match = (G_ExpenseGroupList || []).find(function (g) {
+        return String(g.Code || 0) === String(code || 0);
+    });
+    if (match && match.Desp) return match.Desp;
+    return code ? ('Group ' + code) : 'Uncategorized';
+}
+
+function viewSummaryRowHtml(label, qtyText, amount, total) {
+    return '<tr>' +
+        '<td><span class="uom-badge">' + escHtml(label) + '</span></td>' +
+        '<td class="right">' + escHtml(qtyText) + '</td>' +
+        '<td class="right">' + escHtml(formatInrAmountNum(amount, 2, 2)) + '</td>' +
+        '<td class="right"><strong>' + escHtml(formatInrAmountNum(total, 2, 2)) + '</strong></td>' +
+        '</tr>';
+}
+
+function renderViewCombinedSummary(bomRows, expenseRows) {
+    const groups = {};
+    (bomRows || []).forEach(function (row) {
+        const line = viewBomLineAmounts(row);
+        const hasItem = !!(row.ItemMaster_Code || row.ItemName);
+        if (!hasItem && line.qty === 0 && line.amount === 0 && line.total === 0) return;
+        const code = row.ProjectCategory_Code || 0;
+        const key = code ? String(code) : '_uncat';
+        if (!groups[key]) groups[key] = { label: viewCategoryLabel(row), qty: 0, amount: 0, total: 0 };
+        groups[key].qty += line.qty;
+        groups[key].amount += line.amount;
+        groups[key].total += line.total;
+    });
+
+    const expenseGroups = {};
+    (expenseRows || []).forEach(function (row) {
+        const code = parseInt(row.ExpenseGroupMaster_Code || 0, 10) || 0;
+        const amt = parseBomMoney(row.ExpenseAmount);
+        if (!code && amt === 0) return;
+        const key = code ? String(code) : '_none';
+        if (!expenseGroups[key]) expenseGroups[key] = { label: viewExpenseGroupLabel(row), amount: 0 };
+        expenseGroups[key].amount += amt;
+    });
+
+    const catKeys = Object.keys(groups).sort(function (a, b) {
+        const la = groups[a].label;
+        const lb = groups[b].label;
+        const ua = la.toLowerCase() === 'uncategorized';
+        const ub = lb.toLowerCase() === 'uncategorized';
+        if (ua !== ub) return ua ? 1 : -1;
+        return la.localeCompare(lb, undefined, { sensitivity: 'base', numeric: true });
+    });
+    const expKeys = Object.keys(expenseGroups).sort(function (a, b) {
+        return expenseGroups[a].label.localeCompare(expenseGroups[b].label, undefined, { sensitivity: 'base' });
+    });
+
+    const $body = $('#viewBomSummaryBody');
+    const $foot = $('#viewBomSummaryFoot');
+    const $footer = $('#viewBomSummaryFooter');
+    if (!catKeys.length && !expKeys.length) {
+        $body.html('<tr><td colspan="4" class="center">No summary.</td></tr>');
+        $foot.empty();
+        $footer.empty();
+        return;
+    }
+
+    let gQty = 0, gAmount = 0, gTotal = 0;
+    const rowsHtml = catKeys.map(function (k) {
+        const g = groups[k];
+        gQty += g.qty;
+        gAmount += g.amount;
+        gTotal += g.total;
+        return viewSummaryRowHtml(g.label, formatInrQtyNum(g.qty), g.amount, g.total);
+    }).concat(expKeys.map(function (k) {
+        const g = expenseGroups[k];
+        gAmount += g.amount;
+        gTotal += g.amount;
+        return viewSummaryRowHtml(g.label, '—', g.amount, g.amount);
+    })).join('');
+
+    $body.html(rowsHtml);
+    $foot.html(
+        '<tr>' +
+        '<td><strong>Grand Total</strong></td>' +
+        '<td class="right">' + escHtml(formatInrQtyNum(gQty)) + '</td>' +
+        '<td class="right">' + escHtml(formatInrAmountNum(gAmount, 2, 2)) + '</td>' +
+        '<td class="right">' + escHtml(formatInrAmountNum(gTotal, 2, 2)) + '</td>' +
+        '</tr>'
+    );
+    $footer.html(
+        '<div class="bom-summary-footer-row bom-summary-footer-total-amt">' +
+        '<span class="bom-summary-footer-label">Total Amount :</span> ' +
+        '<span class="bom-summary-footer-value">' + escHtml(formatInrAmountNum(gTotal, 2, 2)) + '</span></div>' +
+        '<div class="bom-summary-footer-row bom-summary-footer-amt-words">' +
+        '<span class="bom-summary-footer-label">Amount In Words :</span> ' +
+        '<span class="bom-summary-footer-value">' + escHtml(inrAmountWordsRupeeSymbol(gTotal)) + '</span></div>'
+    );
+}
+
+function loadViewBomSummaries(projectCode, subCode, token) {
+    const categoryPromise = (G_CategoryList && G_CategoryList.length)
+        ? Promise.resolve()
+        : loadCategoryAndWorkTypeMaster();
+    const expenseListPromise = ensureExpenseGroupList();
+    const bomPromise = (BOMService && typeof BOMService.GetBOMByCode === 'function')
+        ? BOMService.GetBOMByCode(projectCode, subCode).catch(function () { return []; })
+        : Promise.resolve([]);
+    const expensePromise = (BOMService && typeof BOMService.GetExpenseBOMByCode === 'function')
+        ? BOMService.GetExpenseBOMByCode(projectCode, subCode).catch(function () { return []; })
+        : Promise.resolve([]);
+
+    Promise.all([categoryPromise, expenseListPromise, bomPromise, expensePromise])
+        .then(function (results) {
+            if (token !== G_ViewBomToken) return;
+            renderViewCombinedSummary(
+                normalizeBOMDetailResponse(results[2]),
+                normalizeBOMDetailResponse(results[3])
+            );
+        })
+        .catch(function () {
+            if (token !== G_ViewBomToken) return;
+            $('#viewBomSummaryBody').html('<tr><td colspan="4" class="center">Could not load summary.</td></tr>');
+            $('#viewBomSummaryFoot, #viewBomSummaryFooter').empty();
+        });
+}
+
 function viewBOM(id, subId) {
     if (!G_BOMList || !G_BOMList.length) return;
     const row = G_BOMList.find(function (x) {
@@ -536,13 +780,14 @@ function viewBOM(id, subId) {
 
     $('#viewBOMProjectName').text(row.ProjectName || row.ProjectDesp || '—');
     $('#viewBOMSubProjectName').text(row.SubProjectName || row.SubProjectDesp || '—');
-    $('#viewBOMTotalItems').text(row.TotalItems || 0);
-    $('#viewBOMTotalQty').text(row.TotalQty != null ? formatInrQtyNum(parseFloat(row.TotalQty)) : '—');
-    $('#viewBOMAmount').text(formatInrAmountNum(getBomListBaseAmount(row), 2, 2));
-    $('#viewBOMTotalAmount').text(formatInrAmountNum(parseFloat(row.TotalAmount || 0), 2, 2));
-    if ($('#viewBOMExpenseAmount').length) {
-        $('#viewBOMExpenseAmount').text(formatInrAmountNum(parseFloat(row.ExpenseAmount || 0), 2, 2));
-    }
+
+    $('#viewBomSummaryBody').html('<tr><td colspan="4" class="center">Loading…</td></tr>');
+    $('#viewBomSummaryFoot, #viewBomSummaryFooter').empty();
+
+    const token = ++G_ViewBomToken;
+    const projectCode = parseInt(row.ProjectMaster_Code || row.Code || id || 0, 10) || 0;
+    const subCode = parseInt(row.SubProjectMaster_Code || subId || 0, 10) || 0;
+    loadViewBomSummaries(projectCode, subCode, token);
 
     showModal('dvBOMViewModal');
 }
@@ -567,9 +812,11 @@ function setEntryMode(mode, options) {
     if (next === 'EXPENSE') {
         $('#rdoExpenseMode').prop('checked', true);
         $('#rdoBomMode').prop('checked', false);
+        $('#bomGridSearch').attr('placeholder', 'Search expense group or amount…');
     } else {
         $('#rdoBomMode').prop('checked', true);
         $('#rdoExpenseMode').prop('checked', false);
+        $('#bomGridSearch').attr('placeholder', 'Search item, spec, category, qty, amount…');
     }
 
     if (next === 'EXPENSE') {
@@ -585,6 +832,7 @@ function setEntryMode(mode, options) {
                 loadExpenseForCurrentSelection();
             }
             refreshExpenseSummary();
+            filterBomEntryGrid();
         });
     } else {
         $('#dvExpenseTableWrap').hide();
@@ -595,6 +843,7 @@ function setEntryMode(mode, options) {
             addNewBomRow();
         }
         refreshBOMSummary();
+        filterBomEntryGrid();
     }
 }
 
@@ -705,6 +954,7 @@ function bindBomHeaderFromDetailRows(detailRows, options) {
  * Used after load and after Save so a second Save sends real detail Codes, not 0.
  */
 function applyBomDetailRows(detailRows) {
+    releaseBomItemDropdowns();
     $('#tblBOM tbody').empty();
 
     if (detailRows.length > 0) {
@@ -722,6 +972,7 @@ function applyBomDetailRows(detailRows) {
             setWorkTypeSilent($tr, d.WorkTypeMaster_Code || 0, d.WorkTypeDesp || '');
 
             var $itemDdl = $tr.find('.bom-item');
+            destroyBomItemSelect2($itemDdl);
             $itemDdl.empty().append('<option value="">Select</option>');
             if (d.ItemMaster_Code) {
                 var cachedUom = getUomTextFromCache(d.WorkTypeDesp || '', d.ItemMaster_Code);
@@ -776,6 +1027,7 @@ function applyBomDetailRows(detailRows) {
         addNewBomRow();
         refreshBOMSummary();
     }
+    filterBomEntryGrid();
 }
 
 function openBOMFromList(id, mode, subProjectCode) {
@@ -1084,6 +1336,7 @@ function prepareCopyFromDetailRows(detailRows) {
 }
 
 function clearBomTableAndSummary() {
+    releaseBomItemDropdowns();
     $('#tblBOM tbody').empty();
     $('#tblExpenseBOM tbody').empty();
     $('#tblBOMSummary tbody').empty();
@@ -1263,6 +1516,7 @@ function resetBomForm() {
     G_ExpenseLoadedForKey = '';
     clearCopyFromSession();
 
+    releaseBomItemDropdowns();
     $('#hfBOMCode').val(0);
     $('#ddlProject').val('').prop('disabled', false);
     $('#ddlSubProject').empty().append('<option value="">Select project first</option>').prop('disabled', false);
@@ -1281,6 +1535,8 @@ function resetBomForm() {
     $('#rdoBomMode').prop('checked', true);
     $('#rdoExpenseMode').prop('checked', false);
     G_EntryMode = 'BOM';
+    $('#bomGridSearch').attr('placeholder', 'Search item, spec, category, qty, amount…');
+    clearBomGridSearch();
     $('#dvExpenseTableWrap').hide();
     $('#dvBomTableWrap').show();
     $('#bomEntryScrollHint').show();
@@ -1299,14 +1555,14 @@ function addNewBomRow() {
                     <option value="">Select</option>
                 </select>
             </td>
-            <td>
+            <td class="bom-col-work-type">
                 <select class="bom-select bom-work-type">
                     <option value="">Select</option>
                 </select>
             </td>
             <td class="bom-col-item-name">
-                <div style="display:flex;align-items:center;gap:4px;">
-                    <select class="bom-select bom-item" style="flex:1;min-width:0;">
+                <div class="bom-item-wrap">
+                    <select class="bom-select bom-item">
                         <option value="">Select</option>
                     </select>
                     <button type="button" class="item-add-btn js-open-item-master" title="Add New Item">
@@ -1357,6 +1613,127 @@ function addNewBomRow() {
     initRowCategoryDropdown($tr);
     initRowWorkTypeDropdown($tr);
     initRowEvents($tr);
+    initBomItemSelect2($tr.find('.bom-item'));
+}
+
+function closeOpenBomItemDropdowns() {
+    $('#tblBOM .bom-item').each(function () {
+        const s2 = $(this).data('select2');
+        if (s2 && s2.isOpen()) $(this).select2('close');
+    });
+}
+
+function destroyBomItemSelect2($item) {
+    if ($item && $item.length && $.fn.select2 && $item.data('select2')) {
+        $item.select2('destroy');
+    }
+}
+
+function releaseBomItemDropdowns() {
+    $('#tblBOM .bom-item').each(function () {
+        destroyBomItemSelect2($(this));
+    });
+}
+
+function focusBomItemSearch() {
+    const field = document.querySelector('.select2-container--open .select2-search__field');
+    if (!field) return;
+    field.setAttribute('placeholder', 'Search item');
+}
+
+function placeBomItemDropdown($item) {
+    const s2 = $item.data('select2');
+    if (!s2 || !s2.$container || !s2.$dropdown) return;
+    const rect = s2.$container[0].getBoundingClientRect();
+    const width = Math.round(Math.min(380, Math.max(rect.width, 300)));
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    s2.$dropdown[0].style.setProperty('width', width + 'px', 'important');
+    s2.$dropdown[0].style.setProperty('min-width', width + 'px', 'important');
+    s2.$dropdown[0].style.setProperty('max-width', width + 'px', 'important');
+    const holder = s2.$dropdown.parent()[0];
+    if (holder && holder !== document.body) {
+        holder.style.setProperty('width', width + 'px', 'important');
+        holder.style.setProperty('max-width', width + 'px', 'important');
+        holder.style.setProperty('left', left + 'px', 'important');
+    }
+}
+
+function ensureBomItemSelect2Styles() {
+    const old = document.getElementById('bom-item-s2-styles');
+    if (old) old.remove();
+    let style = document.getElementById('bom-entry-grid-styles');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'bom-entry-grid-styles';
+        document.head.appendChild(style);
+    }
+    style.textContent = [
+        '#tblBOM{table-layout:fixed !important;width:100% !important;min-width:1660px !important;max-width:none !important;}',
+        '#tblBOM thead th{overflow:visible !important;text-overflow:clip !important;white-space:nowrap !important;}',
+        '#tblBOM col.bom-c-sno{width:42px !important;}',
+        '#tblBOM col.bom-c-cat{width:124px !important;}',
+        '#tblBOM col.bom-c-wt{width:116px !important;}',
+        '#tblBOM col.bom-c-item{width:280px !important;}',
+        '#tblBOM col.bom-c-uom{width:72px !important;}',
+        '#tblBOM col.bom-c-spec{width:160px !important;}',
+        '#tblBOM col.bom-c-tol,#tblBOM col.bom-c-rate-tol{width:84px !important;min-width:84px !important;max-width:none !important;}',
+        '#tblBOM col.bom-c-qty{width:88px !important;}',
+        '#tblBOM col.bom-c-rate{width:110px !important;}',
+        '#tblBOM col.bom-c-gst-pct{width:76px !important;}',
+        '#tblBOM col.bom-c-amt{width:124px !important;}',
+        '#tblBOM col.bom-c-del{width:42px !important;}',
+        '#tblBOM thead th:last-child,#tblBOM tbody td:last-child{position:static !important;right:auto !important;z-index:auto !important;box-shadow:none !important;width:42px !important;min-width:42px !important;}',
+        '#tblBOM .bom-col-category{width:124px !important;min-width:124px !important;max-width:none !important;}',
+        '#tblBOM .bom-col-work-type{width:116px !important;min-width:116px !important;max-width:none !important;}',
+        '#tblBOM .bom-col-item-name{width:280px !important;min-width:280px !important;max-width:none !important;}',
+        '#tblBOM .bom-col-uom{width:72px !important;min-width:72px !important;max-width:72px !important;}',
+        '#tblBOM .bom-col-spec{width:160px !important;min-width:160px !important;max-width:none !important;}',
+        '#tblBOM .bom-col-tolerance,#tblBOM .bom-col-rate-tol{width:84px !important;min-width:84px !important;max-width:none !important;}',
+        '#tblBOM .bom-col-qty{width:88px !important;min-width:88px !important;}',
+        '#tblBOM .bom-col-gst-pct{width:76px !important;min-width:76px !important;}',
+        '#tblBOM .bom-col-rate{width:110px !important;min-width:110px !important;}',
+        '#tblBOM .bom-col-amount,#tblBOM .bom-col-gst-amt,#tblBOM .bom-col-total-amt{width:124px !important;min-width:124px !important;max-width:none !important;}',
+        '#tblBOM .bom-item-wrap{display:flex;align-items:center;gap:4px;min-width:0;}',
+        '#tblBOM .bom-col-item-name .select2-container{flex:1 1 0% !important;width:1px !important;min-width:0 !important;max-width:100%;}',
+        '#tblBOM .bom-col-item-name .select2-container--default .select2-selection--single .select2-selection__rendered{display:block !important;overflow:hidden !important;text-overflow:ellipsis !important;white-space:nowrap !important;line-height:28px !important;}',
+        'body>.select2-container--open:has(.bom-item-s2-dropdown){width:auto !important;min-width:0 !important;max-width:380px !important;}',
+        '.select2-dropdown.bom-item-s2-dropdown{width:340px !important;min-width:280px !important;max-width:380px !important;border:1px solid #d6d3f0 !important;border-radius:10px !important;box-shadow:0 12px 32px rgba(30,27,75,.18) !important;overflow:hidden !important;box-sizing:border-box !important;}',
+        '.select2-dropdown.bom-item-s2-dropdown .select2-search--dropdown{padding:8px 8px 4px;}',
+        '.select2-dropdown.bom-item-s2-dropdown .select2-search__field{width:100% !important;height:32px !important;margin:0 !important;border:1px solid #c7d2fe !important;border-radius:8px !important;padding:4px 8px !important;font-size:13px !important;box-sizing:border-box !important;}',
+        '.select2-dropdown.bom-item-s2-dropdown .select2-results__options{max-height:220px !important;}',
+        '.select2-dropdown.bom-item-s2-dropdown .select2-results__option{white-space:normal;word-break:break-word;line-height:1.35;padding:7px 10px;font-size:13px;}',
+        '@media (max-width:991px){',
+        '.bom-page{max-width:100% !important;overflow-x:clip !important;padding-bottom:12px !important;}',
+        '#dvBOMEntry,#dvBOMEntry.bom-card,#dvBOMSummary,#dvBOMSummary.bom-card{max-width:100% !important;min-width:0 !important;overflow:hidden !important;}',
+        '#dvBOMEntry .bom-card-toolbar,#dvBomTableWrap,#dvExpenseTableWrap,#dvBOMSummary .bom-table-wrap{max-width:100% !important;min-width:0 !important;}',
+        '#dvBomTableWrap,#dvBOMEntry .bom-entry-table-wrap,#dvExpenseTableWrap{overflow-x:auto !important;overflow-y:auto !important;}',
+        '#dvBOMSummary .bom-summary-table-wrap,#dvBOMSummary .bom-table-wrap{max-height:none !important;overflow-x:auto !important;overflow-y:visible !important;}',
+        '}'
+    ].join('');
+}
+
+function initBomItemSelect2($item) {
+    if (!$item || !$item.length || !$.fn.select2) return;
+    ensureBomItemSelect2Styles();
+    destroyBomItemSelect2($item);
+    $item.select2({
+        width: '100%',
+        dropdownParent: $(document.body),
+        placeholder: 'Select',
+        allowClear: false,
+        dropdownAutoWidth: false,
+        dropdownCssClass: 'bom-item-s2-dropdown',
+        minimumResultsForSearch: 0
+    });
+    $item.off('select2:open.bomItem').on('select2:open.bomItem', function () {
+        const $sel = $(this);
+        placeBomItemDropdown($sel);
+        focusBomItemSearch();
+        requestAnimationFrame(function () {
+            placeBomItemDropdown($sel);
+            focusBomItemSearch();
+        });
+    });
 }
 function initRowCategoryDropdown($tr) {
     const $cat = $tr.find('.bom-project-category');
@@ -1501,17 +1878,26 @@ function bindItemDropdownForRow($tr, options) {
 
     const $item = $tr.find('.bom-item');
     const prevItemCode = options.preselectCode || $item.val();
+    const reqToken = String(Date.now()) + Math.random();
+    $tr.data('bomItemReq', reqToken);
+    destroyBomItemSelect2($item);
     $item.empty().append('<option value="">Select</option>');
     if (!options.preserveFields) {
         $tr.find('.bom-uom').val('');
         $tr.attr('data-uom-code', 0);
     }
 
-    if (!selectedCode || !workTypeName) return;
+    if (!selectedCode || !workTypeName) {
+        initBomItemSelect2($item);
+        return;
+    }
 
     const cacheKey = workTypeName.toUpperCase();
 
     function bindItems(items) {
+        if ($tr.data('bomItemReq') !== reqToken) return;
+        destroyBomItemSelect2($item);
+        $item.empty().append('<option value="">Select</option>');
         (items || []).forEach(function (it) {
             const itemCode = it.Code || 0;
             const name     = (it.ItemName || '').trim();
@@ -1536,12 +1922,15 @@ function bindItemDropdownForRow($tr, options) {
                 });
             }
         }
+        initBomItemSelect2($item);
     }
 
     if (G_ItemCacheByWorkType[cacheKey]) {
         bindItems(G_ItemCacheByWorkType[cacheKey]);
         return;
     }
+
+    initBomItemSelect2($item);
 
     if (!BOMService || typeof BOMService.GetItemMasterList !== 'function') return;
 
@@ -1638,7 +2027,7 @@ function applyUOMsFromCache(cacheKey) {
 }
 function initRowEvents($tr) {
     $tr.find('.bom-qty-required').on('input', function () {
-        enforceNumericWithMax(this, 2, BOM_MAX_QTY);
+        enforceQtyInput(this);
         recalcAmount($tr);
     });
     $tr.find('.bom-est-rate').on('input', function () {
@@ -1659,17 +2048,21 @@ function deleteBomRow($tr) {
     const $tbody = $('#tblBOM tbody');
     if ($tbody.children('tr').length <= 1) {
         $tr.find('input.bom-input').val('');
-        $tr.find('select.bom-select').val('');
+        $tr.find('select.bom-select').not('.bom-item').val('');
+        $tr.find('.bom-item').val('').trigger('change');
         $tr.find('.bom-uom').val('');
-        $tr.attr('data-detail-code', 0).attr('data-uom-code', 0);
+        $tr.attr('data-detail-code', 0).attr('data-uom-code', 0).attr('data-item-code', 0);
         refreshBOMSummary();
+        filterBomEntryGrid();
         return;
     }
+    destroyBomItemSelect2($tr.find('.bom-item'));
     $tr.remove();
     $tbody.children('tr').each(function (idx) {
         $(this).find('td').first().text(idx + 1);
     });
     refreshBOMSummary();
+    filterBomEntryGrid();
 }
 function buildRowPayload($tr) {
     return {
@@ -1906,6 +2299,19 @@ function isValidNumber(val) {
     const v = val.toString().replace(/,/g, '').trim();
     return !!v && !isNaN(parseFloat(v));
 }
+/** Qty: up to 10 digits before the decimal, plus a float. */
+function enforceQtyInput(input) {
+    let v = (input.value || '').replace(/,/g, '').replace(/[^0-9.]/g, '');
+    const parts = v.split('.');
+    const intPart = (parts[0] || '').slice(0, 10);
+    if (parts.length === 1) {
+        input.value = intPart;
+        return;
+    }
+    const decPart = parts.slice(1).join('').slice(0, 3);
+    input.value = intPart + '.' + decPart;
+}
+
 function enforceNumeric(input, maxDecimals) {
     let v = (input.value || '').replace(/,/g, '').replace(/[^0-9.]/g, '');
     const parts = v.split('.');
@@ -2054,7 +2460,14 @@ function refreshBOMSummary() {
 
     let gQty = 0, gBaseAmt = 0, gTotalAmt = 0;
 
-    keys.sort().forEach(function (k) {
+    keys.sort(function (a, b) {
+        const la = String(groups[a].label || '');
+        const lb = String(groups[b].label || '');
+        const ua = la.toLowerCase() === 'uncategorized';
+        const ub = lb.toLowerCase() === 'uncategorized';
+        if (ua !== ub) return ua ? 1 : -1;
+        return la.localeCompare(lb, undefined, { sensitivity: 'base', numeric: true });
+    }).forEach(function (k) {
         const g = groups[k];
         gQty += g.qty;
         gBaseAmt += g.amount;
@@ -2303,6 +2716,7 @@ function deleteExpenseRow($tr) {
         $tr.find('.bom-expense-group').val('');
         $tr.find('.bom-expense-amount').val('');
         refreshExpenseSummary();
+        filterBomEntryGrid();
         return;
     }
     $tr.remove();
@@ -2310,6 +2724,7 @@ function deleteExpenseRow($tr) {
         $(this).find('td').first().text(idx + 1);
     });
     refreshExpenseSummary();
+    filterBomEntryGrid();
 }
 
 function applyExpenseDetailRows(detailRows) {
@@ -2318,6 +2733,7 @@ function applyExpenseDetailRows(detailRows) {
     if (!rows.length) {
         addNewExpenseRow();
         refreshExpenseSummary();
+        filterBomEntryGrid();
         return;
     }
     rows.forEach(function (d) {
@@ -2328,6 +2744,7 @@ function applyExpenseDetailRows(detailRows) {
         });
     });
     refreshExpenseSummary();
+    filterBomEntryGrid();
 }
 
 function loadExpenseForCurrentSelection() {

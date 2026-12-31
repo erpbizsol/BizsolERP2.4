@@ -1,0 +1,506 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<link href="~/_content/Bizsol.WebERP.UI.Shared/css/filter.css" rel="stylesheet" />
+<script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/StockYardPurchase.js?v=syp-v73"></script>
+
+<style>
+    .syp-header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 14px 14px 0 0; padding: 16px 22px 14px; margin-bottom: 0;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .syp-header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .syp-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex-shrink: 0; }
+    .syp-header-wrap .po-save-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        background: linear-gradient(135deg, #7c3aed, #6d28d9); border: 2px solid rgba(255,255,255,0.35);
+        color: #fff; border-radius: 10px; padding: 10px 18px; font-weight: 800; cursor: pointer;
+        font-size: 0.9rem; line-height: 1.2; min-height: 42px; white-space: nowrap;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+    }
+    .syp-header-wrap .po-save-btn:hover { color: #fff; opacity: 0.92; }
+    .syp-header-wrap button.po-save-btn { appearance: none; -webkit-appearance: none; }
+    .syp-header h5 { margin: 0; color: #fff; font-weight: 700; font-size: 1rem; }
+    .syp-header small { color: rgba(255,255,255,0.75); font-size: 0.78rem; display: block; margin-top: 2px; }
+    .syp-header-wrap .po-create-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        background: #fff; border: 2px solid rgba(255,255,255,0.6); color: #667eea;
+        border-radius: 10px; padding: 10px 18px; font-weight: 800; cursor: pointer;
+        text-decoration: none; font-size: 0.9rem; line-height: 1.2;
+        min-height: 42px; flex-shrink: 0; white-space: nowrap;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12);
+    }
+    .syp-header-wrap .po-create-btn:hover {
+        background: #f0f4ff; border-color: rgba(255,255,255,0.85); color: #667eea;
+    }
+    .syp-header-wrap .po-create-btn .fa-plus-circle { font-size: 1.05rem; }
+    .syp-header-wrap a.po-create-btn,
+    .syp-header-wrap button.po-create-btn { border: 2px solid rgba(255,255,255,0.6); }
+    .syp-header-wrap button.po-create-btn {
+        appearance: none; -webkit-appearance: none;
+    }
+    .syp-header-wrap {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+        overflow: hidden; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(91, 67, 214, 0.05);
+    }
+    .syp-header-meta {
+        padding: 10px 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+        border-top: 1px solid rgba(255,255,255,0.15);
+    }
+    .syp-toolbar {
+        background: #fff; border: 1px solid #ece8f8; border-radius: 14px;
+        padding: 12px 14px; margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+    }
+    .syp-filter-label { font-size: 0.75rem; font-weight: 700; color: #64748b; margin: 0; }
+    .syp-filter-date, .syp-filter-select {
+        height: 38px; border-radius: 10px; border: 1px solid #e4def8; padding: 0 10px;
+        font-size: 0.85rem; min-width: 140px;
+    }
+    .syp-filter-btn {
+        height: 38px; border: none; background: #5b43d6; color: #fff; border-radius: 10px;
+        padding: 0 16px; font-weight: 700; font-size: 0.82rem; cursor: pointer;
+    }
+    .syp-toolbar-meta { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .syp-table .syp-cell-input {
+        width: 100%; min-width: 68px; height: 30px; border: 1px solid #e4def8; border-radius: 6px;
+        padding: 2px 6px; font-size: 0.8rem;
+    }
+    .syp-sel-col { width: 52px; text-align: center; }
+    .syp-sel-col input { cursor: pointer; }
+    .syp-icon-act {
+        border: none; border-radius: 8px; width: 32px; height: 32px; margin: 2px;
+        display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+        font-size: 0.85rem;
+    }
+    .syp-icon-act.accept { background: #dcfce7; color: #166534; }
+    .syp-icon-act.reject { background: #fee2e2; color: #991b1b; }
+    .syp-icon-act.closed { background: #e2e8f0; color: #334155; }
+    .syp-offer-field-hidden { visibility: hidden; padding-left: 0; padding-right: 0; }
+    .syp-offer-field-hidden .syp-cell-input { display: none; }
+    .syp-offer-status { font-weight: 700; font-size: 0.78rem; }
+    #tblYardOffer tbody tr.syp-offer-row-validity-green td,
+    #tblYardImport tbody tr.syp-offer-row-validity-green td { background-color: #dcfce7 !important; }
+    #tblYardOffer tbody tr.syp-offer-row-validity-red td,
+    #tblYardValidity tbody tr.syp-offer-row-validity-red td { background-color: #fee2e2 !important; }
+    #tblYardOffer tbody tr.syp-offer-row-validity-green:hover td,
+    #tblYardImport tbody tr.syp-offer-row-validity-green:hover td { background-color: #bbf7d0 !important; }
+    #tblYardOffer tbody tr.syp-offer-row-validity-red:hover td,
+    #tblYardValidity tbody tr.syp-offer-row-validity-red:hover td { background-color: #fecaca !important; }
+    .syp-pill { border-radius: 999px; padding: 4px 12px; font-size: 0.75rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+    .syp-pill.ok { background: #dcfce7; color: #166534; }
+    .syp-tabs { display: flex; gap: 18px; border-bottom: 1px solid #ece8f8; margin-bottom: 12px; padding: 0 6px; }
+    .syp-tab {
+        background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 2px 10px;
+        font-weight: 700; color: #8b90a5; cursor: pointer;
+    }
+    .syp-tab.is-active { color: #5b43d6; border-bottom-color: #5b43d6; }
+    .syp-card {
+        background: #fff; border: 1px solid #ece8f8; border-radius: 14px; overflow: hidden;
+        box-shadow: 0 2px 10px rgba(91, 67, 214, 0.05);
+    }
+    .syp-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; flex-wrap: wrap; }
+    .syp-tool-btn {
+        border: none; background: #f3efff; color: #5b43d6; border-radius: 999px;
+        padding: 8px 14px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+    }
+    .syp-grid-wrap.po-grid-wrap {
+        display: flex; flex-direction: column; min-height: 0;
+        background: #fff;
+    }
+    .syp-table-wrap.table-wrapper.po-table-scroll,
+    #tabValidity > .syp-table-wrap.syp-validity-scroll {
+        flex: 1 1 auto; min-height: 140px;
+        overflow: auto; overflow-x: auto;
+        scroll-padding-bottom: 8px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .syp-grid-wrap > .paginator {
+        flex-shrink: 0; display: flex !important; flex-wrap: wrap; align-items: center;
+        gap: 6px 12px; border-top: 1px solid #e8ecf1; background: #fff;
+        padding: 10px 14px; font-size: 0.8125rem; color: #1e293b;
+        overflow: visible; position: relative; z-index: 4;
+    }
+    .syp-grid-wrap > .paginator .page-size-select label { color: #475569; font-weight: 700; margin: 0 6px 0 0; }
+    .syp-grid-wrap > .paginator .page-info { color: #1e293b; font-weight: 700; margin: 0 10px; }
+    .syp-grid-wrap > .paginator .paginator-btn.btn-primary {
+        background: #7c3aed !important; border-color: #7c3aed !important;
+        min-width: 34px; min-height: 34px;
+    }
+    .syp-grid-wrap > .paginator .paginator-btn .svg-icon { fill: #fff !important; }
+    #tblYardImport .total-row td,
+    #tblYardImport .grand-total-row td,
+    #tblYardValidity .validity-extend-td { min-width: 11rem; }
+    #tblYardValidity .validity-extend-cell input[type="date"] { min-width: 9.5rem; }
+    #tblYardOffer .total-row td,
+    #tblYardOffer .grand-total-row td {
+        background-color: #fff !important;
+        border-top: 2px solid #cbd5e1;
+    }
+    .syp-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    #tblYardValidity { min-width: 1080px; }
+    #tblYardImport thead, #tblYardOffer thead {
+        position: sticky; top: 0; z-index: 10;
+        background: linear-gradient(135deg, #7c3aed, #4f46e5) !important;
+    }
+    #tblYardImport thead th, #tblYardOffer thead th {
+        background: transparent !important;
+        color: #fff !important;
+        position: sticky; top: 0; z-index: 11;
+        border-bottom: 2px solid #dfdbf5;
+        padding: 0.4rem 0.35rem !important;
+        font-weight: 600; font-size: 0.75rem; letter-spacing: 0.01em;
+        white-space: nowrap; line-height: 1.25; vertical-align: middle;
+    }
+    #tblYardImport thead th .filter-table-heading,
+    #tblYardImport thead th .table-filter-arrow,
+    #tblYardOffer thead th .filter-table-heading,
+    #tblYardOffer thead th .table-filter-arrow,
+    #tblYardImport thead th .fa-angle-down,
+    #tblYardOffer thead th .fa-angle-down { color: #fff !important; }
+    .syp-table thead th.syp-sel-col {
+        background: linear-gradient(135deg, #7b68ee, #6a4de0);
+        color: #fff; font-size: 0.72rem; padding: 10px 8px; text-align: center; white-space: nowrap;
+    }
+    .syp-table tbody td { padding: 8px; border-bottom: 1px solid #f1eefb; font-size: 0.82rem; white-space: nowrap; }
+    .syp-table tbody tr:hover { background: #faf8ff; }
+    .syp-badge { border-radius: 999px; padding: 3px 10px; font-size: 0.72rem; font-weight: 700; }
+    .syp-badge.valid { background: #dcfce7; color: #166534; }
+    .syp-badge.expired { background: #fee2e2; color: #991b1b; }
+    .syp-badge.expiring { background: #fef3c7; color: #92400e; }
+    .syp-badge.pending { background: #e2e8f0; color: #475569; }
+    .syp-icon-btn { border: none; background: #e0f2fe; color: #0369a1; border-radius: 8px; width: 30px; height: 30px; cursor: pointer; }
+    .syp-icon-btn.danger { background: #fee2e2; color: #b91c1c; }
+    .syp-tool-btn.is-active { background: #5b43d6; color: #fff; }
+    body.syp-page { padding-bottom: 16px; }
+    #dvYardImportModal .modal-footer,
+    #dvOfferImportModal .modal-footer {
+        display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 16px;
+        border: none; background: #fafafa;
+    }
+    #dvYardImportModal .modal-footer .btn,
+    #dvOfferImportModal .modal-footer .btn {
+        margin: 0; min-width: 108px; height: 36px; display: inline-flex; align-items: center;
+        justify-content: center; font-weight: 700; border-radius: 8px;
+    }
+    #dvYardImportModal .modal-footer .btn-light,
+    #dvOfferImportModal .modal-footer .btn-light {
+        background: #dc2626; color: #fff; border: 1px solid #dc2626;
+    }
+    #dvYardImportModal .modal-footer .btn-light:hover,
+    #dvOfferImportModal .modal-footer .btn-light:hover {
+        background: #b91c1c; color: #fff; border-color: #b91c1c;
+    }
+    #dvYardImportModal .modal-footer .btn-primary,
+    #dvOfferImportModal .modal-footer .btn-primary {
+        background: linear-gradient(135deg, #667eea, #764ba2); border: none; color: #fff;
+        box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
+    }
+    #dvYardImportModal .modal-footer .btn-primary:hover,
+    #dvOfferImportModal .modal-footer .btn-primary:hover {
+        color: #fff; opacity: 0.92;
+    }
+    .syp-sel-all-label {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        cursor: pointer; color: #fff; font-weight: 700; font-size: 0.72rem; user-select: none;
+    }
+    .syp-sel-all-label input[type="checkbox"] {
+        width: 15px; height: 15px; margin: 0; cursor: pointer; flex-shrink: 0;
+    }
+    .syp-modal-note {
+        font-size: 0.82rem; color: #64748b; margin-bottom: 10px; line-height: 1.45;
+    }
+    .sail-modal .modal-content {
+        border: none; border-radius: 16px; overflow: hidden;
+        box-shadow: 0 18px 50px rgba(15, 23, 42, 0.22);
+    }
+    .sail-modal .modal-header {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: #fff; border: none; padding: 16px 20px;
+    }
+    .sail-modal .modal-title { color: #fff; font-weight: 700; font-size: 0.95rem; }
+    .sail-modal .modal-header .btn-close { filter: brightness(0) invert(1); opacity: 1; }
+    .sail-modal .modal-footer { border: none; background: #fafafa; }
+    .sail-modal .modal-footer .btn-primary {
+        background: linear-gradient(135deg, #667eea, #764ba2); border: none;
+        box-shadow: 0 3px 10px rgba(102, 126, 234, 0.35);
+    }
+  .syp-confirm-icon-wrap {
+        width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center; font-size: 24px;
+    }
+    .syp-confirm-icon-wrap.accept { background: #dcfce7; color: #16a34a; }
+    .syp-confirm-icon-wrap.reject { background: #fef2f2; color: #ef4444; }
+    .sail-btn-modal {
+        display: inline-flex; align-items: center; gap: 8px; border-radius: 10px;
+        padding: 9px 18px; font-weight: 700; font-size: 13px; cursor: pointer; border: none;
+    }
+    .sail-btn-modal.secondary { background: #f1f5f9; color: #475569; }
+    .sail-btn-modal.success { background: linear-gradient(135deg, #059669, #10b981); color: #fff; }
+    .sail-btn-modal.danger { background: linear-gradient(135deg, #dc2626, #ef4444); color: #fff; }
+    #dvSypAcceptConfirmModal .modal-footer,
+    #dvSypRejectModal .modal-footer { justify-content: center; gap: 8px; }
+    .sail-delete-modal .modal-header {
+        background: linear-gradient(135deg, #dc2626, #ef4444);
+    }
+    @@media (max-width: 992px) {
+        .syp-toolbar { gap: 8px; }
+        .syp-filter-date, .syp-filter-select { min-width: 120px; flex: 1 1 140px; }
+        .syp-table-wrap { overflow-x: auto; }
+    }
+    @@media (max-width: 768px) {
+        body.syp-page { overflow-x: hidden; padding-bottom: 10px; }
+        .syp-header-wrap { border-radius: 12px; }
+        .syp-header { flex-direction: column; align-items: stretch; padding: 12px; }
+        .syp-header-top { flex-direction: column; align-items: stretch; }
+        .syp-header small { white-space: normal; }
+        .syp-header-wrap .po-create-btn { width: 100%; justify-content: center; }
+        .syp-toolbar { flex-direction: column; align-items: stretch; padding: 10px; }
+        .syp-filter-date, .syp-filter-select, .syp-filter-btn { width: 100%; min-width: 0; }
+        .syp-toolbar .syp-tool-btn { width: 100%; justify-content: center; }
+        .syp-toolbar-meta { margin-left: 0; width: 100%; }
+        .syp-tabs { overflow-x: auto; gap: 12px; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+        .syp-tab { white-space: nowrap; font-size: 0.82rem; }
+        .syp-card { border-radius: 12px; }
+        .syp-card-head { align-items: stretch; }
+        .syp-card-head .syp-pill { margin-left: 0 !important; }
+        .syp-card-head > div { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+        .syp-tool-btn { flex: 1 1 calc(50% - 8px); justify-content: center; text-align: center; }
+        .syp-header-actions { width: 100%; justify-content: stretch; }
+        .syp-header-wrap .po-save-btn,
+        .syp-header-wrap .po-create-btn { flex: 1 1 calc(50% - 5px); }
+        .syp-table tbody td { padding: 6px; font-size: 0.78rem; }
+        .syp-table .syp-cell-input { min-width: 0; }
+        #tblYardValidity { min-width: 920px; }
+        #tblYardValidity .validity-extend-td { min-width: 9.5rem; }
+        #tblYardValidity .validity-extend-cell input[type="date"] { min-width: 8.2rem; }
+        .syp-grid-wrap > .paginator {
+            justify-content: center; padding: 8px 10px;
+        }
+        .syp-grid-wrap > .paginator .page-size-select,
+        .syp-grid-wrap > .paginator .page-info { margin: 2px 6px; }
+        .modal-dialog { margin: 0.5rem; max-width: calc(100% - 1rem); }
+        #lblValidityTitle { font-size: 0.86rem; padding-left: 10px !important; padding-right: 10px !important; }
+    }
+    @@media (max-width: 480px) {
+        .syp-header h5 { font-size: 0.92rem; }
+        .syp-header-actions { flex-direction: column; }
+        .syp-header-wrap .po-save-btn,
+        .syp-header-wrap .po-create-btn { width: 100%; flex: 1 1 100%; }
+        .syp-tool-btn { flex: 1 1 100%; }
+        .syp-header-meta { padding: 8px 10px; }
+    }
+</style>
+
+<div class="syp-header-wrap" id="sypImportMetaBar">
+    <div class="syp-header">
+        <div class="syp-header-top">
+            <div>
+                <h5><i class="fa fa-warehouse me-2"></i>Stock Yard Purchase</h5>
+                <small>Import yard list · create offer · update rate &amp; validity · validity report</small>
+            </div>
+            <div class="syp-header-actions" id="sypHeaderActions">
+                <button type="button" class="po-save-btn" id="btnFloatSaveImport" title="Save selected coils for offer">
+                    <i class="fa fa-save"></i>
+                    <span class="ms-1">Save Selection</span>
+                </button>
+                <a href="javascript:void(0)" class="po-create-btn" id="btnImportTop">
+                    <i class="fa fa-plus-circle"></i>
+                    <span class="ms-1">Import</span>
+                </a>
+            </div>
+        </div>
+        <div class="syp-header-meta">
+            <span class="syp-pill" id="lblListImported" style="background:rgba(255,255,255,0.2);color:#fff;">List imported: —</span>
+            <span class="syp-pill ok" id="lblListActive" style="background:rgba(220,252,231,0.25);color:#ecfdf5;">Current list · active</span>
+        </div>
+    </div>
+</div>
+
+<div class="syp-toolbar" id="sypOfferFilterBar" style="display:none;">
+    <label class="syp-filter-label" for="txtFromDate">From date</label>
+    <input type="date" class="syp-filter-date" id="txtFromDate" autocomplete="off" />
+    <label class="syp-filter-label" for="txtToDate">To date</label>
+    <input type="date" class="syp-filter-date" id="txtToDate" autocomplete="off" />
+    <label class="syp-filter-label" for="ddlYardStatus">Status</label>
+    <select class="syp-filter-select" id="ddlYardStatus" autocomplete="off">
+        <option value="OFFERLIST_ALL">All</option>
+        <option value="OFFERLIST_PENDING" selected>Mark For Offer</option>
+        <option value="OFFERLIST_OFFERSENT">Offer Sent</option>
+        <option value="OFFERLIST_OFFERRECEIVED">Offer Received</option>
+        <option value="OFFERLIST_SENTSO">Sent For SO</option>
+        <option value="OFFERLIST_SENTPO">Sent For DO</option>
+        <option value="OFFERLIST_COMPLETED">Completed</option>
+        <option value="OFFERLIST_RELEASED">Released (Closed)</option>
+    </select>
+    <button type="button" class="syp-filter-btn" id="btnApplyYardFilter"><i class="fa fa-filter me-1"></i>Apply</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferSave" style="display:none;"><i class="fa fa-save me-1"></i>Save</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferImport" style="display:none;"><i class="fa fa-file-import me-1"></i>Import</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferExcelDownload"><i class="fa fa-file-excel me-1"></i>Excel Download</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferSentSO" style="display:none;"><i class="fa fa-paper-plane me-1"></i>Sent SO</button>
+    <button type="button" class="syp-tool-btn" id="btnOfferSaveMRN" style="display:none;"><i class="fa fa-save me-1"></i>Save MRN</button>
+</div>
+
+<div class="syp-tabs">
+    <button type="button" class="syp-tab is-active" data-tab="import">Import (Yard Stocks)</button>
+    <button type="button" class="syp-tab" data-tab="offer">Offer &amp; Offer Letter</button>
+    <button type="button" class="syp-tab" data-tab="validity">Validity Report</button>
+</div>
+
+<div id="tabImport" class="syp-card">
+    <div class="syp-grid-wrap po-grid-wrap">
+        <div class="syp-table-wrap table-wrapper po-table-scroll">
+            <table class="syp-table table table-sm table-hover mb-0 bizsol-col-expand" id="tblYardImport">
+                <thead id="tblYardImportHeader"></thead>
+                <tbody id="tblYardImportBody"></tbody>
+            </table>
+        </div>
+        <div class="paginator px-3 py-2" id="paginator-tblYardImport"></div>
+    </div>
+</div>
+
+<div id="tabOffer" class="syp-card" style="display:none;">
+    <div class="syp-grid-wrap po-grid-wrap">
+        <div class="syp-table-wrap table-wrapper po-table-scroll">
+            <table class="syp-table table table-sm table-hover mb-0 bizsol-col-expand" id="tblYardOffer">
+                <thead id="tblYardOfferHeader"></thead>
+                <tbody id="tblYardOfferBody"></tbody>
+            </table>
+        </div>
+        <div class="paginator px-3 py-2" id="paginator-tblYardOffer"></div>
+    </div>
+</div>
+
+<div id="tabValidity" class="syp-card" style="display:none;">
+    <div class="syp-card-head">
+        <button type="button" class="syp-tool-btn" id="btnValidityExtend"><i class="fa fa-calendar-plus me-1"></i> Validity Extend</button>
+        <span class="syp-pill" id="lblValiditySummary" style="margin-left:auto;">—</span>
+    </div>
+    <div class="px-3 pb-2 fw-bold" id="lblValidityTitle">Coils available in the yard — by offer-letter validity</div>
+    <div class="syp-table-wrap syp-validity-scroll">
+        <table class="syp-table" id="tblYardValidity">
+            <thead>
+                <tr>
+                    <th>GRADE</th><th>SIZE (D1 x D2)</th><th>BATCH</th><th>SLOC.</th><th>AVAIL [MT]</th><th>OL RATE</th>
+                    <th>VALID UPTO</th><th>DAYS LEFT</th><th>STATUS</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade sail-modal" id="dvYardImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-file-import me-2"></i>Import Yard Stock List (SAIL file)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2" style="font-size:0.82rem;color:#64748b;">Upload the SAIL yard Excel or paste from the sheet. The header row must include <strong>Material</strong> (same layout as stock yard export).</p>
+                <label class="form-label" for="ddlYardImportClient">Client Name <span class="text-danger">*</span></label>
+                <select id="ddlYardImportClient" class="form-select mb-3" autocomplete="off">
+                    <option value="0">-- Select client --</option>
+                </select>
+                <label class="form-label">Yard file (.xlsx, .xls, .csv, .pdf)</label>
+                <input type="file" id="fileYardImport" class="form-control mb-3" accept=".xlsx,.xls,.xltx,.csv,.txt,.pdf" autocomplete="off" />
+                <label class="form-label">Or paste from Excel</label>
+                <textarea id="txtYardImportPaste" class="form-control" rows="8" placeholder="Paste the yard stock grid here" autocomplete="off"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="ImportYardStock()">Import</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade sail-modal" id="dvOfferImportModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-file-import me-2"></i>Import Offer Rate &amp; Expiry</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2" style="font-size:0.82rem;color:#64748b;">
+                    Upload <strong>SAIL offer letter PDF</strong> or <strong>Excel</strong> (Batch, Grade, D1, D2, OL rate, Valid Upto).
+                    PDF: <strong>OL No</strong>, <strong>Dated</strong>, <strong>Valid Upto</strong>, line <strong>TDC</strong> and rate are read automatically.
+                    Matched rows (Batch + Grade + D1 + D2) are set to <strong>Accept</strong> with <strong>OLRate</strong> and <strong>ValidUpto</strong>.
+                </p>
+                <label class="form-label">File (.xlsx, .xls, .csv, .pdf)</label>
+                <input type="file" id="fileOfferImport" class="form-control mb-3" accept=".xlsx,.xls,.xltx,.csv,.txt,.pdf" autocomplete="off" />
+                <label class="form-label">Or paste from Excel</label>
+                <textarea id="txtOfferImportPaste" class="form-control" rows="8" placeholder="Paste offer rate grid here" autocomplete="off"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="ImportOfferRates()">Import &amp; Apply</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade sail-modal" id="dvSypAcceptConfirmModal" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:400px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-check-circle me-2"></i>Confirm Accept</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center" style="padding:28px 24px 20px;">
+                <div class="syp-confirm-icon-wrap accept">
+                    <i class="fa fa-check"></i>
+                </div>
+                <div style="font-size:15px;font-weight:700;color:#1e293b;margin-bottom:8px;">Accept this coil for offer?</div>
+                <div style="font-size:13px;color:#64748b;line-height:1.5;">
+                    Enter <strong>OL No.</strong>, <strong>OL Date</strong>, <strong>OL Rate</strong>, and <strong>Valid Upto</strong>. Offer saves when you leave the OL rate field.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sail-btn-modal secondary" data-bs-dismiss="modal">
+                    <i class="fa fa-ban"></i> Cancel
+                </button>
+                <button type="button" class="sail-btn-modal success" onclick="ConfirmOfferAccept()">
+                    <i class="fa fa-check"></i> Yes, Accept
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade sail-modal sail-delete-modal" id="dvSypReleaseModal" tabindex="-1" aria-hidden="true"
+     data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:420px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-lock me-2"></i>Release (Close) Line</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="padding:24px 22px 18px;">
+                <p style="font-size:13px;color:#64748b;margin-bottom:14px;line-height:1.5;">
+                    Release this accepted line. Not allowed if Sent for DO is already Yes.
+                </p>
+                <label for="txtSypReleasedReason" class="form-label" style="font-size:12.5px;font-weight:700;">
+                    Released reason <span class="text-danger">*</span>
+                </label>
+                <textarea id="txtSypReleasedReason" class="form-control" rows="3" maxlength="500"
+                          placeholder="Enter released reason" autocomplete="off"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sail-btn-modal secondary" data-bs-dismiss="modal">
+                    <i class="fa fa-ban"></i> Cancel
+                </button>
+                <button type="button" class="sail-btn-modal success" onclick="ConfirmOfferRelease()">
+                    <i class="fa fa-lock"></i> Release
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

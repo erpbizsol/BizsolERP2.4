@@ -9,6 +9,11 @@ let G_ItemSizeMaster_Codes = '';
 let G_AgeingParameter = null;   // { Desp, Rows, AgeingParameters, … }
 /** Raw rows from GetReportOptionList (includes DefaultFilterValues). */
 let G_ReportOptionList = [];
+/** True when GetFixedParameter returns GodownWiseInventory = Y. */
+let G_GodownWiseInventory = false;
+let G_PlantWiseFiltersActive = false;
+let plantWisePrintInProgress = false;
+let warehouseListRequestId = 0;
 
 // Stock With Chart state
 let SWC_USE_DUMMY_DATA = false; // set false to use real API
@@ -675,7 +680,7 @@ $(document).ready(function () {
     setCurrentDate();
     GetCategoryList();
     GetItemTypeList();
-    GetWarehouseList();
+    InitWarehouseFilters();
     GetReportOptionList();
     Bind_ddlItemMaster();
     $('#StockAgeingReportTableCard').hide();
@@ -683,11 +688,19 @@ $(document).ready(function () {
 
     $('#ddlItemNameFilter').on('change', function () {
         if (isLogicalStockWithSeparateParameters()) {
-            Bind_ddlSizeParameter($(this).val());
+            if ($(this).val() == 'All') {
+                Bind_ddlSizeParameter(0);
+            } else {
+                Bind_ddlSizeParameter($(this).val());
+            }
         }
     });
 
     $("#btnStockAgeingReportShow").click(function () {
+        if (isStockReportPlantWiseCategoryWise()) {
+            GetStockReportPlantWiseCategory();
+            return;
+        }
         if (isFifoStockAgeingReport()) {
             const ageingParam = G_AgeingParameter?.AgeingParameters ?? '';
             if (ageingParam) {
@@ -806,27 +819,107 @@ function GetItemTypeList() {
     });
 }
 
-function GetWarehouseList() {
-    StockAgeingReportService.GetWarehouseList().then(function (response) {
+function rowValue(row, names) {
+    if (!row) {
+        return '';
+    }
+    for (var i = 0; i < names.length; i++) {
+        if (row[names[i]] !== undefined && row[names[i]] !== null) {
+            return row[names[i]];
+        }
+    }
+    return '';
+}
+
+function isGodownWiseInventoryEnabled(response) {
+    var rows = normalizeStockAgeingApiResponse(response);
+    if (!rows.length && response && typeof response === 'object' && !Array.isArray(response)) {
+        rows = [response];
+    }
+    return rows.some(function (row) {
+        var name = String(rowValue(row, ['PeramaterName', 'peramaterName', 'ParameterName', 'parameterName'])).trim();
+        var value = String(rowValue(row, ['PeramaterValue', 'peramaterValue', 'ParameterValue', 'parameterValue'])).trim();
+        if (name.toLowerCase() === 'godownwiseinventory') {
+            return value.toUpperCase() === 'Y';
+        }
+        var direct = String(rowValue(row, ['GodownWiseInventory', 'godownWiseInventory'])).trim();
+        return direct.toUpperCase() === 'Y';
+    });
+}
+
+function InitWarehouseFilters() {
+    StockAgeingReportService.GetFixedParameter().then(function (response) {
+        G_GodownWiseInventory = isGodownWiseInventoryEnabled(response);
+        if (G_GodownWiseInventory) {
+            $('#divWarehouseGroup').show();
+            GetWarehouseGroupsList();
+        } else {
+            $('#divWarehouseGroup').hide();
+        }
+        GetWarehouseList('');
+    }).catch(function () {
+        G_GodownWiseInventory = false;
+        $('#divWarehouseGroup').hide();
+        GetWarehouseList('');
+    });
+}
+
+function isAllWarehouseGroup(value) {
+    var name = String(value || '').trim().toUpperCase();
+    return !name || name === 'ALL' || name === '<ALL>';
+}
+
+function GetWarehouseGroupsList() {
+    StockAgeingReportService.GetWarehouseGroupsList().then(function (response) {
+        var rows = normalizeStockAgeingApiResponse(response);
+        var $ddl = $('#ddlWarehouseGroup');
+        if ($ddl.hasClass('select2-hidden-accessible')) {
+            $ddl.select2('destroy');
+        }
+        $ddl.empty().append($('<option></option>').val('<ALL>').text('<ALL>'));
+        rows.forEach(function (item) {
+            var name = String(rowValue(item, ['WarehouseGroupName', 'warehouseGroupName'])).trim();
+            if (!name || isAllWarehouseGroup(name)) {
+                return;
+            }
+            $ddl.append($('<option></option>').val(name).text(name));
+        });
+        bindWarehouseGroupSelect(isStockReportPlantWiseCategoryWise());
+    }).catch(function (error) {
+        toastr.error(error.Msg || 'Error fetching warehouse group list');
+    });
+}
+
+function GetWarehouseList(warehouseGroupName) {
+    var groupName = '';
+    if (G_GodownWiseInventory && !isAllWarehouseGroup(warehouseGroupName)) {
+        groupName = String(warehouseGroupName || '').trim();
+    }
+    var requestId = ++warehouseListRequestId;
+    var $ddl = $('#ddlWarehouse');
+    StockAgeingReportService.GetWarehouseList(groupName).then(function (response) {
+        if (requestId !== warehouseListRequestId) {
+            return;
+        }
+        if ($ddl.hasClass('select2-hidden-accessible')) {
+            $ddl.select2('destroy');
+        }
+        $ddl.off('select2:select');
         if (response && response.length > 0) {
-            BindSelectList1($('#ddlWarehouse')[0], response.map((item) => ({ Code: item.Warehouse, Desp: item.Warehouse })));
-            $('#ddlWarehouse').select2({ 
+            BindSelectList1($ddl[0], response.map((item) => ({ Code: item.Warehouse, Desp: item.Warehouse })));
+            $ddl.select2({
                 width: '-webkit-fill-available',
                 multiple: true,
                 placeholder: 'Select Warehouse...'
             });
-            
-            // Set default value to "All"
-            $('#ddlWarehouse').val(['All']).trigger('change');
-            
-            // Handle "All" selection logic
-            $('#ddlWarehouse').on('select2:select', function (e) {
+
+            $ddl.val(['All']).trigger('change');
+
+            $ddl.on('select2:select', function (e) {
                 let selectedValues = $(this).val() || [];
                 if (e.params.data.id === 'All') {
-                    // If "All" is selected, clear all other selections
                     $(this).val(['All']).trigger('change');
                 } else {
-                    // If any other option is selected, remove "All"
                     if (selectedValues.includes('All')) {
                         selectedValues = selectedValues.filter(v => v !== 'All');
                         $(this).val(selectedValues).trigger('change');
@@ -834,6 +927,12 @@ function GetWarehouseList() {
                 }
             });
         } else {
+            $ddl.empty();
+            $ddl.select2({
+                width: '-webkit-fill-available',
+                multiple: true,
+                placeholder: 'Select Warehouse...'
+            });
             toastr.error('No data received or empty response');
         }
     }).catch(function (error) {
@@ -976,8 +1075,10 @@ function GetReportOptionList() {
 
             // Show/Hide Item Parameter (Size Parameter Filter) based on report option
             toggleItemParameterField();
+            togglePlantWiseReportFilters();
             $('#ddlReportOption').off('change.stockAgeReportOption').on('change.stockAgeReportOption', function () {
                 toggleItemParameterField();
+                togglePlantWiseReportFilters();
                 applyDefaultFiltersForSelectedReportOption();
             });
         } else {
@@ -1013,6 +1114,354 @@ function isStockAgeingFifoWithSeparateParameters() {
 
 function isFifoStockAgeingReport() {
     return isStockAgeingFifo() || isStockAgeingFifoWithSeparateParameters();
+}
+
+function isStockReportPlantWiseCategoryWise() {
+    var reportOption = $('#ddlReportOption').val();
+    return reportOption &&
+        reportOption.toString().trim().toLowerCase() === 'stock report plant wise category wise';
+}
+
+var PLANT_WISE_MONTHS_SHORT = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+function formatPlantWiseDates(isoDate) {
+    var parts = String(isoDate || '').split('-');
+    if (parts.length !== 3) {
+        return null;
+    }
+    var year = parts[0];
+    var month = parseInt(parts[1], 10);
+    var day = parseInt(parts[2], 10);
+    if (!year || !month || !day || month < 1 || month > 12) {
+        return null;
+    }
+    var formatted = day + '-' + PLANT_WISE_MONTHS_SHORT[month - 1] + '-' + year;
+    return {
+        api: formatted,
+        crystal: formatted
+    };
+}
+
+function sqlQuotePlantWise(value) {
+    return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+function getPlantWiseWarehouseGroupNames() {
+    var $ddl = $('#ddlWarehouseGroup');
+    var selected = $ddl.val() || [];
+    if (!Array.isArray(selected)) {
+        selected = selected ? [selected] : [];
+    }
+    var allNames = [];
+    $ddl.find('option').each(function () {
+        var value = $(this).val();
+        if (value && !isAllWarehouseGroup(value)) {
+            allNames.push(value);
+        }
+    });
+    var useAll = !selected.length || selected.some(function (value) { return isAllWarehouseGroup(value); });
+    return useAll ? allNames : selected.filter(function (value) { return value && !isAllWarehouseGroup(value); });
+}
+
+function buildPlantWiseFilterCondition(forCrystal) {
+    var names = getPlantWiseWarehouseGroupNames();
+    if (!names.length) {
+        return '';
+    }
+    var clause = "and  GodownMaster.WarehouseGroup in (" + names.map(sqlQuotePlantWise).join(', ') + ")";
+    return forCrystal ? clause : (' ' + clause);
+}
+
+function buildPlantWiseRequest() {
+    var asOnDate = $('#txtAsOnDate').val();
+    if (!asOnDate) {
+        toastr.error('Please select as on date.');
+        return null;
+    }
+    var dates = formatPlantWiseDates(asOnDate);
+    if (!dates) {
+        toastr.error('Please select as on date.');
+        return null;
+    }
+    var selected = $('#ddlWarehouseGroup').val() || [];
+    if (!Array.isArray(selected)) {
+        selected = selected ? [selected] : [];
+    }
+    if (!selected.length) {
+        toastr.error('Please select warehouse group.');
+        return null;
+    }
+    var filterCondition = buildPlantWiseFilterCondition(false);
+    if (!filterCondition) {
+        toastr.error('Please select warehouse group.');
+        return null;
+    }
+    return {
+        asOnDate: dates.api,
+        toDate: dates.crystal,
+        filterCondition: filterCondition,
+        crystalFilterCondition: buildPlantWiseFilterCondition(true)
+    };
+}
+
+function bindWarehouseGroupSelect(multiple) {
+    var $ddl = $('#ddlWarehouseGroup');
+    if (!$ddl.length || !$ddl.find('option').length) {
+        return;
+    }
+    if ($ddl.hasClass('select2-hidden-accessible')) {
+        $ddl.select2('destroy');
+    }
+    $ddl.off('change.warehouseGroup select2:select.warehouseGroup');
+    if (multiple) {
+        $ddl.attr('multiple', 'multiple');
+        $ddl.select2({
+            width: '-webkit-fill-available',
+            multiple: true,
+            placeholder: 'Select Warehouse Group...'
+        });
+        $ddl.val(['<ALL>']).trigger('change.select2');
+        $ddl.on('select2:select.warehouseGroup', function (e) {
+            var selectedValues = $(this).val() || [];
+            if (e.params.data.id === '<ALL>') {
+                $(this).val(['<ALL>']).trigger('change.select2');
+            } else if (selectedValues.some(function (value) { return isAllWarehouseGroup(value); })) {
+                $(this).val(selectedValues.filter(function (value) { return !isAllWarehouseGroup(value); })).trigger('change.select2');
+            }
+        });
+        return;
+    }
+    $ddl.removeAttr('multiple');
+    $ddl.select2({ width: '-webkit-fill-available' });
+    $ddl.val('<ALL>').trigger('change.select2');
+    $ddl.on('change.warehouseGroup', function () {
+        if (isStockReportPlantWiseCategoryWise()) {
+            return;
+        }
+        var groupName = isAllWarehouseGroup($(this).val()) ? '' : $(this).val();
+        GetWarehouseList(groupName);
+    });
+}
+
+function togglePlantWiseReportFilters() {
+    var plant = isStockReportPlantWiseCategoryWise();
+    var leavingPlant = G_PlantWiseFiltersActive && !plant;
+    G_PlantWiseFiltersActive = plant;
+
+    if (plant) {
+        $('#divCategory, #divItemType, #divWarehouse, #divItemName, #divSizeParameter, #btnSizeControl').hide();
+        $('#btnPrintPlantWise').show();
+        $('#divAsOnDate').css('order', 1);
+        $('#divWarehouseGroup').css('order', 2).show();
+        $('#divShowReport').css('order', 3);
+        $('#divReportActions').css('order', 4);
+        $('#StockWithChart').hide();
+        if ($('#ddlWarehouseGroup option').length) {
+            bindWarehouseGroupSelect(true);
+        } else {
+            GetWarehouseGroupsList();
+        }
+        return;
+    }
+
+    $('#divCategory, #divItemType, #divWarehouse, #divItemName, #btnSizeControl').show();
+    $('#btnPrintPlantWise').hide();
+    $('#divAsOnDate, #divWarehouseGroup, #divShowReport, #divReportActions').css('order', '');
+    if (G_GodownWiseInventory) {
+        $('#divWarehouseGroup').show();
+    } else {
+        $('#divWarehouseGroup').hide();
+    }
+    if (leavingPlant) {
+        bindWarehouseGroupSelect(false);
+        GetWarehouseList('');
+        clearStockAgeingReportGrid();
+    }
+}
+
+var PLANT_WISE_TOTAL_COLUMNS = ['fg', 'rm', 'scrap', 'total'];
+
+function plantWiseTotalColumnName(key) {
+    return String(key || '').trim().toLowerCase().replace(/[\s._-]/g, '');
+}
+
+function buildPlantWiseGridConfig(rows) {
+    var stringCols = [];
+    var numericCols = [];
+    var alignment = {};
+    var totalColumns = [];
+    Object.keys(rows[0] || {}).forEach(function (key) {
+        var isTotalColumn = PLANT_WISE_TOTAL_COLUMNS.indexOf(plantWiseTotalColumnName(key)) >= 0;
+        var numeric = isTotalColumn || rows.every(function (row) {
+            var value = row[key];
+            if (value === null || value === undefined || String(value).trim() === '') {
+                return true;
+            }
+            var text = String(value).trim().replace(/,/g, '');
+            return text !== '' && !/[a-zA-Z]/.test(text) && !isNaN(parseFloat(text)) && isFinite(text);
+        });
+        if (numeric) {
+            numericCols.push(key);
+            alignment[key] = 'right';
+        } else {
+            stringCols.push(key);
+            alignment[key] = 'left';
+        }
+        if (isTotalColumn) {
+            totalColumns.push(key);
+        }
+    });
+    return {
+        stringFilterColumn: stringCols,
+        numericFilterColumn: numericCols,
+        columnAlignment: alignment,
+        totalColumns: totalColumns
+    };
+}
+
+function showPlantWiseReportGrid(rows) {
+    var gridConfig = buildPlantWiseGridConfig(rows);
+    $('#StockAgeingReportTableCard').show();
+    BizsolCustomFilterGrid.CreateDataTable(
+        'table-head-StockAgeingReport',
+        'table-body-StockAgeingReport',
+        rows,
+        false,
+        [],
+        gridConfig.stringFilterColumn,
+        gridConfig.numericFilterColumn,
+        [],
+        [],
+        [],
+        gridConfig.columnAlignment,
+        true,
+        gridConfig.totalColumns,
+        3
+    );
+    scheduleStockAgeingReportTableHeightAdjust();
+    setTimeout(scheduleStockAgeingReportTableHeightAdjust, 150);
+}
+
+function GetStockReportPlantWiseCategory() {
+    var request = buildPlantWiseRequest();
+    if (!request) {
+        return;
+    }
+    $('#StockWithChart').hide();
+    Showloader();
+    StockAgeingReportService.GetStockReportPlantWiseCategory(request.asOnDate, request.filterCondition).then(function (response) {
+        HideLoader();
+        var rows = normalizeStockAgeingApiResponse(response);
+        if (rows.length > 0) {
+            showPlantWiseReportGrid(rows);
+        } else {
+            clearStockAgeingReportGrid();
+            toastr.error('No Data Found');
+        }
+    }).catch(function (error) {
+        HideLoader();
+        clearStockAgeingReportGrid();
+        toastr.error(error.Msg || 'Error During Get Stock Report Plant Wise Category');
+    });
+}
+
+function quotePlantWiseProcedureValue(value) {
+    return "'" + String(value == null ? '' : value).replace(/'/g, "''") + "'";
+}
+
+function buildPlantWisePrintProcedureParameters(request) {
+    var parts = [
+        ['ToDate', request.toDate],
+        ['FilterCondition', request.crystalFilterCondition],
+        ['QueryCondition', ''],
+        ['ReprtType', 'REPORT'],
+        ['SendMail_Whatsapp', 'N']
+    ];
+    return parts.map(function (pair) {
+        return pair[0] + '=' + quotePlantWiseProcedureValue(pair[1]);
+    }).join('#');
+}
+
+function extractCrystalReportUrl(response) {
+    if (!response) {
+        return '';
+    }
+    if (typeof response === 'string') {
+        var text = response.trim();
+        return /^https?:\/\//i.test(text) ? text : '';
+    }
+    function pick(obj) {
+        if (!obj || typeof obj !== 'object') {
+            return '';
+        }
+        return obj.Url || obj.url || obj.ReportUrl || obj.reportUrl || obj.PdfUrl || obj.pdfUrl || '';
+    }
+    var url = pick(response);
+    if (url) {
+        return String(url).trim();
+    }
+    var nested = response.Data || response.data || response.Result || response.result;
+    url = pick(nested);
+    if (url) {
+        return String(url).trim();
+    }
+    if (Array.isArray(response) && response.length) {
+        url = pick(response[0]);
+        if (url) {
+            return String(url).trim();
+        }
+    }
+    if (Array.isArray(nested) && nested.length) {
+        url = pick(nested[0]);
+        if (url) {
+            return String(url).trim();
+        }
+    }
+    return '';
+}
+
+function openCrystalReportUrl(url) {
+    var win = window.open(url, '_blank');
+    if (win) {
+        try { win.opener = null; } catch (e) { /* ignore */ }
+        return;
+    }
+    var link = document.createElement('a');
+    link.style.display = 'none';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+function PrintStockReportPlantWiseCategoryWise() {
+    if (!isStockReportPlantWiseCategoryWise() || plantWisePrintInProgress) {
+        return;
+    }
+    var request = buildPlantWiseRequest();
+    if (!request) {
+        return;
+    }
+    plantWisePrintInProgress = true;
+    Showloader();
+    StockAgeingReportService.PrintTemplateReport(
+        'StockReportPlantWiseCategoryWisePPPL.rpt',
+        buildPlantWisePrintProcedureParameters(request)
+    ).then(function (response) {
+        var url = extractCrystalReportUrl(response);
+        if (!url) {
+            toastr.error('Crystal report could not be opened.');
+            return;
+        }
+        openCrystalReportUrl(url);
+    }).catch(function (error) {
+        toastr.error((error && (error.Msg || error.message)) || 'Crystal report request failed.');
+    }).finally(function () {
+        plantWisePrintInProgress = false;
+        HideLoader();
+    });
 }
 
 function inferFifoStringFilterColumns(sampleRow, bucketKeys, hasTotal) {
@@ -1421,7 +1870,7 @@ export function GetStockAgeingReportList() {
                 prepared.gridConfig.columnAlignment,
                 false,
                 prepared.gridConfig.totalColKeys,
-                null
+                3
             );
             setTimeout(function () {
                 applyStockAgeingNegativeBalanceRowStyle();
@@ -1442,6 +1891,29 @@ export function GetStockAgeingReportList() {
 function ExportExcel() {
     const hiddenFields = ['Code', 'ItemMaster_Code', 'ItemSizeMaster_Code'];
     const ReportOptionExport = $('#ddlReportOption').val();
+
+    if (isStockReportPlantWiseCategoryWise()) {
+        const gridData = getStockAgeingGridExportData();
+        if (gridData && gridData.length > 0) {
+            ExportToExcelControl.ExportToExcel(gridData, hiddenFields, 'StockReportPlantWiseCategoryWise');
+            return;
+        }
+        const request = buildPlantWiseRequest();
+        if (!request) {
+            return;
+        }
+        StockAgeingReportService.GetStockReportPlantWiseCategory(request.asOnDate, request.filterCondition).then(function (response) {
+            const rows = normalizeStockAgeingApiResponse(response);
+            if (rows.length > 0) {
+                ExportToExcelControl.ExportToExcel(rows, hiddenFields, 'StockReportPlantWiseCategoryWise');
+            } else {
+                toastr.error('No Data Found');
+            }
+        }).catch(function (error) {
+            toastr.error(error.Msg || 'Error During Export Stock Report Plant Wise Category');
+        });
+        return;
+    }
 
     if (isStockWithChart()) {
         toastr.error('Download is not available for Stock With Chart.');
@@ -1577,6 +2049,7 @@ window.onAgeingParameterSelected = function (result) {
 };
 
 window.ExportExcel = ExportExcel;
+window.PrintStockReportPlantWiseCategoryWise = PrintStockReportPlantWiseCategoryWise;
 window.Bind_ddlItemMaster = Bind_ddlItemMaster;
 window.GetStockAgeingReportList = GetStockAgeingReportList;
 window.ShowSizeControlModal = ShowSizeControlModal;

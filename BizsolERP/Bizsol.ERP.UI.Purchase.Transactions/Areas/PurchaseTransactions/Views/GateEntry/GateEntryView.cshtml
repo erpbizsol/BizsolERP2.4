@@ -96,6 +96,14 @@
     }
     .po-step-icon { color: var(--step-clr, #667eea); font-size: 1rem; }
     .po-step-body { padding: 16px 18px; }
+    #GateEntryCloseStatusBanner {
+        margin: 0 0 10px;
+        border-radius: 10px;
+        font-size: 0.9rem;
+    }
+    .ge-entry-status-input[readonly] {
+        background: #f8fafc;
+    }
     #DivGateEntryForm .po-step-body .row { margin-bottom: 9px; align-items: center; }
     #DivGateEntryForm .po-step-body .col-4,
     #DivGateEntryForm .po-step-body .col-2 {
@@ -506,6 +514,88 @@
         background: #f5f5fb;
         border-color: #9ca3af;
     }
+    #btnGateEntryImportDemo { display: none; }
+    #GateEntryImportDemoModal .modal-dialog,
+    #GateEntryImportDemoResultModal .modal-dialog { max-width: 560px; }
+    #GateEntryImportDemoResultModal .modal-dialog { max-width: 920px; }
+    #GateEntryImportDemoModal .modal-content,
+    #GateEntryImportDemoResultModal .modal-content {
+        border: none;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 20px 56px rgba(8, 12, 36, 0.24);
+    }
+    #GateEntryImportDemoModal .ge-import-demo-header,
+    #GateEntryImportDemoResultModal .ge-import-demo-header {
+        background: linear-gradient(130deg, #5b5ef4, #a855f7);
+        border: none;
+        padding: 12px 16px;
+        color: #fff;
+    }
+    #GateEntryImportDemoModal .ge-import-demo-header .modal-title,
+    #GateEntryImportDemoResultModal .ge-import-demo-header .modal-title {
+        color: #fff;
+        font-size: 15px;
+        font-weight: 700;
+        margin: 0;
+    }
+    #GateEntryImportDemoModal .ge-import-demo-close,
+    #GateEntryImportDemoResultModal .ge-import-demo-close {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255,255,255,0.18);
+        color: #fff;
+        cursor: pointer;
+    }
+    .ge-import-demo-help {
+        font-size: 13px;
+        color: #475569;
+        margin-bottom: 14px;
+    }
+    .ge-import-demo-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+    }
+    .ge-import-demo-summary {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    .ge-import-demo-summary .is-match { color: #166534; }
+    .ge-import-demo-summary .is-miss { color: #991b1b; }
+    #tbGateEntryImportDemoResult {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+    }
+    #tbGateEntryImportDemoResult th {
+        background: #4f46e5;
+        color: #fff;
+        padding: 8px 10px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    #tbGateEntryImportDemoResult td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #e2e8f0;
+    }
+    #tbGateEntryImportDemoResult tr.ge-import-match td {
+        background: #dcfce7;
+        color: #166534;
+        font-weight: 600;
+    }
+    #tbGateEntryImportDemoResult tr.ge-import-miss td {
+        background: #fee2e2;
+        color: #991b1b;
+        font-weight: 600;
+    }
 </style>
 
 <div class="tab-section po-form-wrap" id="DivGateEntryForm">
@@ -523,6 +613,7 @@
             </li>
         </ul>
     </div>
+    <div id="GateEntryCloseStatusBanner" class="alert mb-2 py-2" style="display:none;"></div>
     <div class="tab-content ge-tab-content-wrap" id="GateEntryTabContent">
         <div class="tab-pane fade show active" id="EmptyInTab" role="tabpanel" aria-labelledby="home-tab">
             <div class="row g-3">
@@ -534,6 +625,14 @@
                             <i class="fa fa-truck-pickup po-step-icon ms-auto"></i>
                         </div>
                         <div class="po-step-body" id="DivfrmEmptyIn">
+                    <div class="row ge-entry-status-row" style="display:none;">
+                        <div class="col-4">
+                            Entry Status
+                        </div>
+                        <div class="col-8">
+                            <input class="form-control form-control-sm ge-entry-status-input" type="text" readonly>
+                        </div>
+                    </div>
                     @*  <div class="row">
                         <div class="col-sm-6">
                             Empty-in
@@ -745,6 +844,14 @@
                             <i class="fa fa-sign-out-alt po-step-icon ms-auto" style="color:#10b981;"></i>
                         </div>
                         <div class="po-step-body" id="DivfrmLoadedOut">
+                    <div class="row ge-entry-status-row" style="display:none;">
+                        <div class="col-4">
+                            Entry Status
+                        </div>
+                        <div class="col-8">
+                            <input class="form-control form-control-sm ge-entry-status-input" type="text" readonly>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-4">
                             Date Out
@@ -871,7 +978,7 @@
                             Document Type <span class="text-danger fw-semibold">*</span>
                         </div>
                         <div class="col-8">
-                            <select id="frmLoadedOut_ddlDocumentType" class="BizSolFormControl form-control form-control-sm" onkeypress="BizSolhandleEnterKey(event)" onchange="GateEntry_changeDocumentType()"></select>
+                            <select id="frmLoadedOut_ddlDocumentType" class="BizSolFormControl form-control form-control-sm" onkeypress="BizSolhandleEnterKey(event)" onchange="GateEntry_changeDocumentType(true)"></select>
                         </div>
                     </div>
                     <div class="row">
@@ -989,6 +1096,14 @@
                             <i class="fa fa-dolly po-step-icon ms-auto" style="color:#0dcaf0;"></i>
                         </div>
                         <div class="po-step-body" id="DivfrmLoadedIn">
+                    <div class="row ge-entry-status-row" style="display:none;">
+                        <div class="col-4">
+                            Entry Status
+                        </div>
+                        <div class="col-8">
+                            <input class="form-control form-control-sm ge-entry-status-input" type="text" readonly>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-4">
                             Date In <span class="text-danger fw-semibold">*</span>
@@ -1196,7 +1311,7 @@
                             Document Type <span class="text-danger fw-semibold">*</span>
                         </div>
                         <div class="col-8">
-                            <select id="frmLoadedIn_ddlDocumentType" class="BizSolFormControl form-control form-control-sm" onkeypress="BizSolhandleEnterKey(event)" onchange="GateEntry_changeDocumentType_LoadedIn()"></select>
+                            <select id="frmLoadedIn_ddlDocumentType" class="BizSolFormControl form-control form-control-sm" onkeypress="BizSolhandleEnterKey(event)" onchange="GateEntry_changeDocumentType_LoadedIn(true)"></select>
                         </div>
                     </div>
                     <div class="row">
@@ -1346,6 +1461,14 @@
                             <i class="fa fa-door-open po-step-icon ms-auto" style="color:#f59e0b;"></i>
                         </div>
                         <div class="po-step-body" id="DivfrmEmptyOut">
+                    <div class="row ge-entry-status-row" style="display:none;">
+                        <div class="col-4">
+                            Entry Status
+                        </div>
+                        <div class="col-8">
+                            <input class="form-control form-control-sm ge-entry-status-input" type="text" readonly>
+                        </div>
+                    </div>
                     <div class="row">
                         <div class="col-4">
                             Date Out <span class="text-danger fw-semibold">*</span>
@@ -1455,6 +1578,7 @@
                 <button type="button" class="po-create-btn" onclick="GateEntyMode_GateEntry('form','EmptyInNew')">
                     <i class="fa fa-plus-circle"></i><span class="ms-1">Create New</span>
                 </button>
+                <button type="button" class="btn-ge-secondary" id="btnGateEntryImportDemo" onclick="GateEntry_OpenImportDemoModal()"><i class="fa fa-file-excel me-1"></i>Import</button>
                 <button type="button" class="btn-ge-secondary" onclick="GateEntry_ExportExecl()"><i class="fa fa-download me-1"></i>Download</button>
                 <button type="button" class="btn-ge-secondary" id="btnGateEntyConfiguration" onclick="ShowGateEntryConfigurationModal()" title="Settings"><i class="fa fa-gear"></i></button>
             </div>
@@ -1526,10 +1650,81 @@
 
 <div id="GateEntry_DivSelectMachineToGetWeightControl"></div>
 
+<div class="modal fade" id="GateEntryImportDemoModal" tabindex="-1" aria-labelledby="GateEntryImportDemoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header ge-import-demo-header">
+                <h5 class="modal-title" id="GateEntryImportDemoModalLabel">
+                    <i class="fa fa-file-excel me-2" aria-hidden="true"></i>Import Vehicle Details
+                </h5>
+                <button type="button" class="ge-import-demo-close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="ge-import-demo-help">Download the Excel template, fill Vehicle No, Entry Date, In Time and Out Time, then upload the file. Matching uses Entry Date and Vehicle No against the Gate Entry list currently shown.</p>
+                <div class="ge-import-demo-actions">
+                    <button type="button" class="btn-ge-secondary" onclick="GateEntry_DownloadImportDemoTemplate()">
+                        <i class="fa fa-download me-1"></i>Download Template
+                    </button>
+                </div>
+                <label class="form-label mb-1" style="font-size:0.77rem;font-weight:600;color:#475569;">Upload filled Excel</label>
+                <input type="file" class="form-control form-control-sm" id="fileGateEntryImportDemo" accept=".xlsx,.xls,.csv" />
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="ge-config-btn-close" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 
+<div class="modal fade" id="GateEntryImportDemoResultModal" tabindex="-1" aria-labelledby="GateEntryImportDemoResultModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header ge-import-demo-header">
+                <h5 class="modal-title" id="GateEntryImportDemoResultModalLabel">
+                    <i class="fa fa-table me-2" aria-hidden="true"></i>Imported Vehicle Rows
+                </h5>
+                <button type="button" class="ge-import-demo-close" data-bs-dismiss="modal" aria-label="Close">
+                    <i class="fa fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="ge-import-demo-summary">
+                    <span class="is-match" id="spGateEntryImportDemoMatch">Match: 0</span>
+                    <span class="is-miss" id="spGateEntryImportDemoMiss">Not Match: 0</span>
+                </div>
+                <div class="table-responsive">
+                    <table id="tbGateEntryImportDemoResult">
+                        <thead>
+                            <tr>
+                                <th>Vehicle No</th>
+                                <th>Entry Date</th>
+                                <th>In Time</th>
+                                <th>Out Time</th>
+                                <th>Gate Entry</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbGateEntryImportDemoResultBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="ge-config-btn-close" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Demo-only flag. Not stored in DB. Set true to show Excel import demo.
+    var importDemo = false;
+</script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/BizSolInputControl.js"></script>
 <script type="module" src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/OptimizeImage.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/GateEntry.js"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/GateEntryImportDemo.js"></script>
 
