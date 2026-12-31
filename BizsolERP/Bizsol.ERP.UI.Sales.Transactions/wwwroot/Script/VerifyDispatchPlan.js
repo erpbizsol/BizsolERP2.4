@@ -2681,17 +2681,26 @@ function SaveCityTransporterSetting() {
 function CloseCityTransporterSetting() {
     $('#dvVdpCityTransporterSetting').modal('hide');
 }
+function getAppBaseUrlForIframe() {
+    if (BizSolHelperFunction && typeof BizSolHelperFunction.getAppBaseUrl === 'function') {
+        return String(BizSolHelperFunction.getAppBaseUrl() || '').replace(/\/+$/, '');
+    }
+    return String(sessionStorage.getItem('AppBaseURL') || '').replace(/\/+$/, '');
+}
 function buildTransporterRegistrationIframeUrl(city) {
-    var url = '/PurchaseTransactions/GateEntry/TransporterRegistration'
+    var path = '/PurchaseTransactions/GateEntry/TransporterRegistration'
         + '?ModuleDesp=' + encodeURIComponent('Transporter Registration')
         + '&embedded=1';
     if (city && vdpToInt(city.code) > 0) {
-        url += '&CityMaster_Code=' + encodeURIComponent(city.code);
+        path += '&CityMaster_Code=' + encodeURIComponent(city.code);
         if (city.name) {
-            url += '&CityName=' + encodeURIComponent(city.name);
+            path += '&CityName=' + encodeURIComponent(city.name);
         }
     }
-    return url;
+    if (BizSolHelperFunction && typeof BizSolHelperFunction.buildAppUrl === 'function') {
+        return BizSolHelperFunction.buildAppUrl(path);
+    }
+    return getAppBaseUrlForIframe() + path;
 }
 function OpenTransporterRegisterModal() {
     if (!isCityWiseTransporterRegistrationOn()) return;
