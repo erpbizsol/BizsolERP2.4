@@ -1,3 +1,0 @@
-﻿<Project>
-  <Import Project="..\buildMultiTargeting\Bizsol.WebERP.UI.Common.Reports.props" />
-</Project>
