@@ -33,6 +33,10 @@ const StockYardPurchaseService = {
         return StockYardPurchaseService.Getddl('DDL_GODOWNLIST');
     },
 
+    GetVendorList: function GetVendorList() {
+        return StockYardPurchaseService.Getddl('DDL_VENDORLIST');
+    },
+
     Save: function Save(mode, payload) {
         let rows = payload;
         if (typeof rows === 'string') {
