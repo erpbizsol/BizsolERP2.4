@@ -12,8 +12,8 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetMaintenanceRequestList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetMaintenanceRequestList';
+    GetMaintenanceRequestList: function (mode) {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetMaintenanceRequestList?Mode=' + encodeURIComponent(mode || '');
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -31,14 +31,15 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetMaintenanceRequestByCode: function (code) {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetMaintenanceRequestByCode?code=' + encodeURIComponent(code || 0);
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
+    DeleteMaintenanceRequest: function (code, mode) {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/DeleteMaintenanceRequest?code=' + encodeURIComponent(code || 0)
+            + '&Mode=' + encodeURIComponent(mode || '');
+        return promiseAjaxCallApi.CallAPI('POST', URL, '', { suppressErrorToast: true });
     },
 
-    DeleteMaintenanceRequest: function (code) {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/DeleteMaintenanceRequest?code=' + encodeURIComponent(code || 0);
-        return promiseAjaxCallApi.CallAPI('POST', URL, '', { suppressErrorToast: true });
+    GetMaintenanceNameList: function () {
+        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetMaintenanceNameList';
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
     GetMachineMasterList: function () {
@@ -72,27 +73,6 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetPeriodOccurrenceList: function (machineMaster_Code, maintenanceTypeMaster_Code, maintenanceTypeName) {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetPeriodOccurrenceList';
-        var machineCode = parseInt(machineMaster_Code, 10) || 0;
-        var typeCode = parseInt(maintenanceTypeMaster_Code, 10) || 0;
-        var typeName = String(maintenanceTypeName || '').trim();
-        var query = [];
-        if (machineCode > 0) {
-            query.push('machineMaster_Code=' + encodeURIComponent(machineCode));
-        }
-        if (typeCode > 0) {
-            query.push('maintenanceTypeMaster_Code=' + encodeURIComponent(typeCode));
-        }
-        if (typeName) {
-            query.push('maintenanceTypeName=' + encodeURIComponent(typeName));
-        }
-        if (query.length) {
-            URL += '?' + query.join('&');
-        }
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
-
     GetPriorityList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetPriorityList';
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
@@ -105,11 +85,6 @@ const MaintenanceRequestService = {
 
     GetVendorList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetVendorList';
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
-
-    GetGlAccountList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetGlAccountList';
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -160,19 +135,8 @@ const MaintenanceRequestService = {
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
-    GetMaintenanceTeamList: function () {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetMaintenanceTeamList';
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
     GetChecktList: function () {
         var URL = UrlService.API_ENDPOINT_MaintenanceRequest + '/GetChecktList';
-        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
-    },
-
-    GetClosureItemStock: function (maintenanceRequestCode, godownMaster_Code) {
-        var URL = UrlService.API_ENDPOINT_MaintenanceRequest
-            + '/GetClosureItemStock?code=' + encodeURIComponent(maintenanceRequestCode || 0)
-            + '&godownMaster_Code=' + encodeURIComponent(godownMaster_Code || '');
         return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     },
 
@@ -208,15 +172,8 @@ const MaintenanceRequestService = {
             + '&machineCode=' + encodeURIComponent(mc)
             + '&groupBy=' + encodeURIComponent(groupBy || 'Machine');
         var base = UrlService.API_ENDPOINT_MaintenanceRequest;
-        var primary = base + '/GetCostStockReport' + query;
-        return promiseAjaxCallApi.CallAPI('GET', primary, '', { suppressErrorToast: true }).catch(function (err) {
-            var status = err && err.xhr ? err.xhr.status : 0;
-            if (status !== 404 && status !== 405) {
-                throw err;
-            }
-            var alias = base + '/CostStockReport' + query;
-            return promiseAjaxCallApi.CallAPI('GET', alias, '', { suppressErrorToast: true });
-        });
+        var URL = base + '/GetCostStockReport' + query;
+        return promiseAjaxCallApi.CallAPI('GET', URL, '', { suppressErrorToast: true });
     }
 };
 

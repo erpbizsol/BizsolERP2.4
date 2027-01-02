@@ -145,7 +145,7 @@
                             <div class="mr-cost-parts-scroll table-wrapper" id="mrCostPartsScroll">
                                 <table id="tblCostParts">
                                     <colgroup>
-                                        <col style="width:46px">
+                                        <col style="width:52px">
                                         <col style="width:130px">
                                         <col>
                                         <col style="width:100px">
@@ -156,7 +156,7 @@
                                     </colgroup>
                                     <thead>
                                         <tr>
-                                            <th class="col-no">Sr no</th>
+                                            <th class="col-no">S.No</th>
                                             <th>ITEM CODE</th>
                                             <th>ITEM NAME</th>
                                             <th class="num">QTY USED</th>
@@ -244,7 +244,7 @@
             </div>
         </section>
 
-        <section class="mr-panel is-hidden mr-report-panel" data-panel="report" id="panelReport">
+        <section class="mr-panel mr-report-panel" data-panel="report" id="panelReport">
             <div class="mr-report-kpis" id="mrReportKpis">
                 <div class="mr-report-kpi is-req">
                     <span>Requests (This Month)</span>
@@ -268,12 +268,17 @@
             <div class="mr-report-card" id="mrReportPrintArea">
                 <div class="mr-report-card-head">
                     <h2>Cost &amp; Stock Consumption Report</h2>
-                    <span class="mr-report-period" id="mrReportPeriodLabel">—</span>
+                    <div class="mr-report-card-head-tools">
+                        <span class="mr-report-period" id="mrReportPeriodLabel">—</span>
+                        <div class="mr-report-actions">
+                            <button type="button" class="mr-btn mr-btn-ghost" id="btnReportExportCsv">Export CSV</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="mr-report-filters">
                     <div>
                         <label for="txtReportFrom">From</label>
-                        <div class="mr-date">
+                        <div class="mr-date mr-date-fullpick" title="Click to choose from date">
                             <input type="text" id="txtReportFrom" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
                             <input type="date" id="txtReportFromNative" class="mr-date-native" tabindex="-1" aria-label="Open from calendar">
@@ -281,7 +286,7 @@
                     </div>
                     <div>
                         <label for="txtReportTo">To</label>
-                        <div class="mr-date">
+                        <div class="mr-date mr-date-fullpick" title="Click to choose to date">
                             <input type="text" id="txtReportTo" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
                             <input type="date" id="txtReportToNative" class="mr-date-native" tabindex="-1" aria-label="Open to calendar">
@@ -293,42 +298,20 @@
                             <option value="">All Machines</option>
                         </select>
                     </div>
-                    <div>
-                        <label for="ddlReportGroupBy">Group By</label>
-                        <select id="ddlReportGroupBy" class="mr-control">
-                            <option value="Machine" selected>Machine</option>
-                            <option value="Priority">Priority</option>
-                            <option value="StoreItem">Store Item</option>
-                        </select>
-                    </div>
                 </div>
                 <p class="mr-report-show-row">
                     <button type="button" id="btnShowReport">Show Report</button>
                     <span id="mrReportCount" aria-hidden="true">0 rows</span>
                 </p>
-                <div class="mr-report-table-wrap" id="mrReportTableWrap">
-                    <table id="tblReport" class="mr-report-table fixed-width-table bizsol-col-expand">
-                        <thead>
-                            <tr>
-                                <th class="col-report-req" data-bizsol-col="request">REQUEST</th>
-                                <th class="col-report-machine" data-bizsol-col="machine">MACHINE</th>
-                                <th class="col-report-type" data-bizsol-col="type">TYPE</th>
-                                <th class="col-report-priority" data-bizsol-col="priority">PRIORITY</th>
-                                <th class="col-report-status" data-bizsol-col="status">STATUS</th>
-                                <th class="col-report-parts num" data-bizsol-col="parts">PARTS ₹</th>
-                                <th class="col-report-labour num" data-bizsol-col="labour">LABOUR ₹</th>
-                                <th class="col-report-other num" data-bizsol-col="other">OTHER ₹</th>
-                                <th class="col-report-total num" data-bizsol-col="total">TOTAL ₹</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tblReportBody"></tbody>
-                    </table>
-                </div>
-                <p class="mr-empty" id="mrReportEmpty" hidden>No requests in this date range. Adjust filters and try again.</p>
-                <p class="mr-report-footnote">* “Awaiting cost” = technician closed the request; Finance has not posted costing yet. Group by Priority to see where critical spend is concentrated, or by Store Item to see which spares consumed the most stock &amp; value.</p>
-                <div class="mr-report-actions">
-                    <button type="button" class="mr-btn mr-btn-ghost" id="btnReportExportCsv">Export CSV</button>
-                    <button type="button" class="mr-btn mr-btn-primary" id="btnReportPrint">Print / PDF</button>
+                <div class="mr-report-grid-shell">
+                    <div class="mr-report-table-wrap table-wrapper" id="mrReportTableWrap">
+                        <table id="tblReport" class="mr-report-table fixed-width-table bizsol-col-expand">
+                            <thead id="tblReportHeader"></thead>
+                            <tbody id="tblReportBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="paginator" id="paginator-tblReport"></div>
+                    <p class="mr-report-empty" id="mrReportEmpty" hidden>No data found.</p>
                 </div>
             </div>
         </section>
@@ -336,4 +319,4 @@
 </div>
 
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-160"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequestReport.js?v=mrr-ui-8"></script>
