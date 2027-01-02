@@ -2,7 +2,7 @@ import { StockYardPurchaseService } from '../../Bizsol.WebERP.UI.Shared/js/JSSer
 import { MenuService } from '../../Bizsol.WebERP.UI.Shared/js/JSServices/MenuServices.js';
 import { BizSolHelperFunction } from '../../Bizsol.WebERP.UI.Shared/js/HelperFunction.js';
 
-/* Excel headers mapped only to StockYardPurchase table columns */
+/* Excel headers mapped to StockYardPurchase table columns, including common aliases. */
 const EXCEL_HEADER_ROW = {
     'Material': 'Material',
     'Warehouse': 'Warehouse',
@@ -19,9 +19,33 @@ const EXCEL_HEADER_ROW = {
     'Dim. 3[mm]': 'Dim3MM',
     'Dim. 4[mm]': 'Dim4MM',
     'Available Stock[MT]': 'AvailableStockMT',
+    'TDC': 'TDC',
     'Installment No.': 'InstallmentNo',
     'CA Number': 'CANumber',
     'Age (In Days)': 'AgeInDays'
+};
+
+const YARD_HEADER_ALIASES = {
+    Material: ['material', 'material code', 'material no', 'material number'],
+    Warehouse: ['warehouse', 'warehouse code', 'wh', 'ship to party', 'ship to'],
+    SLoc: ['sloc', 's loc', 'storage location', 'storage loc', 'stor loc'],
+    Batch: ['batch', 'batch no', 'batch number', 'batch nr'],
+    Product: ['product', 'material grp', 'mat grp', 'material group', 'mat group'],
+    ProductDesc: ['product desc', 'product description', 'mat desc', 'material desc', 'material description', 'description', 'mat grp desc'],
+    Grade: ['grade', 'quality', 'qlty'],
+    WagonNumber: ['wagon number', 'wagon no', 'wagon numb', 'wagon num', 'wagon nr', 'wagon'],
+    ArrivalDate: ['arrival date', 'arrival', 'arr date', 'created on', 'created date'],
+    LinkDate: ['link date', 'linked date'],
+    Dim1MM: ['dim 1 mm', 'dim 1', 'dim1', 'd1', 'thickness', 'thk'],
+    Dim2MM: ['dim 2 mm', 'dim 2', 'dim2', 'd2', 'width'],
+    Dim3MM: ['dim 3 mm', 'dim 3', 'dim3', 'd3'],
+    Dim4MM: ['dim 4 mm', 'dim 4', 'dim4', 'd4'],
+    AvailableStockMT: ['available stock mt', 'available stock', 'avail stock mt', 'avail stock', 'avail mt', 'stock mt', 'stock', 'delivery quantity', 'delivery qty', 'qty mt', 'quantity mt'],
+    TDC: ['tdc'],
+    InstallmentNo: ['installment no', 'installment number', 'inst no', 'inst number'],
+    CANumber: ['ca number', 'ca no', 'ca num', 'ca'],
+    AgeInDays: ['age in days', 'age days', 'age'],
+    OwningRailway: ['owning railway', 'railway', 'rly']
 };
 
 let G_LastSypWrapWidth = 0;
@@ -109,29 +133,41 @@ const OFFER_LIST_MODES = {
     OFFERLIST_RELEASED: 'Released (Closed)'
 };
 
-function _offerListMode() {
+function _isReportOpenTo() {
+    return String($('#ddlYardOpenTo').val() || '').trim() === 'Report';
+}
+
+function _offerStatusMode() {
     const v = ($('#ddlYardStatus').val() || '').trim();
     if (OFFER_LIST_MODES[v]) return v;
     return 'OFFERLIST_ALL';
 }
 
+function _offerListMode() {
+    const statusMode = _offerStatusMode();
+    if (_isReportOpenTo()) return statusMode.replace('OFFERLIST_', 'REPORTLIST_');
+    return statusMode;
+}
+
 /** Which offer grid columns to show for the current status filter. */
 function _offerGridUi() {
-    const mode = _offerListMode();
+    const mode = _offerStatusMode();
+    const isReport = _isReportOpenTo();
     return {
         olCols: mode !== 'OFFERLIST_PENDING',
         allExtraCols: mode === 'OFFERLIST_ALL',
         releasedReason: mode === 'OFFERLIST_ALL' || mode === 'OFFERLIST_RELEASED',
         godownCols: mode === 'OFFERLIST_ALL' || mode === 'OFFERLIST_SENTPO' || mode === 'OFFERLIST_COMPLETED',
         sentPoCol: mode === 'OFFERLIST_ALL' || mode === 'OFFERLIST_SENTSO' || mode === 'OFFERLIST_SENTPO' || mode === 'OFFERLIST_COMPLETED',
-        actionCol: mode === 'OFFERLIST_OFFERSENT' || mode === 'OFFERLIST_OFFERRECEIVED',
-        allowAcceptBtn: mode === 'OFFERLIST_OFFERSENT' || mode === 'OFFERLIST_OFFERRECEIVED',
-        allowCloseBtn: mode === 'OFFERLIST_OFFERRECEIVED',
-        showSentSoToolbar: mode === 'OFFERLIST_OFFERRECEIVED',
-        showSaveMrnBtn: mode === 'OFFERLIST_SENTPO',
-        viewMode: mode === 'OFFERLIST_ALL' || mode === 'OFFERLIST_COMPLETED',
-        showImportBtn: mode === 'OFFERLIST_OFFERSENT',
-        showSaveBtn: mode === 'OFFERLIST_PENDING'
+        actionCol: !isReport && (mode === 'OFFERLIST_OFFERSENT' || mode === 'OFFERLIST_OFFERRECEIVED'),
+        allowAcceptBtn: !isReport && (mode === 'OFFERLIST_OFFERSENT' || mode === 'OFFERLIST_OFFERRECEIVED'),
+        allowCloseBtn: !isReport && mode === 'OFFERLIST_OFFERRECEIVED',
+        showSentSoToolbar: !isReport && mode === 'OFFERLIST_OFFERRECEIVED',
+        showSaveMrnBtn: !isReport && mode === 'OFFERLIST_SENTPO',
+        viewMode: isReport || mode === 'OFFERLIST_ALL' || mode === 'OFFERLIST_COMPLETED',
+        showImportBtn: !isReport && mode === 'OFFERLIST_OFFERSENT',
+        showSaveBtn: !isReport && mode === 'OFFERLIST_PENDING',
+        statusDateCol: isReport
     };
 }
 
@@ -841,8 +877,27 @@ function _normalizeOfferListRow(row) {
         GodownName: _field(row, 'GodownName') || '',
         AccountMaster_Code: parseInt(_field(row, 'AccountMaster_Code'), 10) || 0,
         AccountDesp: _field(row, 'AccountDesp') || '',
-        MRNMaster_Code: parseInt(_field(row, 'MRNMaster_Code'), 10) || 0
+        MRNMaster_Code: parseInt(_field(row, 'MRNMaster_Code'), 10) || 0,
+        StatusDate: _field(row, 'StatusDate') || '',
+        MarkForOfferOn: _field(row, 'MarkForOfferOn') || '',
+        OfferSentOn: _field(row, 'OfferSentOn') || '',
+        OfferReceivedOn: _field(row, 'OfferReceivedOn') || '',
+        SentSOOn: _field(row, 'SentSOOn') || '',
+        SentPOOn: _field(row, 'SentPOOn') || '',
+        CompletedOn: _field(row, 'CompletedOn') || '',
+        ReleasedOn: _field(row, 'ReleasedOn') || ''
     });
+}
+
+function _fmtStatusDateDisplay(row) {
+    const raw = _field(row, 'StatusDate') || '';
+    if (!raw) return '';
+    const iso = _dateToIso(raw);
+    if (iso) {
+        const time = String(raw).length >= 16 ? String(raw).slice(11, 16) : '';
+        return time ? (iso + ' ' + time) : iso;
+    }
+    return String(raw);
 }
 
 function _isAdminUser() {
@@ -1084,6 +1139,7 @@ const SYP_OFFER_COL_WIDTHS = {
     'SLoc.': 78,
     'Avail [MT]': 100,
     Status: 150,
+    'Status Date': 140,
     'OL No': 108,
     'OL Date': 132,
     'OL Rate': 90,
@@ -1178,17 +1234,39 @@ function _fitVisibleSypColumnWidths() {
 }
 
 function _updateTabChrome() {
-    $('#btnFloatSaveImport').toggle(G_ActiveTab === 'import');
-    $('#btnImportTop').toggle(G_ActiveTab === 'import');
-    $('#sypOfferFilterBar').toggle(G_ActiveTab === 'offer');
-    $('.syp-header-meta').toggle(G_ActiveTab === 'import');
+    const isReport = _isReportOpenTo();
+    $('.syp-tab[data-tab="import"], .syp-tab[data-tab="validity"]').toggle(!isReport);
+    $('#btnFloatSaveImport').toggle(!isReport && G_ActiveTab === 'import');
+    $('#btnImportTop').toggle(!isReport && G_ActiveTab === 'import');
+    $('#btnSypColorInfo').show();
+    $('#sypOfferFilterBar').toggle(isReport || G_ActiveTab === 'offer');
+    $('.syp-header-meta').toggle(!isReport && G_ActiveTab === 'import');
     const offerUi = _offerGridUi();
-    $('#btnOfferSentSO').toggle(G_ActiveTab === 'offer' && offerUi.showSentSoToolbar);
-    $('#btnOfferSaveMRN').toggle(G_ActiveTab === 'offer' && offerUi.showSaveMrnBtn);
-    $('#btnOfferImport').toggle(G_ActiveTab === 'offer' && offerUi.showImportBtn);
-    $('#btnOfferSave').toggle(G_ActiveTab === 'offer' && offerUi.showSaveBtn);
-    $('#btnOfferExcelDownload').toggle(G_ActiveTab === 'offer');
+    const onOffer = isReport || G_ActiveTab === 'offer';
+    $('#btnOfferSentSO').toggle(onOffer && offerUi.showSentSoToolbar);
+    $('#btnOfferSaveMRN').toggle(onOffer && offerUi.showSaveMrnBtn);
+    $('#btnOfferImport').toggle(onOffer && offerUi.showImportBtn);
+    $('#btnOfferSave').toggle(onOffer && offerUi.showSaveBtn);
+    $('#btnOfferExcelDownload').toggle(onOffer);
     _scheduleSypLayout();
+}
+
+function _applyOpenToMode(reload) {
+    const isReport = _isReportOpenTo();
+    if (isReport) {
+        G_ActiveTab = 'offer';
+        $('.syp-tab').removeClass('is-active');
+        $('.syp-tab[data-tab="offer"]').addClass('is-active');
+        $('#tabImport,#tabValidity').hide();
+        $('#tabOffer').show();
+        _ensureOfferFilterDates();
+    } else if (G_ActiveTab === 'offer') {
+        $('#tabImport,#tabValidity').hide();
+        $('#tabOffer').show();
+        _ensureOfferFilterDates();
+    }
+    _updateTabChrome();
+    if (reload && (isReport || G_ActiveTab === 'offer')) LoadOfferList();
 }
 
 function _hasFilterGrid() {
@@ -1311,7 +1389,7 @@ function _pdfFileToMatrix(file) {
     });
 }
 
-function _fileToMatrix(file) {
+function _fileToMatrix(file, preferYardHeaders) {
     return new Promise(function (resolve, reject) {
         if (!file) {
             reject(new Error('No file'));
@@ -1328,7 +1406,7 @@ function _fileToMatrix(file) {
                 reject(new Error('Excel reader not loaded'));
                 return;
             }
-            reader.onload = function (e) { resolve(_excelBufferToMatrix(e.target.result)); };
+            reader.onload = function (e) { resolve(_excelBufferToMatrix(e.target.result, !!preferYardHeaders)); };
             reader.readAsArrayBuffer(file);
             return;
         }
@@ -1347,7 +1425,7 @@ function _sanitizeImportRows(rows) {
         });
         numKeys.forEach(function (k) {
             if (o[k] === '' || o[k] == null) o[k] = 0;
-            else o[k] = parseFloat(o[k]) || 0;
+            else o[k] = _parseImportNumber(o[k]);
         });
         if (o.AgeInDays != null) o.AgeInDays = Math.round(Number(o.AgeInDays) || 0);
         if (o.OLNo != null) o.OLNo = String(o.OLNo).trim();
@@ -1400,14 +1478,24 @@ function _matrixFromText(text) {
     return matrix;
 }
 
-function _excelBufferToMatrix(buffer) {
+function _excelBufferToMatrix(buffer, preferYardHeaders) {
     if (typeof XLSX === 'undefined') return [];
     const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
     let best = [];
     let bestRows = 0;
+    let bestScore = -1;
     wb.SheetNames.forEach(function (name) {
         const m = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
         const count = (m || []).filter(function (r) { return r && r.some(function (c) { return String(c || '').trim() !== ''; }); }).length;
+        if (preferYardHeaders) {
+            const score = _scoreYardMatrix(m);
+            if (score > bestScore || (score === bestScore && count > bestRows)) {
+                bestScore = score;
+                bestRows = count;
+                best = m;
+            }
+            return;
+        }
         if (count > bestRows) {
             bestRows = count;
             best = m;
@@ -1418,12 +1506,99 @@ function _excelBufferToMatrix(buffer) {
 
 function _excelDate(v) {
     if (v == null || v === '') return null;
+    if (v instanceof Date && !isNaN(v.getTime())) return _isoDateLocal(v);
     if (typeof v === 'number' && v > 20000) {
         const d = new Date(Math.round((v - 25569) * 86400 * 1000));
         return d.toISOString().slice(0, 10);
     }
-  const d = new Date(v);
-    return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+    const s = String(v).trim();
+    const dmy = s.match(/^(\d{1,2})[.\-\/](\d{1,2})[.\-\/](\d{2,4})$/);
+    if (dmy) {
+        let year = parseInt(dmy[3], 10);
+        if (year < 100) year += 2000;
+        const day = parseInt(dmy[1], 10);
+        const month = parseInt(dmy[2], 10);
+        if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+            return _isoDateLocal(new Date(year, month - 1, day));
+        }
+    }
+    const mon = s.match(/^(\d{1,2})[\s\-\/]*([A-Za-z]{3})[\s\-\/]*(\d{2,4})$/);
+    if (mon) {
+        const months = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+        const day = parseInt(mon[1], 10);
+        const month = months[mon[2].toLowerCase()];
+        let year = parseInt(mon[3], 10);
+        if (year < 100) year += 2000;
+        if (month !== undefined && day >= 1 && day <= 31) return _isoDateLocal(new Date(year, month, day));
+    }
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : _isoDateLocal(d);
+}
+
+function _normYardHeader(h) {
+    return String(h || '')
+        .toLowerCase()
+        .replace(/[\[\]\(\)\{\}]/g, ' ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function _yardHeaderProp(header) {
+    const key = _normYardHeader(header);
+    if (!key) return '';
+    const names = Object.keys(YARD_HEADER_ALIASES);
+    for (let i = 0; i < names.length; i++) {
+        const prop = names[i];
+        if (YARD_HEADER_ALIASES[prop].indexOf(key) >= 0) return prop;
+    }
+    if (EXCEL_HEADER_ROW[String(header || '').trim()]) return EXCEL_HEADER_ROW[String(header || '').trim()];
+    return '';
+}
+
+function _yardHeaderRank(header, prop) {
+    const key = _normYardHeader(header);
+    const list = YARD_HEADER_ALIASES[prop] || [];
+    const idx = list.indexOf(key);
+    return idx < 0 ? 999 : idx;
+}
+
+function _parseImportNumber(v) {
+    const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '').trim());
+    return isNaN(n) ? 0 : n;
+}
+
+function _fillYardRowFromText(obj) {
+    const text = String(obj.Material || obj.ProductDesc || obj.Grade || '').trim();
+    if (!text) return obj;
+    if (!obj.Material) obj.Material = text;
+    if (!obj.ProductDesc) obj.ProductDesc = text;
+    if (!obj.Grade) {
+        const g = text.match(/(IS\s*\d+\s*(?:GR\s*)?\d+[A-Z0-9]*|IS\s*\d+\s*[A-Z][A-Z0-9]*|\d+\s*MNCRB5|IS\d+[A-Z0-9]*)/i);
+        if (g) obj.Grade = g[1].replace(/\s+/g, ' ').trim();
+    }
+    if (!(parseFloat(obj.Dim1MM) > 0) || !(parseFloat(obj.Dim2MM) > 0)) {
+        const d = text.match(/(\d+(?:\.\d+)?)\s*[*xX]\s*(\d+(?:\.\d+)?)/);
+        if (d) {
+            if (!(parseFloat(obj.Dim1MM) > 0)) obj.Dim1MM = parseFloat(d[1]) || 0;
+            if (!(parseFloat(obj.Dim2MM) > 0)) obj.Dim2MM = parseFloat(d[2]) || 0;
+        }
+    }
+    return obj;
+}
+
+function _scoreYardMatrix(matrix) {
+    let best = 0;
+    (matrix || []).forEach(function (row) {
+        const props = {};
+        (row || []).forEach(function (c) {
+            const prop = _yardHeaderProp(c);
+            if (prop) props[prop] = true;
+        });
+        const score = Object.keys(props).length;
+        if (score > best) best = score;
+    });
+    return best;
 }
 
 function _bindTabs() {
@@ -1431,17 +1606,18 @@ function _bindTabs() {
         const $tab = $(this);
         CheckRight('View').then(function (respCheck) {
             if (_rightDenied(respCheck)) return;
-            const tab = $tab.data('tab');
+            let tab = $tab.data('tab');
+            if (_isReportOpenTo()) tab = 'offer';
             G_ActiveTab = tab || 'import';
             $('.syp-tab').removeClass('is-active');
-            $tab.addClass('is-active');
+            $('.syp-tab[data-tab="' + G_ActiveTab + '"]').addClass('is-active');
             $('#tabImport,#tabOffer,#tabValidity').hide();
-            if (tab === 'offer') {
+            if (G_ActiveTab === 'offer') {
                 $('#tabOffer').show();
                 _ensureOfferFilterDates();
                 LoadOfferList();
             }
-            else if (tab === 'validity') { $('#tabValidity').show(); LoadValidityReport(); }
+            else if (G_ActiveTab === 'validity') { $('#tabValidity').show(); LoadValidityReport(); }
             else { $('#tabImport').show(); LoadYardList(); }
             _updateTabChrome();
         });
@@ -1695,6 +1871,9 @@ function _mapOfferRowToDisplay(row) {
         'Avail [MT]': parseFloat(row.AvailableStockMT) || 0,
         Status: displayStatus
     };
+    if (ui.statusDateCol) {
+        out['Status Date'] = _fmtStatusDateDisplay(row);
+    }
     if (ui.allExtraCols) {
         out.Material = row.Material || '';
         out.Product = row.Product || '';
@@ -1731,7 +1910,7 @@ function _orderOfferDisplayRow(src) {
     const order = [
         'Code', 'ALL', 'Material', 'Product', 'Product Desc.', 'Grade', 'D1', 'D2', 'Batch',
         'Wagon Number', 'Arrival', 'CA No.', 'Inst No.',
-        'SLoc.', 'Avail [MT]', 'Status', 'OL No', 'OL Date', 'OL Rate', 'Valid Upto',
+        'SLoc.', 'Avail [MT]', 'Status', 'Status Date', 'OL No', 'OL Date', 'OL Rate', 'Valid Upto',
         'Released Reason', 'Warehouse', 'Godown Name', 'Sent DO', 'Action', '__bizsolRowClass'
     ];
     const out = {};
@@ -1751,7 +1930,7 @@ function RenderOfferGrid() {
     }
     if (!G_OfferRows.length) {
         $('#tblYardOfferHeader').html('');
-        const emptyMsg = _offerListMode() === 'OFFERLIST_PENDING'
+        const emptyMsg = (!_isReportOpenTo() && _offerStatusMode() === 'OFFERLIST_PENDING')
             ? 'No Mark For Offer rows. Save selection on Import tab first.'
             : 'No rows for this status.';
         $('#tblYardOfferBody').html('<tr><td colspan="18" class="text-center text-muted">' + emptyMsg + '</td></tr>');
@@ -1768,9 +1947,9 @@ function RenderOfferGrid() {
         displayData,
         false,
         [],
-        ['Material', 'Product', 'Product Desc.', 'Grade', 'Batch', 'Wagon Number', 'CA No.', 'Inst No.', 'SLoc.', 'Warehouse', 'Godown Name', 'Status', 'OL No', 'Released Reason'],
+        ['Material', 'Product', 'Product Desc.', 'Grade', 'Batch', 'Wagon Number', 'CA No.', 'Inst No.', 'SLoc.', 'Warehouse', 'Godown Name', 'Status', 'Status Date', 'OL No', 'Released Reason'],
         ['D1', 'D2', 'Avail [MT]', 'OL Rate'],
-        ['Arrival', 'OL Date', 'Valid Upto'],
+        ['Arrival', 'Status Date', 'OL Date', 'Valid Upto'],
         [],
         ['Code', '__bizsolRowClass'],
         { D1: 'right', D2: 'right', 'Avail [MT]': 'right', 'OL Rate': 'right' },
@@ -1788,6 +1967,7 @@ function RenderOfferGrid() {
 }
 
 function SaveOfferRow(code, fromExpiry) {
+    if (_isReportOpenTo()) return Promise.resolve();
     const codeNum = parseInt(code, 10) || 0;
     if (!codeNum || G_OfferSaving[codeNum]) return Promise.resolve();
     const row = G_OfferRows.find(function (r) { return String(r.Code) === String(codeNum); });
@@ -1879,13 +2059,14 @@ function LoadOfferList() {
         _toast('error', 'Could not load offer list. Re-run USP_WebAPI_StockYardPurchase on the database.');
     });
     };
-    if (_offerListMode() === 'OFFERLIST_SENTPO' || _offerListMode() === 'OFFERLIST_ALL') {
+    if (_offerStatusMode() === 'OFFERLIST_SENTPO' || _offerStatusMode() === 'OFFERLIST_ALL') {
         return _ensureGodownList().then(fetchRows);
     }
     return fetchRows();
 }
 
 window.OfferAcceptClick = function (code) {
+    if (_isReportOpenTo()) return;
     CheckRight('Offer Received').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
         G_PendingOfferActionCode = parseInt(code, 10) || 0;
@@ -2184,36 +2365,69 @@ window.ToggleValidityExtendMode = function () {
 function _mapExcelRows(matrix) {
     let headerIndex = -1;
     let headerKeys = [];
-    for (let i = 0; i < matrix.length; i++) {
+    let bestScore = 0;
+    for (let i = 0; i < (matrix || []).length; i++) {
         const row = matrix[i] || [];
-        const hasMaterial = row.some(function (c) { return String(c || '').trim() === 'Material'; });
-        if (hasMaterial) {
+        const props = {};
+        row.forEach(function (c) {
+            const prop = _yardHeaderProp(c);
+            if (prop) props[prop] = true;
+        });
+        const score = Object.keys(props).length;
+        const usable = props.Material || props.Batch || props.Grade || props.ProductDesc || props.WagonNumber;
+        if (usable && score >= 3 && score > bestScore) {
+            bestScore = score;
             headerIndex = i;
             headerKeys = row.map(function (c) { return String(c || '').trim(); });
-            break;
         }
     }
     if (headerIndex < 0) return [];
+
+    const colMap = [];
+    const usedProps = {};
+    headerKeys.forEach(function (h, idx) {
+        const prop = _yardHeaderProp(h);
+        if (!prop) return;
+        if (usedProps[prop] != null) {
+            const prev = colMap[usedProps[prop]];
+            if (_yardHeaderRank(h, prop) < _yardHeaderRank(headerKeys[prev.idx], prop)) {
+                prev.idx = idx;
+            }
+            return;
+        }
+        usedProps[prop] = colMap.length;
+        colMap.push({ idx: idx, prop: prop });
+    });
 
     const out = [];
     for (let r = headerIndex + 1; r < matrix.length; r++) {
         const src = matrix[r] || [];
         if (!src.some(function (c) { return String(c || '').trim() !== ''; })) continue;
         const obj = {};
-        headerKeys.forEach(function (h, idx) {
-            const prop = EXCEL_HEADER_ROW[h];
-            if (!prop) return;
-            let val = src[idx];
-            if (prop.indexOf('Date') >= 0) {
-                obj[prop] = _excelDate(val);
-            } else if (['Dim1MM', 'Dim2MM', 'Dim3MM', 'Dim4MM', 'AvailableStockMT', 'AgeInDays'].indexOf(prop) >= 0) {
-                const n = parseFloat(val);
-                obj[prop] = isNaN(n) ? 0 : n;
+        let railway = '';
+        colMap.forEach(function (c) {
+            let val = src[c.idx];
+            if (c.prop === 'OwningRailway') {
+                railway = val == null ? '' : String(val).trim();
+                return;
+            }
+            if (c.prop.indexOf('Date') >= 0) {
+                obj[c.prop] = _excelDate(val);
+            } else if (['Dim1MM', 'Dim2MM', 'Dim3MM', 'Dim4MM', 'AvailableStockMT', 'AgeInDays'].indexOf(c.prop) >= 0) {
+                obj[c.prop] = _parseImportNumber(val);
             } else {
-                obj[prop] = val == null ? '' : val;
+                obj[c.prop] = val == null ? '' : String(val).trim();
             }
         });
-        if (!obj.Material && !obj.Batch && !obj.Grade) continue;
+        if (railway && obj.WagonNumber && String(obj.WagonNumber).toUpperCase().indexOf(railway.toUpperCase()) !== 0) {
+            obj.WagonNumber = railway + String(obj.WagonNumber).replace(/\s+/g, '');
+        } else if (!obj.WagonNumber && railway) {
+            obj.WagonNumber = railway;
+        }
+        _fillYardRowFromText(obj);
+        const qty = parseFloat(obj.AvailableStockMT) || 0;
+        if (!obj.Material && !obj.Batch && !obj.Grade && !obj.ProductDesc) continue;
+        if (!obj.Batch && qty <= 0) continue;
         out.push(obj);
     }
     return out;
@@ -2362,6 +2576,7 @@ function _applyOfferImportRows(importRows, docHeader, importMatrix) {
 }
 
 window.OpenOfferImport = function OpenOfferImport() {
+    if (_isReportOpenTo()) return;
     CheckRight('Offer Received').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
         $('#fileOfferImport').val('');
@@ -2443,7 +2658,7 @@ function _saveOfferOfferedFlags() {
 window.SaveOfferOffered = function SaveOfferOffered() {
     CheckRight('Offer Sent').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
-        if (_offerListMode() !== 'OFFERLIST_PENDING') return;
+        if (_isReportOpenTo() || _offerStatusMode() !== 'OFFERLIST_PENDING') return;
         _syncOfferCheckedFromDom();
         const selected = G_OfferRows.filter(function (r) {
             return G_OfferChecked[parseInt(_field(r, 'Code'), 10)] === true;
@@ -2478,7 +2693,7 @@ window.DownloadOfferExcelChecked = function DownloadOfferExcelChecked() {
 
         const writeExcel = function () {
             const sheetRows = selected.map(function (r) {
-                return {
+                const excelRow = {
                     Grade: _field(r, 'Grade') || '',
                     D1: parseFloat(_field(r, 'Dim1MM')) || 0,
                     D2: parseFloat(_field(r, 'Dim2MM')) || 0,
@@ -2495,6 +2710,8 @@ window.DownloadOfferExcelChecked = function DownloadOfferExcelChecked() {
                     OLRate: parseFloat(_offerRate(r)) || 0,
                     ValidUpto: _fmtExpiryDisplay(r)
                 };
+                if (_isReportOpenTo()) excelRow['Status Date'] = _fmtStatusDateDisplay(r);
+                return excelRow;
             });
             const ws = XLSX.utils.json_to_sheet(sheetRows);
             const wb = XLSX.utils.book_new();
@@ -2511,7 +2728,7 @@ window.DownloadOfferExcelChecked = function DownloadOfferExcelChecked() {
 window.SaveMRNChecked = function SaveMRNChecked() {
     CheckRight('Sent PO').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
-        if (_offerListMode() !== 'OFFERLIST_SENTPO') return;
+        if (_isReportOpenTo() || _offerStatusMode() !== 'OFFERLIST_SENTPO') return;
         _syncOfferCheckedFromDom();
         const selected = G_OfferRows.filter(function (r) {
             return G_OfferChecked[parseInt(_field(r, 'Code'), 10)] === true;
@@ -2554,6 +2771,7 @@ window.SaveMRNChecked = function SaveMRNChecked() {
 };
 
 window.ApplySentSOChecked = function ApplySentSOChecked() {
+    if (_isReportOpenTo()) return;
     CheckRight('Sent SO').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
         _syncOfferCheckedFromDom();
@@ -2610,6 +2828,7 @@ function _saveSentPoFlag(code) {
 }
 
 window.OfferClosedClick = function OfferClosedClick(code) {
+    if (_isReportOpenTo()) return;
     CheckRight('Released').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
         G_PendingOfferActionCode = parseInt(code, 10) || 0;
@@ -2642,7 +2861,7 @@ function _postYardImport(rows) {
         return r;
     });
     if (!clean.length) {
-        _toast('warning', 'No yard stock rows found. Check that the header row includes Material.');
+        _toast('warning', 'No yard stock rows found. Check that the header row has yard columns such as Material, Batch, Grade, Wagon Number, or Description.');
         return;
     }
     StockYardPurchaseService.Save('IMPORT', clean).then(function (res) {
@@ -2658,7 +2877,105 @@ function _postYardImport(rows) {
     });
 }
 
+const YARD_IMPORT_TEMPLATE_HEADERS = [
+    'Material', 'Warehouse', 'SLoc.', 'Batch', 'Product', 'Product Desc.', 'Grade',
+    'Wagon Number', 'Arrival Date', 'Link Date',
+    'Dim.1 [MM]', 'Dim.2 [MM]', 'Dim.3 [MM]', 'Dim.4 [MM]',
+    'Available Stock [MT]', 'TDC', 'Inst. No.', 'CA No.', 'Age (In Days)'
+];
+
+function _ensureSypColorUi() {
+    if (!$('#sypColorUiStyle').length) {
+        $('head').append(
+            '<style id="sypColorUiStyle">'
+            + '.syp-info-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:2px solid rgba(255,255,255,0.6);background:#fff;color:#5b43d6;cursor:pointer;flex-shrink:0;box-shadow:0 3px 12px rgba(0,0,0,0.12);font-size:1.15rem;}'
+            + '.syp-info-btn:hover{background:#f0f4ff;color:#5b43d6;}'
+            + '.syp-color-legend{display:flex;flex-direction:column;gap:10px;}'
+            + '.syp-color-item{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid #ece8f8;border-radius:10px;background:#faf8ff;}'
+            + '.syp-color-swatch{width:28px;height:28px;border-radius:6px;border:1px solid #cbd5e1;flex-shrink:0;margin-top:2px;}'
+            + '.syp-color-swatch.green{background:#dcfce7;}.syp-color-swatch.red{background:#fee2e2;}.syp-color-swatch.white{background:#fff;}'
+            + '.syp-color-item strong{display:block;font-size:0.86rem;color:#1e293b;}'
+            + '.syp-color-item span{display:block;font-size:0.8rem;color:#64748b;line-height:1.45;}'
+            + '.syp-template-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;}'
+            + '</style>'
+        );
+    }
+    if (!$('#btnSypColorInfo').length) {
+        const $actions = $('#sypHeaderActions').length ? $('#sypHeaderActions') : $('.syp-header-actions').first();
+        if ($actions.length) {
+            $actions.append('<button type="button" class="syp-info-btn" id="btnSypColorInfo" title="Color information"><i class="fa fa-info"></i></button>');
+        }
+    }
+    if (!$('#dvSypColorInfoModal').length) {
+        $('body').append(
+            '<div class="modal fade sail-modal" id="dvSypColorInfoModal" tabindex="-1" aria-hidden="true">'
+            + '<div class="modal-dialog modal-dialog-centered" style="max-width:560px;"><div class="modal-content">'
+            + '<div class="modal-header"><h5 class="modal-title"><i class="fa fa-info-circle me-2"></i>Row Color Information</h5>'
+            + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
+            + '<div class="modal-body"><div class="syp-color-legend">'
+            + '<div class="syp-color-item"><div class="syp-color-swatch green"></div><div><strong>Green — Import tab</strong><span>Used when Installment No. is 61. Purpose: highlight these coils on the yard list so they can be identified quickly.</span></div></div>'
+            + '<div class="syp-color-item"><div class="syp-color-swatch green"></div><div><strong>Green — Offer tab</strong><span>Used when the offer is accepted and Valid Upto has more than 2 days left, or when Installment No. is 61. Purpose: show coils that are still valid for offer processing.</span></div></div>'
+            + '<div class="syp-color-item"><div class="syp-color-swatch red"></div><div><strong>Red — Offer tab</strong><span>Used when the offer is accepted and Valid Upto expires today or within 2 days. Purpose: warn that validity is ending and action is needed.</span></div></div>'
+            + '<div class="syp-color-item"><div class="syp-color-swatch red"></div><div><strong>Red — Validity Report tab</strong><span>Used when offer-letter validity expires today or within 2 days. Purpose: show coils that need validity extend or follow-up.</span></div></div>'
+            + '<div class="syp-color-item"><div class="syp-color-swatch white"></div><div><strong>White — all tabs</strong><span>Used for rows that do not match the green or red rules. Purpose: normal display with no special color alert.</span></div></div>'
+            + '</div></div>'
+            + '<div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button></div>'
+            + '</div></div></div>'
+        );
+    }
+    const $modalBody = $('#dvYardImportModal .modal-body');
+    if ($modalBody.length && !$('#btnYardImportTemplate').length) {
+        $modalBody.prepend(
+            '<div class="syp-template-bar">'
+            + '<p class="mb-0" style="font-size:0.82rem;color:#64748b;">Download the template, fill the values, then upload. Header names match the import table columns.</p>'
+            + '<button type="button" class="syp-tool-btn" id="btnYardImportTemplate"><i class="fa fa-download me-1"></i>Template Download</button>'
+            + '</div>'
+        );
+        $modalBody.children('p').filter(function () {
+            return String($(this).text() || '').indexOf('Upload the SAIL yard Excel') >= 0;
+        }).hide();
+    }
+    $('#btnSypColorInfo').off('click.sypColor').on('click.sypColor', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.OpenSypColorInfo();
+    });
+    $('#btnYardImportTemplate').off('click.sypTemplate').on('click.sypTemplate', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.DownloadYardImportTemplate();
+    });
+}
+
+let G_YardTemplateDownloading = false;
+
+window.DownloadYardImportTemplate = function DownloadYardImportTemplate() {
+    if (G_YardTemplateDownloading) return;
+    G_YardTemplateDownloading = true;
+    try {
+        if (typeof XLSX === 'undefined') {
+            _toast('error', 'Excel library not loaded.');
+            return;
+        }
+        const headers = YARD_IMPORT_TEMPLATE_HEADERS.slice();
+        const ws = XLSX.utils.aoa_to_sheet([headers, headers.map(function () { return ''; })]);
+        ws['!cols'] = headers.map(function (h) { return { wch: Math.max(14, String(h).length + 2) }; });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'YardImport');
+        XLSX.writeFile(wb, 'StockYardPurchase_Import_Template.xlsx');
+        _toast('success', 'Import template downloaded. Fill the values and upload this file.');
+    } finally {
+        setTimeout(function () { G_YardTemplateDownloading = false; }, 800);
+    }
+};
+
+window.OpenSypColorInfo = function OpenSypColorInfo() {
+    _ensureSypColorUi();
+    _yardModal('dvSypColorInfoModal', 'show');
+};
+
 window.OpenYardImport = function OpenYardImport() {
+    if (_isReportOpenTo()) return;
     CheckRight('Import').then(function (respCheck) {
         if (_rightDenied(respCheck)) return;
         $('#fileYardImport').val('');
@@ -2666,6 +2983,7 @@ window.OpenYardImport = function OpenYardImport() {
         $('#ddlYardImportClient').val('0');
         _ensureVendorList().then(function () {
             _fillYardImportClientDropdown();
+            _ensureSypColorUi();
             _yardModal('dvYardImportModal', 'show');
         });
     });
@@ -2687,7 +3005,7 @@ window.ImportYardStock = function ImportYardStock() {
         };
 
         if (file) {
-            _fileToMatrix(file).then(processMatrix).catch(function () {
+            _fileToMatrix(file, true).then(processMatrix).catch(function () {
                 _toast('error', 'Could not read file. For PDF yard lists, use Excel export or paste the grid.');
             });
             return;
@@ -2737,6 +3055,7 @@ function SaveSelection(goToOffer) {
 
 $(function () {
     $('body').addClass('syp-page');
+    _ensureSypColorUi();
     _patchOfferGridPaginationSync();
     _bindTabs();
     _updateTabChrome();
@@ -2749,15 +3068,17 @@ $(function () {
         _scheduleSypLayout();
     });
     if (window.ResizeObserver) {
-        const ro = new ResizeObserver(function () { _scheduleSypLayout(); });
-        ['sypImportMetaBar', 'sypOfferFilterBar', 'paginator-tblYardImport', 'paginator-tblYardOffer'].forEach(function (id) {
-            const el = document.getElementById(id);
-            if (el) ro.observe(el);
-        });
+        try {
+            const ro = new ResizeObserver(function () { _scheduleSypLayout(); });
+            ['sypImportMetaBar', 'sypOfferFilterBar', 'paginator-tblYardImport', 'paginator-tblYardOffer'].forEach(function (id) {
+                const el = document.getElementById(id);
+                if (el) ro.observe(el);
+            });
+        } catch (e) { }
     }
 
     $('#btnApplyYardFilter').on('click', function () {
-        if (G_ActiveTab !== 'offer') return;
+        if (!_isReportOpenTo() && G_ActiveTab !== 'offer') return;
         CheckRight('View').then(function (respCheck) {
             if (_rightDenied(respCheck)) return;
             _ensureOfferFilterDates();
@@ -2765,10 +3086,10 @@ $(function () {
         });
     });
     $('#txtFromDate, #txtToDate').on('change', function () {
-        if (G_ActiveTab === 'offer') $('#btnApplyYardFilter').trigger('click');
+        if (_isReportOpenTo() || G_ActiveTab === 'offer') $('#btnApplyYardFilter').trigger('click');
     });
     $('#ddlYardStatus').on('change', function () {
-        if (G_ActiveTab !== 'offer') return;
+        if (!_isReportOpenTo() && G_ActiveTab !== 'offer') return;
         CheckRight('View').then(function (respCheck) {
             if (_rightDenied(respCheck)) return;
             G_OfferChecked = {};
@@ -2776,6 +3097,15 @@ $(function () {
             _ensureOfferFilterDates();
             _updateTabChrome();
             LoadOfferList();
+        });
+    });
+    $('#ddlYardOpenTo').on('change', function () {
+        CheckRight('View').then(function (respCheck) {
+            if (_rightDenied(respCheck)) return;
+            G_OfferChecked = {};
+            G_OfferAcceptEdit = {};
+            $('#chkOfferSelAll').prop({ checked: false, indeterminate: false });
+            _applyOpenToMode(true);
         });
     });
     $('#btnValidityExtend').on('click', function () { window.ToggleValidityExtendMode(); });
@@ -2803,6 +3133,10 @@ $(function () {
     });
 
     $(document).on('change', '.offer-sent-po', function () {
+        if (_isReportOpenTo()) {
+            RenderOfferGrid();
+            return;
+        }
         if (!_isAdminUser()) {
             $(this).prop('checked', !$(this).is(':checked'));
             _toast('warning', 'Only admin user can change Sent for DO.');
@@ -2812,6 +3146,10 @@ $(function () {
     });
 
     $(document).on('change', '.offer-godown', function () {
+        if (_isReportOpenTo()) {
+            RenderOfferGrid();
+            return;
+        }
         _saveGodownMaster($(this).data('code'));
     });
 
