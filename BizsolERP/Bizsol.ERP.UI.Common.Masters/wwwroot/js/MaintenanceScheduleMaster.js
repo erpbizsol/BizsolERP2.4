@@ -2367,10 +2367,13 @@ function getSaveRequest(payload) {
                 });
             });
         }
+        const month = (isDailyPeriodicityCode(tab.Periodicity) || isMonthlyPeriodicityCode(tab.Periodicity))
+            ? '0'
+            : (tab.Month || '');
         (tab.ChecklistItems || []).forEach(function (checklistCode) {
             checkLists.push({
                 rowNo: rowNo,
-                month: tab.Month || '',
+                month: month,
                 days: Number(tab.Day || 0),
                 maintenanceCheckListMaster_Code: Number(checklistCode || 0)
             });
@@ -3561,7 +3564,7 @@ function getTabEmailMarkup(schedule) {
                 </div>
                 <div>
                     <label class="maintenance-label">Estimated day for starting mail <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm numeric-only tab-estimated-days" inputmode="numeric" maxlength="3" autocomplete="off"
+                    <input type="text" class="form-control form-control-sm numeric-only tab-estimated-days" inputmode="numeric" maxlength="3" autocomplete="off" style="text-align:right;"
                            title="Enter days 1 to 366" value="${escapeHtml(value.EstimatedStartDate || '')}" />
                 </div>
                 <div>
@@ -3571,7 +3574,7 @@ function getTabEmailMarkup(schedule) {
                 </div>
                 <div>
                     <label class="maintenance-label">Escalation gap for mail (days) <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm numeric-only tab-escalation-gap" inputmode="numeric" maxlength="3" autocomplete="off"
+                    <input type="text" class="form-control form-control-sm numeric-only tab-escalation-gap" inputmode="numeric" maxlength="3" autocomplete="off" style="text-align:right;"
                            title="Enter days 1 to 366" value="${escapeHtml(value.EscalationGap || '')}" />
                 </div>
             </div>

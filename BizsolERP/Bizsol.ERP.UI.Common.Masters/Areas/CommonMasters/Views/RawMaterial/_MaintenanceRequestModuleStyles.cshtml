@@ -1,4 +1,4 @@
-﻿
+
 
 #mrModule {
         --mr-border-field: #64748b;
@@ -154,6 +154,10 @@
     #mrModule[data-mr-single-report="1"] #panelReport,
     #mrModule[data-mr-single-report="1"] #panelReport.is-hidden {
         display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+        visibility: visible !important;
+        pointer-events: auto !important;
     }
 
     #mrModule[data-mr-single-report="1"] #panelCosting,
@@ -175,7 +179,7 @@
     }
 
     #mrModule[data-mr-single-report="1"] .mr-report-filters {
-        grid-template-columns: minmax(148px, 1fr) minmax(148px, 1fr) minmax(160px, 1.15fr) minmax(140px, 1fr);
+        grid-template-columns: minmax(148px, 1fr) minmax(148px, 1fr) minmax(160px, 1.15fr);
         align-items: end;
         gap: 12px 16px;
     }
@@ -812,6 +816,43 @@
         padding: 0;
         border: 0;
         opacity: 0.001;
+        cursor: pointer;
+        z-index: 5;
+    }
+
+    #panelReport .mr-date.mr-date-fullpick {
+        display: block;
+        position: relative;
+        width: 100%;
+        min-height: 34px;
+        height: 34px;
+        cursor: pointer;
+    }
+
+    #panelReport .mr-report-filters label {
+        cursor: pointer;
+    }
+
+    #panelReport .mr-date.mr-date-fullpick .mr-control {
+        padding-right: 36px;
+        background: #fff;
+        color: #111827;
+        cursor: text;
+        pointer-events: auto;
+    }
+
+    #panelReport .mr-date.mr-date-fullpick .mr-date-native {
+        position: absolute;
+        top: 0 !important;
+        right: 0 !important;
+        left: auto !important;
+        width: 34px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        margin: 0;
+        padding: 0 !important;
+        border: 0;
+        opacity: 0;
         cursor: pointer;
         z-index: 5;
     }
@@ -1510,6 +1551,25 @@
 
     .mr-spare-delete:hover { background: #be123c; }
 
+    .mr-spare-edit,
+    .mr-cost-edit {
+        display: inline-grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        margin: 0 auto;
+        padding: 0;
+        border: 1px solid #c7d7fe;
+        border-radius: 8px;
+        background: #eff4ff;
+        color: #2563eb;
+        cursor: pointer;
+    }
+    .mr-spare-edit svg,
+    .mr-cost-edit svg { display: block; width: 16px; height: 16px; }
+    .mr-spare-edit:hover,
+    .mr-cost-edit:hover { background: #dbe7ff; }
+
     .mr-spare-wrap {
         overflow: hidden;
         border: 1px solid var(--mr-border-shell);
@@ -1574,22 +1634,22 @@
     .mr-report-kpis {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 14px;
-        margin: 0 0 18px;
+        gap: 8px;
+        margin: 0 0 10px;
     }
 
     .mr-report-kpi {
         background: #fff;
         border: 1px solid #e8ecf1;
-        border-radius: 14px;
-        padding: 14px 16px;
+        border-radius: 10px;
+        padding: 8px 10px;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
 
     .mr-report-kpi span {
         display: block;
         color: #6b7280;
-        font-size: 12px;
+        font-size: 10px;
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
@@ -1597,25 +1657,25 @@
 
     .mr-report-kpi strong {
         display: block;
-        margin-top: 6px;
-        font-size: 30px;
-        line-height: 1.05;
+        margin-top: 2px;
+        font-size: 20px;
+        line-height: 1.1;
         color: #111827;
     }
 
     .mr-report-kpi em {
         display: block;
-        margin-top: 4px;
+        margin-top: 1px;
         font-style: normal;
-        font-size: 12px;
+        font-size: 10px;
         font-weight: 600;
         color: #9ca3af;
     }
 
-    .mr-report-kpi.is-req { border-top: 3px solid #7c4dff; }
-    .mr-report-kpi.is-closed { border-top: 3px solid #22c55e; }
-    .mr-report-kpi.is-cost { border-top: 3px solid #f59e0b; }
-    .mr-report-kpi.is-down { border-top: 3px solid #3b82f6; }
+    .mr-report-kpi.is-req { border-top: 2px solid #7c4dff; }
+    .mr-report-kpi.is-closed { border-top: 2px solid #22c55e; }
+    .mr-report-kpi.is-cost { border-top: 2px solid #f59e0b; }
+    .mr-report-kpi.is-down { border-top: 2px solid #3b82f6; }
 
     .mr-report-card {
         background: #fff;
@@ -1631,6 +1691,26 @@
         justify-content: space-between;
         gap: 12px;
         margin-bottom: 14px;
+    }
+
+    .mr-report-card-head-tools {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-left: auto;
+    }
+
+    .mr-report-card-head .mr-report-actions {
+        margin-top: 0;
+        justify-content: flex-end;
+    }
+
+    .mr-report-card-head .mr-report-actions .mr-btn {
+        min-width: 0;
+        height: 32px;
+        padding: 0 12px;
     }
 
     .mr-report-card-head h2 {
@@ -1768,6 +1848,10 @@
         border: 0;
     }
 
+    .mr-report-grid-shell {
+        margin-top: 8px;
+    }
+
     .mr-report-table-wrap {
         margin-top: 8px;
         max-height: 420px;
@@ -1777,6 +1861,49 @@
         border: 1px solid var(--mr-border-shell);
         border-radius: 12px;
         background: #fff;
+    }
+
+    #panelReport #tblReport thead th .filter-table-heading,
+    #panelReport #tblReport thead th .table-filter-arrow,
+    #panelReport #tblReport thead th .table-filter-arrow i {
+        color: #fff;
+    }
+
+    #panelReport #tblReport thead th .filter-table-heading-div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #mrModule #paginator-tblReport.paginator {
+        display: flex !important;
+        flex-flow: row nowrap !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+        gap: 6px !important;
+        width: 100%;
+        margin: 8px 0 0 !important;
+        padding: 6px 8px !important;
+        border: 1px solid var(--mr-border-shell);
+        border-radius: 10px;
+        background: #fafbff;
+        font-size: 12px;
+        box-sizing: border-box;
+    }
+
+    .mr-report-empty {
+        margin: 10px 0 0;
+        padding: 16px 12px;
+        color: #6b7280;
+        text-align: center;
+        border: 1px dashed var(--mr-border-shell);
+        border-radius: 10px;
+        background: #fff;
+    }
+
+    #panelReport #global-search-wrap-tblReport {
+        margin: 8px 0 0;
     }
 
     .mr-report-table-wrap #tblReport thead th:first-child {
@@ -2021,10 +2148,10 @@
     }
 
     #tblItems thead th {
-        padding: 8px 10px;
+        padding: 6px 8px;
         background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important;
         color: #fff !important;
-        font-size: 12px;
+        font-size: 11px;
         line-height: 1.2;
         font-weight: 700;
         letter-spacing: 0.02em;
@@ -2033,9 +2160,9 @@
     }
 
     #tblItems tbody td {
-        padding: 10px 14px;
-        font-size: 13.5px;
-        line-height: 1.35;
+        padding: 6px 10px;
+        font-size: 12.5px;
+        line-height: 1.3;
         color: #1f2937;
     }
 
@@ -2060,15 +2187,15 @@
 
     #tblItems .mr-spare-field {
         width: 100%;
-        height: 32px;
-        min-height: 32px;
-        padding: 0 10px;
+        height: 28px;
+        min-height: 28px;
+        padding: 0 8px;
         border: 1px solid var(--mr-border-field);
         border-radius: 8px;
         background: #fff;
         color: #111827;
-        font-size: 13px;
-        line-height: 30px;
+        font-size: 12px;
+        line-height: 26px;
         box-sizing: border-box;
     }
 
@@ -2910,20 +3037,20 @@
     .mr-kpis {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        margin-top: 12px;
+        gap: 8px;
+        margin-top: 8px;
     }
 
     .mr-kpi {
-        padding: 14px 16px;
+        padding: 8px 12px;
         border: 1px solid #eef0f5;
         border-left-width: 4px;
-        border-radius: 14px;
+        border-radius: 12px;
         background: #fff;
     }
 
-    .mr-kpi span { display: block; color: #6b7280; font-size: 13px; font-weight: 600; }
-    .mr-kpi strong { display: block; margin-top: 4px; font-size: 28px; line-height: 1.1; }
+    .mr-kpi span { display: block; color: #6b7280; font-size: 12px; font-weight: 600; line-height: 1.2; }
+    .mr-kpi strong { display: block; margin-top: 2px; font-size: 22px; line-height: 1.1; }
     .mr-kpi.is-over { border-left-color: #ef4444; }
     .mr-kpi.is-over strong { color: #ef4444; }
     .mr-kpi.is-week { border-left-color: #f59e0b; }
@@ -3841,6 +3968,8 @@
         font-size: 11px;
         font-weight: 800;
         white-space: nowrap;
+        background: #f1f5f9;
+        color: #475569;
     }
     .mr-status-pill.is-progress { background: #ffedd5; color: #c2410c; }
     .mr-status-pill.is-assigned { background: #dbeafe; color: #1d4ed8; }
@@ -3861,908 +3990,153 @@
         vertical-align: middle;
     }
 
-    .mr-open-close {
-        height: 32px;
-        padding: 0 12px;
-        border: 0;
-        border-radius: 8px;
-        background: #7c4dff;
-        color: #fff;
-        font-size: 12px;
-        font-weight: 800;
-        cursor: pointer;
-        white-space: nowrap;
-    }
-    .mr-open-close:hover { background: #6d3ef0; }
-    .mr-open-close.is-disabled,
-    .mr-open-close:disabled {
-        background: #d1d5db;
-        color: #6b7280;
-        cursor: not-allowed;
-        opacity: 0.85;
-    }
-    .mr-open-close.is-disabled:hover,
-    .mr-open-close:disabled:hover { background: #d1d5db; }
+    /* Open and Closed request grids */
+    .mr-status-pill.is-pending { background: #fef3c7; color: #a16207; }
+    .mr-status-pill.is-completed { background: #ede9fe; color: #6d28d9; }
 
-    .mr-open-action-wrap {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 6px;
-        flex-wrap: nowrap;
-        max-width: 100%;
-    }
-
-    .mr-open-closure-edit.is-icon-only {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
-        min-width: 30px;
-        padding: 0;
-        border: 1px solid #bfdbfe;
-        border-radius: 8px;
-        background: #fff;
-        color: #2563eb;
-        cursor: pointer;
-        box-sizing: border-box;
-    }
-
-    .mr-open-closure-edit.is-icon-only svg {
-        width: 15px;
-        height: 15px;
-        display: block;
-    }
-
-    .mr-open-closure-edit.is-icon-only:hover {
-        background: #eff6ff;
-        border-color: #60a5fa;
-        color: #1d4ed8;
-    }
-
-    .mr-open-closure-edit.is-icon-only:focus {
-        outline: 2px solid #93c5fd;
-        outline-offset: 1px;
-    }
-
-    .mr-open-closure-edit.is-icon-only.is-disabled,
-    .mr-open-closure-edit.is-icon-only:disabled {
-        border-color: #e5e7eb;
-        background: #f3f4f6;
-        color: #9ca3af;
-        cursor: not-allowed;
-        opacity: 0.85;
-    }
-
-    .mr-open-closure-edit.is-icon-only.is-disabled:hover,
-    .mr-open-closure-edit.is-icon-only:disabled:hover {
-        background: #f3f4f6;
-        border-color: #e5e7eb;
-        color: #9ca3af;
-    }
-
-    .mr-open-request-delete.is-icon-only {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
-        min-width: 30px;
-        padding: 0;
-        border: 1px solid #fecaca;
-        border-radius: 8px;
-        background: #fff;
-        color: #dc2626;
-        cursor: pointer;
-        box-sizing: border-box;
-    }
-
-    .mr-open-request-delete.is-icon-only svg {
-        width: 15px;
-        height: 15px;
-        display: block;
-    }
-
-    .mr-open-request-delete.is-icon-only:hover {
-        background: #fef2f2;
-        border-color: #f87171;
-        color: #b91c1c;
-    }
-
-    .mr-open-request-delete.is-icon-only:focus {
-        outline: 2px solid #fca5a5;
-        outline-offset: 1px;
-    }
-
-    .mr-open-request-delete.is-icon-only.is-disabled,
-    .mr-open-request-delete.is-icon-only:disabled {
-        border-color: #e5e7eb;
-        background: #f3f4f6;
-        color: #9ca3af;
-        cursor: not-allowed;
-        opacity: 0.85;
-    }
-
-    .mr-open-request-delete.is-icon-only.is-disabled:hover,
-    .mr-open-request-delete.is-icon-only:disabled:hover {
-        background: #f3f4f6;
-        border-color: #e5e7eb;
-        color: #9ca3af;
-    }
-
-    .mr-closed-view {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 30px;
-        padding: 0 11px;
-        border: 0;
-        border-radius: 7px;
-        background: linear-gradient(135deg, #16a34a 0%, #22c55e 100%);
-        color: #fff;
-        font-size: 8px;
-        font-weight: 800;
-        cursor: pointer;
-    }
-
-    .mr-closed-view:hover { filter: brightness(1.05); }
-
-    .mr-closed-action-wrap {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-start;
-        gap: 6px;
-        flex-wrap: nowrap;
-        max-width: 100%;
-    }
-
-    .mr-closed-action-icons {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 5px;
-        flex-wrap: nowrap;
-        width: 100%;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    .mr-closed-closure-edit.is-icon-only,
-    .mr-closed-request-delete.is-icon-only {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
-        min-width: 30px;
-        padding: 0;
-        border-radius: 8px;
-        background: #fff;
-        cursor: pointer;
-        box-sizing: border-box;
-    }
-
-    .mr-closed-closure-edit.is-icon-only {
-        border: 1px solid #bfdbfe;
-        color: #2563eb;
-    }
-
-    .mr-closed-request-delete.is-icon-only {
-        border: 1px solid #fecaca;
-        color: #dc2626;
-    }
-
-    .mr-closed-closure-edit.is-icon-only svg,
-    .mr-closed-request-delete.is-icon-only svg {
-        width: 15px;
-        height: 15px;
-        display: block;
-    }
-
-    .mr-closed-closure-edit.is-icon-only:hover {
-        background: #eff6ff;
-        border-color: #60a5fa;
-        color: #1d4ed8;
-    }
-
-    .mr-closed-request-delete.is-icon-only:hover {
-        background: #fef2f2;
-        border-color: #f87171;
-        color: #b91c1c;
-    }
-
-    .mr-closed-closure-edit.is-icon-only.is-disabled,
-    .mr-closed-closure-edit.is-icon-only:disabled,
-    .mr-closed-request-delete.is-icon-only.is-disabled,
-    .mr-closed-request-delete.is-icon-only:disabled {
-        border-color: #e5e7eb;
-        background: #f3f4f6;
-        color: #9ca3af;
-        cursor: not-allowed;
-        opacity: 0.85;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 4px;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap .mr-closed-view,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap .mr-closed-view {
-        width: 100%;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.has-edit-icons .mr-closed-action-icons,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap.has-edit-icons .mr-closed-action-icons {
-        justify-content: center;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-action-icons,
-    #panelClosedCosting #tblClosedCosting td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-action-icons {
-        justify-content: center;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only {
-        flex-direction: row;
-        justify-content: center;
-        align-items: center;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action .mr-closed-action-wrap.is-view-only .mr-closed-view {
-        width: 100%;
-        max-width: 100%;
-    }
-
-    .mr-status-pill.is-completed {
-        background: #ede9fe;
-        color: #5b21b6;
-        border: 1px solid #c4b5fd;
-    }
-
-    #panelClosure.is-view-only .mr-add-store,
-    #panelClosure.is-view-only .mr-add-sent-out,
-    #panelClosure.is-view-only .mr-spare-delete,
-    #panelClosure.is-view-only .mr-sent-delete { pointer-events: none; opacity: 0.45; }
-
-    #panelOpen .mr-open-grid-shell,
-    #panelClosedClosure .mr-open-grid-shell,
-    #panelClosedCosting .mr-open-grid-shell {
-        display: flex;
-        flex-direction: column;
-        margin-top: 10px;
-        border: 1px solid var(--mr-border-shell);
+    #mrModule .mr-open-grid-shell {
+        margin-top: 12px;
+        border: 1px solid #d9deea;
         border-radius: 12px;
         overflow: hidden;
         background: #fff;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
     }
 
-    #panelOpen .mr-open-grid-shell > .mr-open-filters-bar.mr-filters,
-    #panelClosedClosure .mr-open-grid-shell > .mr-open-filters-bar.mr-filters,
-    #panelClosedCosting .mr-open-grid-shell > .mr-open-filters-bar.mr-filters {
-        margin: 0 !important;
-        padding: 10px 12px 8px !important;
-        gap: 10px 12px !important;
-        border-bottom: 1px solid var(--mr-border-shell);
-        background: #fafbff;
-    }
-
-    #panelOpen .mr-open-filters-bar label,
-    #panelClosedClosure .mr-open-filters-bar label,
-    #panelClosedCosting .mr-open-filters-bar label {
-        margin: 0 0 4px !important;
-        font-size: 12px;
-        font-weight: 700;
-        color: #374151;
-    }
-
-    #panelOpen .mr-open-filters-bar .mr-control,
-    #panelClosedClosure .mr-open-filters-bar .mr-control,
-    #panelClosedCosting .mr-open-filters-bar .mr-control {
-        height: 34px;
-        min-height: 34px;
+    #mrModule .mr-open-filters-bar {
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
         margin: 0;
-        font-size: 13px;
+        padding: 12px 14px;
+        gap: 12px;
+        background: #f8f9fd;
     }
+    #mrModule .mr-open-filters-bar label { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: #475569; }
+    #mrModule .mr-open-filters-bar .mr-control { margin: 0; border-color: #cbd2e1; border-radius: 8px; }
 
-    #panelOpen .mr-open-table-split,
-    #panelClosedClosure .mr-open-table-split,
-    #panelClosedCosting .mr-open-table-split {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        width: 100%;
-    }
-
-    #panelOpen .mr-open-table-scroll {
-        flex: 0 0 auto;
-        width: 100%;
-        height: 388px;
-        min-height: 260px;
-        max-height: min(720px, calc(100vh - 280px));
-        margin: 0 !important;
-        padding: 0 !important;
+    #mrModule .mr-open-table-scroll {
+        max-height: 460px;
         overflow: auto;
-        resize: vertical;
-        overscroll-behavior: auto;
-        scrollbar-gutter: stable;
-        -webkit-overflow-scrolling: touch;
-    }
-
-    #panelClosedClosure .mr-open-table-scroll {
-        flex: 0 0 auto;
-        width: 100%;
-        height: 388px;
-        min-height: 260px;
-        max-height: min(720px, calc(100vh - 280px));
-        margin: 0 !important;
-        padding: 0 !important;
-        overflow: auto;
-        resize: vertical;
-        overscroll-behavior: auto;
-        scrollbar-gutter: stable;
-        -webkit-overflow-scrolling: touch;
-        border-bottom: 0;
-        background: #fff;
-        box-sizing: border-box;
         scrollbar-width: thin;
-        scrollbar-color: #cbd5e1 #f8fafc;
+        scrollbar-color: #cbd5e1 transparent;
     }
 
-    #panelClosedCosting .mr-open-table-scroll {
-        flex: 0 0 auto;
+    /* !important is needed because the shared Filter.css forces 5px padding on every table cell. */
+    #mrModule .mr-open-table {
         width: 100%;
-        height: 388px;
-        min-height: 260px;
-        max-height: min(720px, calc(100vh - 280px));
-        margin: 0 !important;
+        margin: 0;
         padding: 0 !important;
-        overflow: auto;
-        resize: vertical;
-        overscroll-behavior: auto;
-        scrollbar-gutter: stable;
-        -webkit-overflow-scrolling: touch;
-        border-bottom: 0;
-        background: #fff;
-        box-sizing: border-box;
-        scrollbar-width: thin;
-        scrollbar-color: #cbd5e1 #f8fafc;
-    }
-
-    #panelOpen .mr-open-table-scroll::-webkit-scrollbar {
-        width: 10px;
-    }
-
-    #panelOpen .mr-open-table-scroll::-webkit-scrollbar-track {
-        background: #f8fafc;
-    }
-
-    #panelOpen .mr-open-table-scroll::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 10px;
-        border: 2px solid #f8fafc;
-    }
-
-    #panelOpen #tblOpenRequests,
-    #panelClosedClosure #tblClosedClosure,
-    #panelClosedCosting #tblClosedCosting {
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        margin: 0 !important;
-        border-collapse: collapse;
-        table-layout: fixed;
-    }
-
-    #panelOpen #tblOpenRequests th,
-    #panelOpen #tblOpenRequests td,
-    #panelClosedClosure #tblClosedClosure th,
-    #panelClosedClosure #tblClosedClosure td,
-    #panelClosedCosting #tblClosedCosting th,
-    #panelClosedCosting #tblClosedCosting td {
-        box-sizing: border-box;
-        font-size: 13px;
-        line-height: 1.45;
-        color: #1f2937;
-    }
-
-    #panelOpen #tblOpenRequests.bizsol-col-expand thead th,
-    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th,
-    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th {
-        padding: 11px 12px;
         border: 0;
-        background: transparent;
-        color: #fff;
-        font-size: 11px;
-        font-weight: 800;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        vertical-align: middle;
-        white-space: nowrap;
-        box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+        table-layout: auto;
+        border-collapse: separate;
+        border-spacing: 0;
     }
+    #mrModule .mr-open-table tr { border: 0; }
 
-    #panelOpen #tblOpenRequests.bizsol-col-expand thead th {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
-    }
-
-    #panelOpen #tblOpenRequests.bizsol-col-expand .bizsol-col-resize {
-        z-index: 12;
-    }
-
-    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
-    }
-
-    #panelClosedClosure #tblClosedClosure.bizsol-col-expand .bizsol-col-resize {
-        z-index: 12;
-    }
-
-    #panelOpen #tblOpenRequests.bizsol-manual-cols,
-    #panelClosedClosure #tblClosedClosure.bizsol-manual-cols,
-    #panelClosedCosting #tblClosedCosting.bizsol-manual-cols {
-        max-width: none;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-action.bizsol-action-cell,
-    #panelClosedCosting #tblClosedCosting td.col-open-action.bizsol-action-cell {
-        overflow: hidden;
-        text-overflow: clip;
-    }
-
-    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        background: linear-gradient(90deg, #5b4bdb 0%, #7c4dff 100%) !important;
-    }
-
-    #panelClosedCosting #tblClosedCosting.bizsol-col-expand .bizsol-col-resize {
-        z-index: 12;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-problem {
-        white-space: normal;
-        word-break: break-word;
-        line-height: 1.35;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-assigned {
-        white-space: normal;
-        word-break: break-word;
-        line-height: 1.35;
-    }
-
-    #panelOpen #tblOpenRequests .col-open-raised,
-    #panelOpen #tblOpenRequests .col-open-target {
-        color: inherit;
-        font-weight: 800;
-    }
-
-    #panelOpen #tblOpenRequests thead th.col-open-raised,
-    #panelOpen #tblOpenRequests thead th.col-open-target {
-        color: #fff;
-        font-weight: 800;
-    }
-
-    #panelOpen #tblOpenRequests {
-        min-width: 1040px;
-        max-width: none;
-    }
-
-    #panelOpen #tblOpenRequests tbody td {
-        padding: 10px 10px;
-        vertical-align: middle;
-    }
-
-    #panelOpen #tblOpenRequests tbody tr:nth-child(even) {
-        background: #fafbfc;
-    }
-
-    #panelOpen #tblOpenRequests tbody tr:hover {
-        background: #f5f3ff;
-    }
-
-    #panelOpen #tblOpenRequests .col-open-req { width: 10%; min-width: 106px; white-space: nowrap; }
-    #panelOpen #tblOpenRequests .col-open-machine { width: 13%; min-width: 130px; }
-    #panelOpen #tblOpenRequests td.col-open-machine { white-space: normal; word-break: normal; vertical-align: top; padding-top: 11px; }
-    #panelOpen #tblOpenRequests .col-open-type { width: 10%; min-width: 104px; white-space: nowrap; }
-
-    #panelOpen #tblOpenRequests td.col-open-type,
-    #panelOpen #tblOpenRequests td.col-open-priority,
-    #panelOpen #tblOpenRequests td.col-open-status,
-    #panelOpen #tblOpenRequests td.col-open-req,
-    #panelOpen #tblOpenRequests td.col-open-raised,
-    #panelOpen #tblOpenRequests td.col-open-target,
-    #panelOpen #tblOpenRequests td.col-open-action {
-        vertical-align: top;
-        padding-top: 11px;
-    }
-    #panelOpen #tblOpenRequests .col-open-problem { width: 15%; min-width: 135px; }
-    #panelOpen #tblOpenRequests td.col-open-problem { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 11px; }
-    #panelOpen #tblOpenRequests .col-open-raised { width: 7%; min-width: 72px; white-space: nowrap; }
-    #panelOpen #tblOpenRequests td.col-open-raised {
-        color: #64748b;
-        font-weight: 600;
-    }
-    #panelOpen #tblOpenRequests .col-open-assigned { width: 13%; min-width: 125px; }
-    #panelOpen #tblOpenRequests td.col-open-assigned { white-space: normal; word-break: break-word; vertical-align: top; padding-top: 11px; line-height: 1.35; }
-    #panelOpen #tblOpenRequests .col-open-priority { width: 9%; min-width: 92px; white-space: nowrap; }
-    #panelOpen #tblOpenRequests .col-open-status { width: 8%; min-width: 86px; white-space: nowrap; }
-    #panelOpen #tblOpenRequests .col-open-target { width: 7%; min-width: 72px; white-space: nowrap; font-weight: 600; }
-    #panelOpen #tblOpenRequests th.col-open-action,
-    #panelOpen #tblOpenRequests td.col-open-action { width: 8%; min-width: 94px; white-space: nowrap; text-align: center; }
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-close { width: auto; min-width: 76px; padding: 6px 14px; }
-
-    #panelOpen #tblOpenRequests td.col-open-action.bizsol-action-cell {
-        overflow: visible;
-        text-overflow: clip;
-    }
-
-    #panelClosedClosure #tblClosedClosure tbody td,
-    #panelClosedCosting #tblClosedCosting tbody td {
-        padding: 12px 12px;
-        vertical-align: middle;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure tbody tr:nth-child(even),
-    #panelClosedCosting #tblClosedCosting tbody tr:nth-child(even) {
-        background: #fafbfc;
-    }
-
-    #panelClosedClosure #tblClosedClosure tbody tr:hover,
-    #panelClosedCosting #tblClosedCosting tbody tr:hover {
-        background: #f5f3ff;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-req,
-    #panelClosedCosting #tblClosedCosting .col-open-req {
-        width: 10%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-machine,
-    #panelClosedCosting #tblClosedCosting .col-open-machine {
-        width: 12%;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-machine,
-    #panelClosedCosting #tblClosedCosting td.col-open-machine {
-        white-space: normal;
-        word-break: break-word;
-        vertical-align: top;
-        padding-top: 13px;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-type,
-    #panelClosedCosting #tblClosedCosting .col-open-type {
-        width: 10%;
-        min-width: 92px;
-        white-space: nowrap;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-problem,
-    #panelClosedCosting #tblClosedCosting .col-open-problem {
-        width: 18%;
-        max-width: 18%;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-problem {
-        white-space: normal;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-        vertical-align: top;
-        padding-top: 13px;
-        line-height: 1.35;
-    }
-
-    #panelClosedCosting #tblClosedCosting td.col-open-problem {
-        white-space: normal;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-        vertical-align: top;
-        padding-top: 13px;
-        line-height: 1.35;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-raised,
-    #panelClosedCosting #tblClosedCosting .col-open-raised {
-        width: 7%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-raised,
-    #panelClosedCosting #tblClosedCosting td.col-open-raised {
-        color: #64748b;
-        font-weight: 600;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-assigned,
-    #panelClosedCosting #tblClosedCosting .col-open-assigned {
-        width: 14%;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-assigned,
-    #panelClosedCosting #tblClosedCosting td.col-open-assigned {
-        white-space: normal;
-        word-break: break-word;
-        vertical-align: top;
-        padding-top: 13px;
-        line-height: 1.35;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-priority,
-    #panelClosedCosting #tblClosedCosting .col-open-priority {
-        width: 10%;
-        white-space: nowrap;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-status,
-    #panelClosedCosting #tblClosedCosting .col-open-status {
-        width: 11%;
-        overflow: hidden;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-target,
-    #panelClosedCosting #tblClosedCosting .col-open-target {
-        width: 7%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        font-weight: 600;
-    }
-
-    #panelClosedClosure #tblClosedClosure .col-open-action,
-    #panelClosedCosting #tblClosedCosting .col-open-action {
-        width: 13%;
-        white-space: normal;
-        overflow: hidden;
+    #mrModule .mr-open-table th,
+    #mrModule .mr-open-table td {
+        padding: 10px 7px !important;
+        border: 0;
+        box-shadow: none;
         text-align: left;
-    }
-
-    #panelClosedClosure #tblClosedClosure td.col-open-type,
-    #panelClosedClosure #tblClosedClosure td.col-open-priority,
-    #panelClosedClosure #tblClosedClosure td.col-open-status,
-    #panelClosedClosure #tblClosedClosure td.col-open-req,
-    #panelClosedClosure #tblClosedClosure td.col-open-raised,
-    #panelClosedClosure #tblClosedClosure td.col-open-target,
-    #panelClosedClosure #tblClosedClosure td.col-open-action,
-    #panelClosedCosting #tblClosedCosting td.col-open-type,
-    #panelClosedCosting #tblClosedCosting td.col-open-priority,
-    #panelClosedCosting #tblClosedCosting td.col-open-status,
-    #panelClosedCosting #tblClosedCosting td.col-open-req,
-    #panelClosedCosting #tblClosedCosting td.col-open-raised,
-    #panelClosedCosting #tblClosedCosting td.col-open-target,
-    #panelClosedCosting #tblClosedCosting td.col-open-action {
-        vertical-align: top;
-        padding-top: 13px;
-    }
-
-    #panelClosedClosure #tblClosedClosure .mr-machine-name,
-    #panelClosedCosting #tblClosedCosting .mr-machine-name {
-        display: block;
-        font-weight: 800;
-        font-size: 13px;
-        color: #111827;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        vertical-align: middle;
         white-space: nowrap;
     }
+    #mrModule .mr-open-table th:first-child,
+    #mrModule .mr-open-table td:first-child { padding-left: 14px !important; border-left: 0; }
+    #mrModule .mr-open-table th:last-child,
+    #mrModule .mr-open-table td:last-child { padding-right: 14px !important; }
 
-    #panelClosedClosure #tblClosedClosure .mr-machine-sub,
-    #panelClosedCosting #tblClosedCosting .mr-machine-sub {
-        display: block;
-        margin-top: 2px;
+    #mrModule .mr-open-table th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #6a4df0;
+        color: #fff;
         font-size: 11px;
-        font-weight: 600;
-        color: #9aa3b5;
-        line-height: 1.3;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    #panelOpen #tblOpenRequests .mr-machine-name {
-        display: block;
-        font-weight: 800;
-        font-size: 13px;
-        color: #111827;
-    }
-
-    #panelOpen #tblOpenRequests .mr-machine-sub {
-        display: block;
-        margin-top: 2px;
-        font-size: 11px;
-        font-weight: 600;
-        color: #9aa3b5;
-        line-height: 1.3;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-close {
-        height: 26px;
-        min-height: 26px;
-        width: auto !important;
-        min-width: 66px !important;
-        max-width: 84px !important;
-        padding: 0 10px;
-        font-size: 10.5px;
         font-weight: 700;
-        line-height: 1;
-        border-radius: 6px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-closure-edit.is-icon-only {
-        height: 26px;
-        width: 26px;
-        min-width: 26px;
-        padding: 0;
-        border-radius: 6px;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 4px;
-        width: 100%;
-        min-width: 0;
-        max-width: 100%;
-        box-sizing: border-box;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.has-action-icons {
-        flex-direction: row;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 6px;
-        flex-wrap: nowrap;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-close {
-        box-sizing: border-box;
-        flex: 0 0 auto;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.has-action-icons:not(.is-closure-completed) .mr-open-close {
-        flex: 0 0 auto;
-        width: auto;
-        min-width: 62px;
-        max-width: 78px;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap.is-closure-completed .mr-open-close {
-        flex: 0 0 auto;
-        height: 26px;
-        min-height: 26px;
-        min-width: 38px;
-        max-width: 44px;
-        padding: 0 5px;
-        font-size: 9px;
-        letter-spacing: 0.01em;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-icons {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 5px;
-        flex: 0 0 auto;
-    }
-
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-closure-edit.is-icon-only,
-    #panelOpen #tblOpenRequests td.col-open-action .mr-open-action-wrap .mr-open-request-delete.is-icon-only {
-        width: 26px;
-        max-width: 26px;
-        flex: 0 0 26px;
-        height: 26px;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-request-delete.is-icon-only {
-        height: 26px;
-        width: 26px;
-        min-width: 26px;
-        padding: 0;
-        border-radius: 6px;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-closure-edit.is-icon-only svg,
-    #panelOpen #tblOpenRequests .mr-open-request-delete.is-icon-only svg {
-        width: 13px;
-        height: 13px;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-type-cell {
-        display: block;
-        line-height: 1.2;
-    }
-
-    #panelOpen #tblOpenRequests .mr-req-type {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        position: static;
-        transform: none;
-        min-height: 26px;
-        padding: 4px 11px;
-        border-radius: 999px;
-        border: 1px solid transparent;
-        font-size: 8px;
-        font-weight: 800;
-        line-height: 1.15;
         letter-spacing: 0.02em;
-        box-sizing: border-box;
-        vertical-align: top;
     }
 
-    #panelOpen #tblOpenRequests .mr-req-type.is-breakdown {
-        background: #fff7ed;
-        color: #c2410c;
-        border-color: #fdba74;
+    #mrModule .mr-open-table td {
+        border-bottom: 1px solid #e8ebf3;
+        background: #fff;
+        color: #334155;
+        font-size: 12.5px;
+        line-height: 1.4;
+    }
+    #mrModule .mr-open-table tr:last-child td { border-bottom: 0; }
+    #mrModule .mr-open-table tbody tr:hover td { background: #f7f5ff; }
+    #mrModule .mr-open-table td[colspan] { padding: 32px !important; text-align: center; color: #64748b; }
+
+    #mrModule .mr-open-table td.col-open-req,
+    #mrModule .mr-open-table td strong { color: #0f172a; font-weight: 700; }
+    #mrModule .mr-open-table td.col-open-text { min-width: 100px; white-space: normal; }
+    #mrModule .mr-open-table td.col-open-problem { min-width: 130px; width: 100%; overflow-wrap: anywhere; }
+    #mrModule .mr-open-table .col-open-problem span {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    #mrModule .mr-cell-sub { display: block; color: #7b8499; font-size: 11.5px; }
+
+    #mrModule .mr-open-table .mr-req-type,
+    #mrModule .mr-open-table .mr-status-pill {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0;
+        line-height: 1.4;
+    }
+    #mrModule .mr-open-table .mr-pri { font-weight: 600; }
+
+    #mrModule .mr-open-table .col-open-action { position: sticky; right: 0; z-index: 1; }
+    #mrModule .mr-open-table th.col-open-action { z-index: 3; }
+    .mr-row-actions { display: flex; align-items: center; gap: 5px; }
+
+    @@media (max-width: 980px) {
+        #mrModule .mr-open-filters-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #mrModule .mr-open-table td.col-open-action { box-shadow: -6px 0 8px -6px rgba(15, 23, 42, 0.25); }
+    }
+    @@media (max-width: 600px) {
+        #mrModule .mr-open-table td.col-open-action { position: static; box-shadow: none; }
+        #mrModule .mr-open-table th.col-open-action { right: auto; }
     }
 
-    #panelOpen #tblOpenRequests .mr-req-type.is-scheduled {
-        background: #eff6ff;
-        color: #1d4ed8;
-        border-color: #93c5fd;
-    }
-
-    #panelOpen #tblOpenRequests .mr-req-type.is-other {
-        background: #f9fafb;
-        color: #4b5563;
-        border-color: #e5e7eb;
-    }
-
-    #panelOpen #tblOpenRequests .mr-open-status-cell {
+    .mr-open-close,
+    .mr-closed-view,
+    .mr-icon-btn {
         display: inline-flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: 5px;
-        max-width: 100%;
+        justify-content: center;
+        flex: 0 0 auto;
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 7px;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
     }
+    .mr-open-close { min-width: 66px; background: #7c4dff; }
+    .mr-open-close:hover { background: #6a3bea; }
+    .mr-open-close:disabled { background: #eef0f5; color: #9aa3b5; cursor: not-allowed; }
+    .mr-closed-view { background: #16a34a; }
+    .mr-closed-view:hover { background: #15803d; }
+    .mr-legend .mr-open-close,
+    .mr-legend .mr-closed-view { height: 22px; min-width: 0; padding: 0 8px; font-size: 11px; cursor: default; }
 
-    #panelOpen .mr-open-grid-shell + .mr-legend,
-    #panelClosedClosure .mr-open-grid-shell + .mr-legend,
-    #panelClosedCosting .mr-open-grid-shell + .mr-legend {
-        margin-top: 10px;
-    }
+    .mr-icon-btn { width: 28px; padding: 0; border: 1px solid #c7d7fe; background: #eff4ff; color: #2563eb; }
+    .mr-icon-btn:hover { background: #dbe7ff; }
+    .mr-icon-btn.is-delete { border-color: #fecdd3; background: #fff1f2; color: #e11d48; }
+    .mr-icon-btn.is-delete:hover { background: #ffe4e6; }
+    .mr-icon-btn svg { width: 14px; height: 14px; }
 
-    #panelOpen .mr-open-grid-shell > .paginator,
-    #panelClosedClosure .mr-open-grid-shell > .paginator,
-    #panelClosedCosting .mr-open-grid-shell > .paginator {
-        flex-shrink: 0;
-        z-index: 4;
-    }
 
     #mrModule th {
         border-right: 1px solid var(--mr-border-head-divider);
@@ -4775,9 +4149,6 @@
     }
 
     #panelSchedule #tblUpcoming.bizsol-col-expand thead th,
-    #panelOpen #tblOpenRequests.bizsol-col-expand thead th,
-    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th,
-    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th,
     #panelReport #tblReport.bizsol-col-expand thead th,
     #tblSpares.bizsol-col-expand thead th,
     #tblItems.bizsol-col-expand thead th,
@@ -4790,9 +4161,6 @@
     }
 
     #panelSchedule #tblUpcoming.bizsol-col-expand thead th:last-child,
-    #panelOpen #tblOpenRequests.bizsol-col-expand thead th:last-child,
-    #panelClosedClosure #tblClosedClosure.bizsol-col-expand thead th:last-child,
-    #panelClosedCosting #tblClosedCosting.bizsol-col-expand thead th:last-child,
     #panelReport #tblReport.bizsol-col-expand thead th:last-child,
     #tblSpares.bizsol-col-expand thead th:last-child,
     #tblItems.bizsol-col-expand thead th:last-child,
@@ -4808,9 +4176,6 @@
     }
 
     #panelSchedule #tblUpcoming tbody tr:last-child td,
-    #panelOpen #tblOpenRequests tbody tr:last-child td,
-    #panelClosedClosure #tblClosedClosure tbody tr:last-child td,
-    #panelClosedCosting #tblClosedCosting tbody tr:last-child td,
     #tblSpares tbody tr:last-child td,
     #tblItems tbody tr:last-child td,
     #tblSentOut tbody tr:last-child td,
@@ -5002,6 +4367,12 @@
             align-items: flex-start;
         }
 
+        .mr-report-card-head-tools {
+            width: 100%;
+            margin-left: 0;
+            justify-content: flex-start;
+        }
+
         #panelReport .mr-report-table-wrap {
             max-height: min(52vh, 420px);
             -webkit-overflow-scrolling: touch;
@@ -5036,9 +4407,9 @@
             gap: 8px;
         }
 
-        .mr-kpi { padding: 10px 12px; border-radius: 12px; }
-        .mr-kpi strong { font-size: 22px; }
-        .mr-kpi span { font-size: 12px; }
+        .mr-kpi { padding: 7px 10px; border-radius: 10px; }
+        .mr-kpi strong { font-size: 20px; }
+        .mr-kpi span { font-size: 11px; }
 
         .mr-card {
             margin-top: 10px;
@@ -5070,19 +4441,13 @@
 
         .mr-filters label { font-size: 12px; }
 
-        #panelSchedule .mr-schedule-table-scroll,
-        #panelOpen .mr-open-table-scroll,
-        #panelClosedClosure .mr-open-table-scroll,
-        #panelClosedCosting .mr-open-table-scroll {
+        #panelSchedule .mr-schedule-table-scroll {
             height: min(52vh, 420px);
             min-height: 220px;
             max-height: calc(100vh - 240px);
             resize: none;
         }
 
-        #panelOpen #tblOpenRequests,
-        #panelClosedClosure #tblClosedClosure,
-        #panelClosedCosting #tblClosedCosting,
         #panelSchedule #tblUpcoming {
             min-width: 720px;
         }
@@ -5205,7 +4570,7 @@
 
         .mr-kpis { grid-template-columns: 1fr; }
 
-        .mr-kpi strong { font-size: 26px; }
+        .mr-kpi strong { font-size: 20px; }
 
         #panelRequest .mr-control:not(textarea) {
             min-height: 44px;
@@ -5225,10 +4590,130 @@
             min-width: min(82vw, 168px);
         }
 
-        #panelReport .mr-report-kpi strong { font-size: 24px; }
+        #panelReport .mr-report-kpi strong { font-size: 18px; }
 
         .mr-report-actions .mr-btn {
             width: 100%;
             min-height: 44px;
         }
     }
+
+    /* Field, grid and pager sizing */
+    #mrModule .mr-control { height: 34px !important; min-height: 34px !important; padding: 0 12px !important; line-height: 32px !important; font-size: 13px !important; }
+    #panelRequest .mr-control:not(textarea) { height: 40px !important; min-height: 40px !important; padding: 0 14px !important; line-height: 1.35 !important; font-size: 14px !important; font-weight: 500 !important; color: #0f172a !important; }
+    #panelRequest .mr-grid-start .mr-control:not(textarea), #panelRequest .mr-field-compact .mr-control:not(textarea) { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; line-height: 1.2 !important; font-size: 13px !important; border-radius: 8px !important; }
+    #panelRequest select.mr-control { padding-right: 36px !important; font-weight: 600 !important; }
+    #panelRequest .mr-grid-start select.mr-control, #panelRequest .mr-field-compact select.mr-control { padding: 0 28px 0 10px !important; }
+    #panelRequest select.mr-control.is-placeholder { color: #6b7280 !important; font-weight: 500 !important; }
+    #panelRequest input.mr-control:disabled { color: #1e293b !important; -webkit-text-fill-color: #1e293b !important; opacity: 1 !important; font-weight: 700 !important; }
+    #panelRequest input.mr-control:disabled::placeholder { color: #94a3b8 !important; -webkit-text-fill-color: #94a3b8 !important; font-weight: 500 !important; opacity: 1 !important; }
+    #panelRequest .mr-date-native { width: 44px !important; height: 40px !important; min-height: 40px !important; top: 0 !important; right: 0 !important; z-index: 2 !important; }
+    #panelRequest input.mr-int-hours, #panelClosure input.mr-int-hours { text-align: right !important; -moz-appearance: textfield; }
+    #panelRequest .mr-assign-grid .mr-assign-downtime { justify-self: end !important; max-width: 132px !important; width: 100% !important; }
+    #panelRequest input.mr-int-hours::-webkit-outer-spin-button, #panelRequest input.mr-int-hours::-webkit-inner-spin-button, #panelClosure input.mr-int-hours::-webkit-outer-spin-button, #panelClosure input.mr-int-hours::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    #panelRequest textarea.mr-control { height: auto !important; min-height: 88px !important; padding: 10px 14px !important; line-height: 1.45 !important; font-size: 14px !important; }
+    #panelRequest #txtProblem.mr-control { display: block !important; width: 100% !important; height: auto !important; min-height: 54px !important; max-height: none !important; padding: 6px 10px !important; font-size: 13px !important; line-height: 1.35 !important; resize: vertical !important; overflow: auto !important; }
+    #panelRequest #mrSectionDetails .mr-control:not(textarea) { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; line-height: 1.2 !important; font-size: 13px !important; border-radius: 8px !important; }
+    #panelRequest #mrSectionDetails select.mr-control { padding-right: 28px !important; }
+    #panelRequest #mrSectionDetails .mr-date .mr-control { padding-right: 36px !important; }
+    #panelRequest #mrSectionDetails .mr-date.mr-date-fullpick, #panelRequest #mrSectionDetails .mr-date-native { height: 32px !important; min-height: 32px !important; }
+    #panelRequest #mrSectionDetails .mr-priority-btn { height: 32px !important; min-height: 32px !important; font-size: 13px !important; border-radius: 8px !important; }
+    #panelRequest #mrSectionDetails #txtProblem.mr-control { min-height: 42px !important; }
+    #mrModule select.mr-control { padding: 0 32px 0 12px !important; }
+    #mrModule .mr-date .mr-control { padding: 0 36px 0 12px !important; }
+    #mrModule .mr-money .mr-control { padding: 0 12px 0 24px !important; }
+    #mrModule textarea.mr-control { height: auto !important; min-height: 72px !important; padding: 8px 12px !important; line-height: 1.4 !important; font-size: 13px !important; }
+    #mrModule tr.mr-row-highlight td { background: #ecfdf5 !important; box-shadow: inset 0 0 0 2px #10b981; }
+    #mrModule .mr-empty { padding: 8px 10px !important; }
+    #mrModule .mr-row-delete { width: 22px !important; height: 22px !important; }
+    #mrModule .mr-cell { height: 20px !important; min-height: 20px !important; padding: 1px 4px !important; line-height: 18px !important; font-size: 12px !important; }
+    #mrModule .mr-date-native { width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 0 !important; }
+    #mrModule .mr-locate-btn { height: 34px !important; min-height: 34px !important; }
+    #mrModule .mr-type-btn { height: 34px !important; min-height: 34px !important; }
+    #panelRequest .mr-plan-grid .mr-type-btn { height: 32px !important; min-height: 32px !important; flex: 0 0 auto !important; width: auto !important; padding: 0 14px !important; font-size: 13px !important; }
+    #mrModule .mr-breakdown-head { color: #7c4dff !important; }
+    #mrModule select.mr-control:not(.is-placeholder), #mrModule select.mr-cell:not(.is-placeholder) { color: #111827 !important; }
+    #mrModule select.mr-control option, #mrModule select.mr-cell option { color: #111827 !important; background-color: #fff !important; font-size: 14px !important; font-weight: 600 !important; }
+    #mrModule select.mr-control option:hover, #mrModule select.mr-control option:focus, #mrModule select.mr-control option:active, #mrModule select.mr-control option:checked, #mrModule select.mr-cell option:hover, #mrModule select.mr-cell option:focus, #mrModule select.mr-cell option:active, #mrModule select.mr-cell option:checked { background: #ede9fe linear-gradient(#ede9fe, #ede9fe) !important; color: #111827 !important; }
+    #mrModule .mr-planned-head { display: flex !important; align-items: center !important; gap: 12px !important; margin-bottom: 10px !important; }
+    #mrModule .mr-planned-footer { display: flex !important; justify-content: flex-end !important; margin-top: 10px !important; }
+    #mrModule .mr-add-spare { display: inline-flex !important; align-items: center !important; gap: 6px !important; height: 34px !important; padding: 0 14px !important; border: 0 !important; border-radius: 10px !important; background: #2563eb !important; color: #fff !important; font-size: 13px !important; font-weight: 700 !important; cursor: pointer !important; }
+    #mrModule #tblSpares thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; }
+    #mrModule #tblSpares .col-no,
+    #mrModule #tblItems .col-no,
+    #mrModule #tblSentOut .col-no,
+    #mrModule #tblCostParts .col-no,
+    #mrModule #tblCostParts .mr-item-no {
+        width: 52px !important;
+        min-width: 52px !important;
+        max-width: 52px !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+        box-sizing: border-box !important;
+    }
+    #mrModule #tblSpares thead th.col-qty { text-align: left !important; }
+    #mrModule #tblSpares tbody td.col-qty { text-align: right !important; }
+    #mrModule #tblSpares .col-del { text-align: center !important; }
+    #mrModule #tblSpares .mr-spare-action { width: 100% !important; min-height: 34px !important; padding: 0 28px 0 10px !important; font-weight: 600 !important; }
+    #mrModule #tblSpares .mr-spare-field { height: 34px !important; min-height: 34px !important; padding: 0 10px !important; }
+    #mrModule #tblSpares .mr-spare-qty { text-align: right !important; font-weight: 600 !important; -moz-appearance: textfield !important; }
+    #mrModule #tblSpares .mr-spare-qty::-webkit-outer-spin-button, #mrModule #tblSpares .mr-spare-qty::-webkit-inner-spin-button { -webkit-appearance: none !important; margin: 0 !important; }
+    #mrModule .mr-spare-delete { display: inline-grid !important; place-items: center !important; width: 34px !important; height: 34px !important; margin: 0 auto !important; padding: 0 !important; border: 0 !important; border-radius: 8px !important; background: #e11d48 !important; color: #fff !important; cursor: pointer !important; }
+    #mrModule .mr-spare-delete svg { display: block !important; width: 16px !important; height: 16px !important; }
+    #mrModule #tblItems thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; padding: 6px 8px !important; font-size: 11px !important; }
+    #mrModule #tblItems tbody td { padding: 6px 10px !important; font-size: 12.5px !important; }
+    #mrModule #tblItems .col-del { text-align: center !important; }
+    #mrModule #tblItems .mr-spare-delete { width: 28px !important; height: 28px !important; border-radius: 7px !important; }
+    #mrModule #tblItems .mr-spare-delete svg { width: 14px !important; height: 14px !important; }
+    #mrModule #tblItems.bizsol-manual-cols, #mrModule #tblSentOut.bizsol-manual-cols { min-width: 100% !important; }
+    #mrModule #tblItems .mr-spare-field { height: 28px !important; min-height: 28px !important; padding: 0 8px !important; line-height: 26px !important; font-size: 12px !important; border-radius: 7px !important; }
+    #mrModule #tblItems .mr-spare-field:focus { border-color: #7c4dff !important; box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14) !important; }
+    #mrModule #tblItems thead th[data-bizsol-col="qty-used"] { text-align: left !important; }
+    #mrModule #tblItems tbody td.col-qty-used { text-align: right !important; padding-right: 10px !important; }
+    #mrModule #tblItems .mr-item-qty { text-align: right !important; font-weight: 600 !important; }
+    #mrModule #tblSentOut thead th { background: linear-gradient(90deg, #5b4bdb 0%, #6d5efc 100%) !important; color: #fff !important; font-size: 11px !important; padding: 8px 8px !important; }
+    #mrModule #tblSentOut tbody td { padding: 8px 10px !important; font-size: 13px !important; }
+    #mrModule #tblSentOut .mr-spare-field { height: 32px !important; min-height: 32px !important; padding: 0 8px !important; font-size: 12.5px !important; }
+    #mrModule .mr-closure-items-shell.mr-spare-wrap, #mrModule .mr-sent-out-shell.mr-spare-wrap { width: 100% !important; }
+    #mrModule #tblItems, #mrModule #tblSentOut { width: 100% !important; }
+    #mrModule #tblSentOut thead th { white-space: normal !important; font-size: 10px !important; padding: 6px 4px !important; text-align: center !important; }
+    #mrModule #tblSentOut tbody td { padding: 6px 4px !important; }
+    #mrModule #tblSentOut .mr-spare-field { height: 32px !important; min-height: 32px !important; font-size: 13px !important; line-height: 1.35 !important; padding: 0 8px !important; -webkit-font-smoothing: antialiased !important; }
+    #mrModule #tblSentOut select.mr-spare-field.is-placeholder { color: #6b7280 !important; font-weight: 500 !important; }
+    #mrModule #tblSentOut select.mr-spare-field:not(.is-placeholder) { color: #111827 !important; font-weight: 600 !important; }
+    #mrModule #tblSentOut select.mr-spare-field option { color: #111827 !important; font-size: 14px !important; font-weight: 600 !important; }
+    #mrModule #tblSentOut td.mr-sent-date-cell, #mrModule #tblSentOut td.mr-sent-return-cell { padding: 4px 3px !important; overflow: hidden !important; vertical-align: middle !important; }
+    #mrModule #tblSentOut .mr-date-inline.mr-date-inline-fullpick { display: block !important; position: relative !important; width: 100% !important; max-width: 100% !important; min-width: 0 !important; height: 30px !important; min-height: 30px !important; box-sizing: border-box !important; border: 1px solid #d1d5db !important; border-radius: 8px !important; background: #fff !important; overflow: hidden !important; }
+    #mrModule #tblSentOut .mr-date-inline-fullpick:focus-within { border-color: #7c4dff !important; box-shadow: 0 0 0 3px rgba(124, 77, 255, 0.14) !important; }
+    #mrModule #tblSentOut .mr-date-inline-fullpick .mr-sent-date-text, #mrModule #tblSentOut .mr-date-inline-fullpick .mr-sent-return-text { display: block !important; width: 100% !important; max-width: 100% !important; height: 28px !important; min-height: 28px !important; margin: 0 !important; padding: 0 24px 0 6px !important; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: 10px !important; font-weight: 600 !important; line-height: 28px !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: clip !important; box-sizing: border-box !important; }
+    #mrModule #tblSentOut .mr-date-inline-fullpick .mr-date-inline-icon { position: absolute !important; top: 50% !important; right: 5px !important; width: 18px !important; transform: translateY(-50%) !important; display: flex !important; align-items: center !important; justify-content: center !important; font-size: 11px !important; margin: 0 !important; pointer-events: none !important; z-index: 2 !important; }
+    #mrModule #paginator-tblUpcoming.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblUpcoming.paginator button { margin: 0 !important; padding: 0 !important; }
+    #mrModule #paginator-tblUpcoming .mr-pager-bar { display: inline-flex !important; align-items: center !important; gap: 8px !important; flex-wrap: nowrap !important; margin: 0 !important; width: auto !important; max-width: 100% !important; }
+    #mrModule #paginator-tblUpcoming .page-size-select { display: inline-flex !important; align-items: center !important; gap: 5px !important; margin: 0 !important; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+    #mrModule #paginator-tblUpcoming .page-size-select label { margin: 0 !important; white-space: nowrap !important; font-size: 11px !important; }
+    #mrModule #paginator-tblUpcoming select.pageSize.mr-pager-size, #mrModule #paginator-tblUpcoming select#pageSize-tblUpcoming { width: 72px !important; min-width: 72px !important; max-width: 72px !important; height: 28px !important; margin: 0 !important; margin-top: 0 !important; padding: 0 22px 0 8px !important; flex: 0 0 72px !important; box-sizing: border-box !important; font-size: 12px !important; line-height: 26px !important; text-align: left !important; }
+    #mrModule #paginator-tblUpcoming .mr-pager-nav { display: inline-flex !important; align-items: center !important; gap: 3px !important; margin: 0 !important; margin-left: 0 !important; flex: 0 0 auto !important; flex-wrap: nowrap !important; min-width: 0 !important; }
+    #mrModule #paginator-tblUpcoming .mr-pager-info, #mrModule #paginator-tblUpcoming .page-info { margin: 0 4px !important; white-space: nowrap !important; flex-shrink: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblUpcoming .mr-pager-btn { width: 26px !important; height: 26px !important; flex-shrink: 0 !important; border-radius: 5px !important; }
+    #mrModule #paginator-tblOpenRequests.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblOpenRequests.paginator button { margin: 0 !important; padding: 0 !important; }
+    #mrModule #paginator-tblOpenRequests .mr-pager-bar { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; flex-wrap: wrap !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+    #mrModule #paginator-tblOpenRequests .page-size-select { display: inline-flex !important; align-items: center !important; gap: 5px !important; margin: 0 !important; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+    #mrModule #paginator-tblOpenRequests .page-size-select label { margin: 0 !important; white-space: nowrap !important; font-size: 11px !important; }
+    #mrModule #paginator-tblOpenRequests select.pageSize.mr-pager-size, #mrModule #paginator-tblOpenRequests select#pageSize-tblOpenRequests { width: 72px !important; min-width: 72px !important; max-width: 72px !important; height: 28px !important; margin: 0 !important; margin-top: 0 !important; padding: 0 22px 0 8px !important; flex: 0 0 72px !important; box-sizing: border-box !important; font-size: 12px !important; line-height: 26px !important; text-align: left !important; }
+    #mrModule #paginator-tblOpenRequests .mr-pager-nav { display: inline-flex !important; align-items: center !important; gap: 3px !important; margin: 0 !important; flex: 0 0 auto !important; flex-wrap: nowrap !important; min-width: 0 !important; }
+    #mrModule #paginator-tblOpenRequests .mr-pager-info, #mrModule #paginator-tblOpenRequests .page-info { margin: 0 4px !important; white-space: nowrap !important; flex-shrink: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblOpenRequests .mr-pager-btn { width: 26px !important; height: 26px !important; flex-shrink: 0 !important; border-radius: 5px !important; }
+    #mrModule #paginator-tblClosedClosure.paginator { display: flex !important; flex-flow: row nowrap !important; align-items: center !important; justify-content: flex-start !important; gap: 0 !important; width: 100% !important; margin: 0 !important; padding: 4px 8px 5px !important; flex-wrap: nowrap !important; box-sizing: border-box !important; min-height: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblClosedClosure.paginator button { margin: 0 !important; padding: 0 !important; }
+    #mrModule #paginator-tblClosedClosure .mr-pager-bar { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 8px !important; flex-wrap: wrap !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+    #mrModule #paginator-tblClosedClosure .page-size-select { display: inline-flex !important; align-items: center !important; gap: 5px !important; margin: 0 !important; flex: 0 0 auto !important; min-width: 0 !important; width: auto !important; }
+    #mrModule #paginator-tblClosedClosure .page-size-select label { margin: 0 !important; white-space: nowrap !important; font-size: 11px !important; }
+    #mrModule #paginator-tblClosedClosure select.pageSize.mr-pager-size, #mrModule #paginator-tblClosedClosure select#pageSize-tblClosedClosure { width: 72px !important; min-width: 72px !important; max-width: 72px !important; height: 28px !important; margin: 0 !important; margin-top: 0 !important; padding: 0 22px 0 8px !important; flex: 0 0 72px !important; box-sizing: border-box !important; font-size: 12px !important; line-height: 26px !important; text-align: left !important; }
+    #mrModule #paginator-tblClosedClosure .mr-pager-nav { display: inline-flex !important; align-items: center !important; gap: 3px !important; margin: 0 !important; flex: 0 0 auto !important; flex-wrap: nowrap !important; min-width: 0 !important; }
+    #mrModule #paginator-tblClosedClosure .mr-pager-info, #mrModule #paginator-tblClosedClosure .page-info { margin: 0 4px !important; white-space: nowrap !important; flex-shrink: 0 !important; font-size: 11px !important; }
+    #mrModule #paginator-tblClosedClosure .mr-pager-btn { width: 26px !important; height: 26px !important; flex-shrink: 0 !important; border-radius: 5px !important; }
+    #mrModule #paginator-tblOpenRequests.paginator, #mrModule #paginator-tblClosedClosure.paginator { padding: 8px 14px !important; border-top: 1px solid #e8ebf3 !important; background: #f8f9fd !important; }

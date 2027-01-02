@@ -61,10 +61,11 @@
                     <div>
                         <label for="ddlScheduleWindow">Window</label>
                         <select id="ddlScheduleWindow" class="mr-control">
-                            <option value="30" selected>All Upcoming</option>
-                            <option value="7">Next 7 days</option>
+                            <option value="all" selected>All Upcoming</option>
                             <option value="overdue">Overdue</option>
-                            <option value="all">Next 30 days</option>
+                            <option value="30">Next 30 days</option>
+                            <option value="60">Next 60 days</option>
+                            <option value="90">Next 90 days</option>
                         </select>
                     </div>
                     <div>
@@ -101,15 +102,6 @@
                         </table>
                     </div>
                     <div class="paginator" id="paginator-tblUpcoming"></div>
-                </div>
-                <div class="mr-legend">
-                    <span><b class="mr-due is-over">OVERDUE</b> past its due date — breaches PM compliance</span>
-                    <span><b class="mr-due is-soon">DUE SOON</b> within the next 7 days</span>
-                    <span><b class="mr-due is-ok">SCHEDULED</b> on track</span>
-                </div>
-                <p class="mr-note">Priority follows the machine plan and how far the schedule is past its due date. Raise Request opens a pre-filled Maintenance Request.</p>
-                <div class="mr-actions">
-                    <button type="button" class="mr-btn mr-btn-primary" id="btnRaiseOverdue">Raise for Overdue</button>
                 </div>
             </div>
         </section>
@@ -156,25 +148,26 @@
                         <div>
                             <label for="ddlOpenMachine">Machine</label>
                             <select id="ddlOpenMachine" class="mr-control">
+                                <option value="">All machines</option>
                             </select>
                         </div>
                     </div>
                     <div class="mr-open-table-split">
-                        <div class="mr-open-table-scroll table-wrapper" id="mrOpenTableScroll">
-                            <table id="tblOpenRequests" class="mr-open-table fixed-width-table bizsol-col-expand">
+                        <div class="mr-open-table-scroll">
+                            <table id="tblOpenRequests" class="mr-open-table">
                                 <caption class="is-hidden">Open maintenance requests</caption>
                                 <thead>
                                     <tr>
-                                        <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
-                                        <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
-                                        <th class="col-open-type" data-bizsol-col="type">TYPE</th>
-                                        <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
-                                        <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
-                                        <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
-                                        <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
-                                        <th class="col-open-status" data-bizsol-col="status">STATUS</th>
-                                        <th class="col-open-target" data-bizsol-col="target">TARGET</th>
-                                        <th class="col-open-action" data-bizsol-col="__bizsol_action__">ACTION</th>
+                                        <th>REQUEST</th>
+                                        <th>MACHINE</th>
+                                        <th>TYPE</th>
+                                        <th>PROBLEM / PLAN</th>
+                                        <th>RAISED</th>
+                                        <th>ASSIGNED TO</th>
+                                        <th>PRIORITY</th>
+                                        <th>STATUS</th>
+                                        <th>TARGET</th>
+                                        <th class="col-open-action">ACTION</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tblOpenRequestsBody"></tbody>
@@ -182,15 +175,6 @@
                         </div>
                     </div>
                     <div class="paginator" id="paginator-tblOpenRequests"></div>
-                </div>
-                <div class="mr-legend">
-                    <span><b class="mr-req-type is-breakdown">Breakdown</b> unplanned stoppage</span>
-                    <span><b class="mr-req-type is-scheduled">Scheduled</b> from a maintenance plan</span>
-                    <span><b class="mr-open-close">Close →</b> opens the Closure form for that request</span>
-                </div>
-                <div class="mr-actions">
-                    <button type="button" class="mr-btn mr-btn-primary" id="btnOpenBackSchedule">Back to Schedule</button>
-                    <button type="button" class="mr-btn mr-btn-primary" id="btnOpenNewRequest">+ New Request</button>
                 </div>
             </div>
         </section>
@@ -398,12 +382,12 @@
                         <table id="tblSpares" class="mr-planned-spares-table fixed-width-table bizsol-col-expand">
                             <thead>
                                 <tr>
-                                    <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                    <th class="col-no" data-bizsol-col="__row_no__">S.No</th>
                                     <th class="col-code" data-bizsol-col="item-code">Item Code</th>
                                     <th class="col-name" data-bizsol-col="item-name">Item Name</th>
                                     <th class="col-qty" data-bizsol-col="qty">Qty</th>
                                     <th class="col-action" data-bizsol-col="action">Action</th>
-                                    <th class="col-del" data-bizsol-col="__bizsol_action__" aria-label="Remove row"></th>
+                                    <th class="col-del" data-bizsol-col="__bizsol_action__">ACTION</th>
                                 </tr>
                             </thead>
                             <tbody id="tblSparesBody"></tbody>
@@ -536,14 +520,14 @@
                     <table id="tblItems" class="fixed-width-table bizsol-col-expand">
                         <thead>
                             <tr>
-                                <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                <th class="col-no" data-bizsol-col="__row_no__">S.No</th>
                                 <th data-bizsol-col="item-code">ITEM CODE</th>
                                 <th data-bizsol-col="item-name">ITEM NAME</th>
                                 <th data-bizsol-col="store">STORE / WAREHOUSE</th>
                                 <th data-bizsol-col="stock">STOCK ON HAND</th>
                                 <th data-bizsol-col="qty-used">QTY USED</th>
                                 <th data-bizsol-col="unit">UNIT</th>
-                                <th class="col-del" data-bizsol-col="__bizsol_action__">DEL</th>
+                                <th class="col-del" data-bizsol-col="__bizsol_action__">ACTION</th>
                             </tr>
                         </thead>
                         <tbody id="tblItemsBody"></tbody>
@@ -563,7 +547,7 @@
                     <table id="tblSentOut" class="fixed-width-table bizsol-col-expand">
                         <thead>
                             <tr>
-                                <th class="col-no" data-bizsol-col="__row_no__">Sr no</th>
+                                <th class="col-no" data-bizsol-col="__row_no__">S.No</th>
                                 <th data-bizsol-col="item-part">ITEM / PART</th>
                                 <th data-bizsol-col="serial-tag">SERIAL / TAG NO</th>
                                 <th data-bizsol-col="disposition">DISPOSITION</th>
@@ -572,7 +556,7 @@
                                 <th data-bizsol-col="sent-date">SENT DATE</th>
                                 <th data-bizsol-col="expected-return">EXPECTED RETURN</th>
                                 <th data-bizsol-col="returnable">RETURNABLE</th>
-                                <th class="col-del" data-bizsol-col="__bizsol_action__">DEL</th>
+                                <th class="col-del" data-bizsol-col="__bizsol_action__">ACTION</th>
                             </tr>
                         </thead>
                         <tbody id="tblSentOutBody"></tbody>
@@ -650,21 +634,21 @@
                         </div>
                     </div>
                     <div class="mr-open-table-split">
-                        <div class="mr-open-table-scroll table-wrapper" id="mrClosedTableScroll">
-                            <table id="tblClosedClosure" class="mr-open-table fixed-width-table bizsol-col-expand">
+                        <div class="mr-open-table-scroll">
+                            <table id="tblClosedClosure" class="mr-open-table">
                                 <caption class="is-hidden">Closed maintenance closures</caption>
                                 <thead>
                                     <tr>
-                                        <th class="col-open-req" data-bizsol-col="request">REQUEST</th>
-                                        <th class="col-open-machine" data-bizsol-col="machine">MACHINE</th>
-                                        <th class="col-open-type" data-bizsol-col="type">TYPE</th>
-                                        <th class="col-open-problem" data-bizsol-col="problem-plan">PROBLEM / PLAN</th>
-                                        <th class="col-open-raised" data-bizsol-col="raised">RAISED</th>
-                                        <th class="col-open-assigned" data-bizsol-col="assigned-to">ASSIGNED TO</th>
-                                        <th class="col-open-priority" data-bizsol-col="priority">PRIORITY</th>
-                                        <th class="col-open-status" data-bizsol-col="status">STATUS</th>
-                                        <th class="col-open-target" data-bizsol-col="target">TARGET</th>
-                                        <th class="col-open-action" data-bizsol-col="_bizsol_action_">ACTION</th>
+                                        <th>REQUEST</th>
+                                        <th>MACHINE</th>
+                                        <th>TYPE</th>
+                                        <th>PROBLEM / PLAN</th>
+                                        <th>RAISED</th>
+                                        <th>ASSIGNED TO</th>
+                                        <th>PRIORITY</th>
+                                        <th>STATUS</th>
+                                        <th>TARGET</th>
+                                        <th class="col-open-action">ACTION</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tblClosedClosureBody"></tbody>
@@ -672,10 +656,6 @@
                         </div>
                     </div>
                     <div class="paginator" id="paginator-tblClosedClosure"></div>
-                </div>
-                <div class="mr-legend">
-                    <span><b class="mr-status-pill is-completed">Completed</b> closure recorded with items</span>
-                    <span><b class="mr-closed-view">ViewCosting</b> and the edit icon (when <b class="mr-status-pill is-completed">Costed</b>) open <b>Costing (Finance)</b> · delete is disabled after costing is posted</span>
                 </div>
             </div>
         </section>
@@ -808,7 +788,7 @@
                             <div class="mr-cost-parts-scroll table-wrapper" id="mrCostPartsScroll">
                                 <table id="tblCostParts">
                                     <colgroup>
-                                        <col style="width:46px">
+                                        <col style="width:52px">
                                         <col style="width:130px">
                                         <col>
                                         <col style="width:100px">
@@ -819,14 +799,14 @@
                                     </colgroup>
                                     <thead>
                                         <tr>
-                                            <th class="col-no">Sr no</th>
+                                            <th class="col-no">S.No</th>
                                             <th>ITEM CODE</th>
                                             <th>ITEM NAME</th>
                                             <th class="num">QTY USED</th>
                                             <th class="col-cost-uom">UNIT</th>
                                             <th class="num">RATE (₹)</th>
                                             <th class="num">AMOUNT (₹)</th>
-                                            <th class="col-del" aria-label="Remove row"></th>
+                                            <th class="col-del">ACTION</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tblCostBody"></tbody>
@@ -936,7 +916,7 @@
                 <div class="mr-report-filters">
                     <div>
                         <label for="txtReportFrom">From</label>
-                        <div class="mr-date">
+                        <div class="mr-date mr-date-fullpick" title="Click to choose from date">
                             <input type="text" id="txtReportFrom" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
                             <input type="date" id="txtReportFromNative" class="mr-date-native" tabindex="-1" aria-label="Open from calendar">
@@ -944,7 +924,7 @@
                     </div>
                     <div>
                         <label for="txtReportTo">To</label>
-                        <div class="mr-date">
+                        <div class="mr-date mr-date-fullpick" title="Click to choose to date">
                             <input type="text" id="txtReportTo" class="mr-control" inputmode="numeric" maxlength="10" placeholder="dd-mm-yyyy" autocomplete="off">
                             <i class="fa-regular fa-calendar mr-date-icon" aria-hidden="true"></i>
                             <input type="date" id="txtReportToNative" class="mr-date-native" tabindex="-1" aria-label="Open to calendar">
@@ -987,8 +967,6 @@
                         <tbody id="tblReportBody"></tbody>
                     </table>
                 </div>
-                <p class="mr-empty" id="mrReportEmpty" hidden>No requests in this date range. Adjust filters and try again.</p>
-                <p class="mr-report-footnote">* “Awaiting cost” = technician closed the request; Finance has not posted costing yet. Group by Priority to see where critical spend is concentrated, or by Store Item to see which spares consumed the most stock &amp; value.</p>
                 <div class="mr-report-actions">
                     <button type="button" class="mr-btn mr-btn-ghost" id="btnReportExportCsv">Export CSV</button>
                     <button type="button" class="mr-btn mr-btn-primary" id="btnReportPrint">Print / PDF</button>
@@ -999,4 +977,4 @@
 </div>
 
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-202"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Common.Masters/js/MaintenanceRequest.js?v=mr-ui-222"></script>
