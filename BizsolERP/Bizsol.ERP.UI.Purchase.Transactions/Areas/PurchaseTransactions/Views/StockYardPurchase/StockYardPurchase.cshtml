@@ -6,7 +6,7 @@
 <script src="~/_content/Bizsol.WebERP.UI.Shared/js/filter.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/StockYardPurchase.js?v=syp-v73"></script>
+<script type="module" src="~/_content/Bizsol.WebERP.UI.Purchase.Transactions/Script/StockYardPurchase.js?v=syp-v78"></script>
 
 <style>
     .syp-header {
@@ -39,6 +39,30 @@
         background: #f0f4ff; border-color: rgba(255,255,255,0.85); color: #667eea;
     }
     .syp-header-wrap .po-create-btn .fa-plus-circle { font-size: 1.05rem; }
+    .syp-info-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 42px; height: 42px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.6);
+        background: #fff; color: #5b43d6; cursor: pointer; flex-shrink: 0;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.12); font-size: 1.15rem;
+    }
+    .syp-info-btn:hover { background: #f0f4ff; color: #5b43d6; }
+    .syp-color-legend { display: flex; flex-direction: column; gap: 10px; }
+    .syp-color-item {
+        display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px;
+        border: 1px solid #ece8f8; border-radius: 10px; background: #faf8ff;
+    }
+    .syp-color-swatch {
+        width: 28px; height: 28px; border-radius: 6px; border: 1px solid #cbd5e1; flex-shrink: 0; margin-top: 2px;
+    }
+    .syp-color-swatch.green { background: #dcfce7; }
+    .syp-color-swatch.red { background: #fee2e2; }
+    .syp-color-swatch.white { background: #fff; }
+    .syp-color-item strong { display: block; font-size: 0.86rem; color: #1e293b; }
+    .syp-color-item span { display: block; font-size: 0.8rem; color: #64748b; line-height: 1.45; }
+    .syp-template-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+        margin-bottom: 12px;
+    }
     .syp-header-wrap a.po-create-btn,
     .syp-header-wrap button.po-create-btn { border: 2px solid rgba(255,255,255,0.6); }
     .syp-header-wrap button.po-create-btn {
@@ -273,6 +297,7 @@
         .syp-header-actions { width: 100%; justify-content: stretch; }
         .syp-header-wrap .po-save-btn,
         .syp-header-wrap .po-create-btn { flex: 1 1 calc(50% - 5px); }
+        .syp-info-btn { width: 42px; }
         .syp-table tbody td { padding: 6px; font-size: 0.78rem; }
         .syp-table .syp-cell-input { min-width: 0; }
         #tblYardValidity { min-width: 920px; }
@@ -312,6 +337,9 @@
                     <i class="fa fa-plus-circle"></i>
                     <span class="ms-1">Import</span>
                 </a>
+                <button type="button" class="syp-info-btn" id="btnSypColorInfo" title="Color information">
+                    <i class="fa fa-info"></i>
+                </button>
             </div>
         </div>
         <div class="syp-header-meta">
@@ -326,6 +354,11 @@
     <input type="date" class="syp-filter-date" id="txtFromDate" autocomplete="off" />
     <label class="syp-filter-label" for="txtToDate">To date</label>
     <input type="date" class="syp-filter-date" id="txtToDate" autocomplete="off" />
+    <label class="syp-filter-label" for="ddlYardOpenTo">OpenTo</label>
+    <select class="syp-filter-select" id="ddlYardOpenTo" autocomplete="off">
+        <option value="Transaction" selected>Transaction</option>
+        <option value="Report">Report</option>
+    </select>
     <label class="syp-filter-label" for="ddlYardStatus">Status</label>
     <select class="syp-filter-select" id="ddlYardStatus" autocomplete="off">
         <option value="OFFERLIST_ALL">All</option>
@@ -402,7 +435,10 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p class="mb-2" style="font-size:0.82rem;color:#64748b;">Upload the SAIL yard Excel or paste from the sheet. The header row must include <strong>Material</strong> (same layout as stock yard export).</p>
+                <div class="syp-template-bar">
+                    <p class="mb-0" style="font-size:0.82rem;color:#64748b;">Download the template, fill the values, then upload. Header names are matched to table columns, including aliases such as <strong>Wagon No</strong>, <strong>Wagon Numb</strong>, <strong>Stock[MT]</strong>, and <strong>Description</strong>.</p>
+                    <button type="button" class="syp-tool-btn" id="btnYardImportTemplate"><i class="fa fa-download me-1"></i>Template Download</button>
+                </div>
                 <label class="form-label" for="ddlYardImportClient">Client Name <span class="text-danger">*</span></label>
                 <select id="ddlYardImportClient" class="form-select mb-3" autocomplete="off">
                     <option value="0">-- Select client --</option>
@@ -415,6 +451,59 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" onclick="ImportYardStock()">Import</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade sail-modal" id="dvSypColorInfoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:560px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fa fa-info-circle me-2"></i>Row Color Information</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="syp-color-legend">
+                    <div class="syp-color-item">
+                        <div class="syp-color-swatch green"></div>
+                        <div>
+                            <strong>Green — Import tab</strong>
+                            <span>Used when Installment No. is 61. Purpose: highlight these coils on the yard list so they can be identified quickly.</span>
+                        </div>
+                    </div>
+                    <div class="syp-color-item">
+                        <div class="syp-color-swatch green"></div>
+                        <div>
+                            <strong>Green — Offer tab</strong>
+                            <span>Used when the offer is accepted and Valid Upto has more than 2 days left, or when Installment No. is 61. Purpose: show coils that are still valid for offer processing.</span>
+                        </div>
+                    </div>
+                    <div class="syp-color-item">
+                        <div class="syp-color-swatch red"></div>
+                        <div>
+                            <strong>Red — Offer tab</strong>
+                            <span>Used when the offer is accepted and Valid Upto expires today or within 2 days. Purpose: warn that validity is ending and action is needed.</span>
+                        </div>
+                    </div>
+                    <div class="syp-color-item">
+                        <div class="syp-color-swatch red"></div>
+                        <div>
+                            <strong>Red — Validity Report tab</strong>
+                            <span>Used when offer-letter validity expires today or within 2 days. Purpose: show coils that need validity extend or follow-up.</span>
+                        </div>
+                    </div>
+                    <div class="syp-color-item">
+                        <div class="syp-color-swatch white"></div>
+                        <div>
+                            <strong>White — all tabs</strong>
+                            <span>Used for rows that do not match the green or red rules. Purpose: normal display with no special color alert.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
